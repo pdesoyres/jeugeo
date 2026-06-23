@@ -508,11 +508,15 @@ function saveGame(){
   const t = state.solveTimes;
   const avgTimeMs = t.length ? Math.round(t.reduce((a,b)=>a+b,0)/t.length) : 0;
   store.games.push({
+    v: 2,                                 // schema version (v2 carries raw per-round data)
     id: uid(), playerId: store.currentId, date: Date.now(),
     continent: state.continent, score: state.score,
+    // Aggregates kept for convenience; all of them are derivable from `rounds` below,
+    // so new stat formulas (e.g. precision) can be recomputed on existing games.
     found: state.found, total: state.order.length, perfect: state.perfect,
     wrong: state.wrong,
     avgTimeMs, durationMs: Math.round(performance.now() - state.gameStartedAt),
+    rounds: state.rounds,                 // raw: [{code,name,found,attempts,timeMs,points}]
   });
   saveStore();
 }
@@ -642,7 +646,7 @@ function startGame(modeKey){
       idx: -1, score: 0, found: 0, perfect: 0,
       attempts: 0, maxLives: o.attempts, lives: o.attempts, lockSolved: o.lockSolved,
       startedAt: 0, locked: false, timerRAF: null,
-      solveTimes: [], missed: [], wrong: 0, gameStartedAt: performance.now(),
+      solveTimes: [], missed: [], wrong: 0, rounds: [], gameStartedAt: performance.now(),
       bestBefore: bestScore(modeKey, store.currentId),
       bestAllBefore: bestScoreAll(modeKey),
     };
@@ -906,6 +910,14 @@ function flashPrompt(kind){
   el.classList.add(kind === "good" ? "flash-good" : "flash-bad");
 }
 
+// Stable-ish identifier for a feature (ISO code for countries, INSEE code for FR zones).
+function featCode(f){ return f.properties.code || f.properties.ISO_A3 || f.properties.NAME || null; }
+// Append the raw outcome of one zone so any stat can be recomputed later from raw data.
+function recordRound(i, found, timeMs, points){
+  const f = state.feats[i];
+  state.rounds.push({ code: featCode(f), name: state.nameFn(f), found, attempts: state.attempts, timeMs, points });
+}
+
 function handleClick(clickedFeatIndex){
   if(!state || state.locked) return;
   const targetFeatIndex = state.order[state.idx];
@@ -918,6 +930,7 @@ function handleClick(clickedFeatIndex){
     state.solveTimes.push(elapsed);
     state.score += pts; state.found++;
     if(state.attempts === 0) state.perfect++;
+    recordRound(targetFeatIndex, true, Math.round(elapsed), pts);
     marks(clickedFeatIndex).classed("correct",true).classed("locked",true);
     setFeedback(`Bravo ! +${pts} points`, "good");
     flashPrompt("good");
@@ -937,6 +950,7 @@ function handleClick(clickedFeatIndex){
       // out of tries: reveal the right country, then move on
       state.locked = true; stopTimer();
       state.missed.push(targetFeatIndex);
+      recordRound(targetFeatIndex, false, Math.round(performance.now() - state.startedAt), 0);
       const name = state.nameFn(state.feats[targetFeatIndex]);
       setFeedback(`Raté ! C'était : ${name}`, "bad");
       flashPrompt("bad");
