@@ -4,29 +4,44 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>GéoQuizz — Jeu de géographie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500;1,9..144,600&family=Spline+Sans:wght@400;500;600;700&family=Spline+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#0f172a; --panel:#1e293b; --panel-2:#334155;
-    --land:#475569; --land-hover:#64748b; --stroke:#0f172a;
-    --accent:#38bdf8; --good:#22c55e; --bad:#ef4444; --warn:#f59e0b;
-    --text:#e2e8f0; --muted:#94a3b8;
+    --sea:#0e2e38; --sea-deep:#0a2129; --panel:#0d2832; --panel-2:#16363f;
+    --line:#1f4651; --field:#0a2026;
+    --land:#dcc4a2; --land-hover:#e8d6b6; --land-mute:#5d716d; --stroke:#5b4a36;
+    --accent:#e3a23b; --accent-soft:#f3bf63; --good:#4fa885; --bad:#cc5c44; --warn:#d98a3a;
+    --text:#f3e9d6; --muted:#a2b2ad; --on-accent:#13231f;
+    --serif:"Fraunces",Georgia,serif; --mono:"Spline Sans Mono",ui-monospace,monospace;
   }
   *{box-sizing:border-box}
   html,body{height:100%;margin:0}
   body{
-    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-    background:radial-gradient(1200px 800px at 70% -10%,#15233f,var(--bg));
+    font-family:"Spline Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
     color:var(--text); display:flex; flex-direction:column; height:100vh; overflow:hidden;
+    /* charted background: a faint lat/long graticule over a deep-sea wash */
+    background:
+      repeating-linear-gradient(0deg, transparent 0 59px, rgba(120,170,175,.05) 59px 60px),
+      repeating-linear-gradient(90deg, transparent 0 59px, rgba(120,170,175,.05) 59px 60px),
+      radial-gradient(1300px 900px at 78% -12%, #15414c, var(--sea));
+  }
+  :focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:3px}
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:.001ms!important; animation-iteration-count:1!important; transition-duration:.001ms!important}
   }
   header{
     display:flex; align-items:center; gap:16px; padding:12px 20px;
-    background:rgba(15,23,42,.6); border-bottom:1px solid #1e293b; flex-wrap:wrap;
+    background:rgba(8,33,40,.72); border-bottom:1px solid var(--line); flex-wrap:wrap;
   }
-  h1{font-size:18px; margin:0; letter-spacing:.5px}
+  h1{font-family:var(--serif); font-style:italic; font-weight:600; font-size:23px; margin:0; letter-spacing:.2px;
+     display:flex; align-items:center; gap:9px}
+  h1::before{content:"✦"; font-style:normal; color:var(--accent); font-size:18px}
   h1 span{color:var(--accent)}
   .stats{display:flex; gap:18px; margin-left:auto; flex-wrap:wrap; align-items:center}
   .stat{display:flex; flex-direction:column; line-height:1.1}
-  .stat b{font-size:20px}
+  .stat b{font-family:var(--mono); font-size:19px; font-weight:600; letter-spacing:-.5px}
   .stat small{color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.5px}
 
   main{flex:1; position:relative; overflow:hidden}
@@ -38,97 +53,99 @@
   .country.correct{fill:var(--good)!important; animation:pop .5s ease}
   .country.wrong{fill:var(--bad)!important; animation:shake .4s ease}
   .country.reveal{animation:reveal 1.1s ease}
-  /* out-of-continent context countries: greyed, not interactive */
-  .outside{fill:#28344a; stroke:#1b2538; stroke-width:.8; pointer-events:none;
+  /* out-of-play context land: cold & receding, not interactive */
+  .outside{fill:var(--land-mute); stroke:#274038; stroke-width:.8; pointer-events:none;
            vector-effect:non-scaling-stroke}
   /* grouping borders overlaid to help (e.g. regions over departments) */
-  .region-border{fill:none; stroke:#f1f5f9; stroke-width:2.2; stroke-linejoin:round; opacity:.8;
+  .region-border{fill:none; stroke:#4a3826; stroke-width:2.4; stroke-linejoin:round; opacity:.85;
                  pointer-events:none; vector-effect:non-scaling-stroke}
   /* detached inset panel (e.g. Caribbean) */
-  .inset-bg{fill:#0b1424; opacity:.96}
-  .inset-frame{fill:none; stroke:#3f5066; stroke-width:1.5}
-  .inset-title{fill:var(--muted); font-size:12px; font-weight:600; letter-spacing:.5px; pointer-events:none}
-  .locator{fill:rgba(56,189,248,.10); stroke:var(--accent); stroke-width:1.2; stroke-dasharray:4 3; pointer-events:none}
-  .leader{stroke:var(--accent); stroke-width:1; stroke-dasharray:4 3; opacity:.45; pointer-events:none}
-  /* clickable markers for micro-countries (Vatican, Monaco, Andorra…) */
-  .dot{fill:var(--land); stroke:#e2e8f0; stroke-width:1.3; cursor:pointer;
+  .inset-bg{fill:var(--sea-deep); opacity:.97}
+  .inset-frame{fill:none; stroke:var(--accent); stroke-width:1.5; opacity:.7}
+  .inset-title{fill:var(--accent); font-family:var(--serif); font-style:italic; font-size:14px; pointer-events:none}
+  .locator{fill:rgba(227,162,59,.12); stroke:var(--accent); stroke-width:1.2; stroke-dasharray:4 3; pointer-events:none}
+  .leader{stroke:var(--accent); stroke-width:1; stroke-dasharray:4 3; opacity:.5; pointer-events:none}
+  /* clickable markers for micro-zones (Vatican, Monaco, Paris…) */
+  .dot{fill:var(--land); stroke:var(--stroke); stroke-width:1.3; cursor:pointer;
        vector-effect:non-scaling-stroke; transition:fill .15s ease}
   .dot:hover, .dot.near{fill:var(--accent)}
-  /* persistent state when "keep played countries locked" is on */
-  .solved{fill:#2f6b4f!important}
-  .missed{fill:#7f3b3b!important}
-  @keyframes pop{0%{fill:#86efac}60%{fill:var(--good)}100%{fill:var(--good)}}
+  /* persistent state when "keep played zones locked" is on */
+  .solved{fill:#3c7a64!important}
+  .missed{fill:#a85540!important}
+  @keyframes pop{0%{fill:#9bdcc4}60%{fill:var(--good)}100%{fill:var(--good)}}
   @keyframes shake{0%,100%{transform:none}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
-  @keyframes reveal{0%,100%{fill:var(--warn)}50%{fill:#fde68a}}
+  @keyframes reveal{0%,100%{fill:var(--accent)}50%{fill:#fff4d6}}
 
-  /* prompt bar */
+  /* prompt — styled as a map cartouche (double rule) */
   .prompt{
-    position:absolute; top:14px; left:14px;
-    background:rgba(30,41,59,.92); backdrop-filter:blur(6px);
-    border:1px solid #334155; border-radius:14px; padding:12px 22px;
-    text-align:center; box-shadow:0 8px 30px rgba(0,0,0,.4); min-width:260px; max-width:340px;
+    position:absolute; top:16px; left:16px;
+    background:linear-gradient(rgba(16,52,61,.95),rgba(10,33,41,.95)); backdrop-filter:blur(6px);
+    border:1px solid var(--accent); border-radius:5px; padding:14px 24px;
+    text-align:center; min-width:260px; max-width:340px;
+    box-shadow:0 0 0 3px var(--sea-deep), 0 0 0 4px rgba(227,162,59,.45), 0 14px 34px rgba(0,0,0,.45);
   }
   .prompt.flash-good{animation:promptGood .85s ease}
   .prompt.flash-bad{animation:promptBad 1.3s ease}
   @keyframes promptGood{
-    0%,100%{border-color:#334155; box-shadow:0 8px 30px rgba(0,0,0,.4)}
-    35%{border-color:var(--good); box-shadow:0 0 0 3px rgba(34,197,94,.55),0 8px 30px rgba(0,0,0,.4)}}
+    0%,100%{box-shadow:0 0 0 3px var(--sea-deep),0 0 0 4px rgba(227,162,59,.45),0 14px 34px rgba(0,0,0,.45)}
+    35%{box-shadow:0 0 0 3px var(--sea-deep),0 0 0 5px var(--good),0 0 22px rgba(79,168,133,.6)}}
   @keyframes promptBad{
-    0%,100%{border-color:#334155; box-shadow:0 8px 30px rgba(0,0,0,.4)}
-    20%,60%{border-color:var(--bad); box-shadow:0 0 0 3px rgba(239,68,68,.55),0 8px 30px rgba(0,0,0,.4)}}
-  .prompt .label{font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:1px}
-  .prompt .country-name{font-size:26px; font-weight:700; margin-top:2px}
-  .lives{margin-top:8px; display:flex; gap:6px; justify-content:center}
-  .life{width:11px; height:11px; border-radius:50%; background:var(--good); box-shadow:0 0 8px rgba(34,197,94,.6)}
-  .life.lost{background:#475569; box-shadow:none}
-  .feedback{min-height:18px; margin-top:6px; font-size:13px; font-weight:600}
+    0%,100%{box-shadow:0 0 0 3px var(--sea-deep),0 0 0 4px rgba(227,162,59,.45),0 14px 34px rgba(0,0,0,.45)}
+    20%,60%{box-shadow:0 0 0 3px var(--sea-deep),0 0 0 5px var(--bad),0 0 22px rgba(204,92,68,.6)}}
+  .prompt .label{font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:2px}
+  .prompt .country-name{font-family:var(--serif); font-weight:600; font-size:26px; line-height:1.1; margin-top:3px}
+  .lives{margin-top:9px; display:flex; gap:6px; justify-content:center}
+  .life{width:10px; height:10px; border-radius:50%; background:var(--accent); box-shadow:0 0 8px rgba(227,162,59,.6)}
+  .life.lost{background:#2f4a47; box-shadow:none}
+  .feedback{min-height:18px; margin-top:7px; font-size:13px; font-weight:600}
   .feedback.good{color:var(--good)} .feedback.bad{color:var(--bad)} .feedback.warn{color:var(--warn)}
-  /* end-of-game recap inside the prompt card */
-  #prompt-recap .rc-title{font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:1px}
-  #prompt-recap .rc-score{font-size:34px; font-weight:800; color:var(--accent); line-height:1.1; margin:2px 0}
+  /* end-of-game recap inside the cartouche */
+  #prompt-recap .rc-title{font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1.5px}
+  #prompt-recap .rc-score{font-family:var(--serif); font-size:36px; font-weight:600; color:var(--accent); line-height:1.05; margin:3px 0}
   #prompt-recap .rc-line{font-size:13px; color:var(--text)}
   #prompt-recap .rc-sub{font-size:12px; color:var(--muted); margin-top:2px}
   #prompt-recap .rc-actions{display:flex; gap:6px; justify-content:center; margin-top:10px}
-  #prompt-recap .rc-actions button{font:inherit; font-size:13px; cursor:pointer; border:1px solid #3f5066;
+  #prompt-recap .rc-actions button{font:inherit; font-size:13px; cursor:pointer; border:1px solid var(--line);
     background:var(--panel-2); color:var(--text); border-radius:9px; padding:7px 11px; font-weight:600}
-  #prompt-recap .rc-actions button.go{background:var(--accent); color:#06283d; border:none}
+  #prompt-recap .rc-actions button.go{background:var(--accent); color:var(--on-accent); border:none}
   #prompt-recap .rc-actions button:hover{border-color:var(--accent)}
-  /* names of countries left unfound, drawn on the map */
-  .country-label{fill:#fff; font-size:11px; font-weight:600; text-anchor:middle; pointer-events:none;
-    paint-order:stroke; stroke:#0b1424; stroke-width:3; stroke-linejoin:round}
-  .label-leader{stroke:#fff; stroke-width:.6; opacity:.5; pointer-events:none}
-  .country-label.wrong-lbl{fill:#fecaca}
-  .country-label.good-lbl{fill:#bbf7d0}
+  /* names of zones, drawn on the map — dark ink with a parchment halo */
+  .country-label{fill:#2a2013; font-family:var(--serif); font-size:12px; font-weight:600; text-anchor:middle;
+    pointer-events:none; paint-order:stroke; stroke:#f3e9d6; stroke-width:3.2; stroke-linejoin:round}
+  .label-leader{stroke:#2a2013; stroke-width:.7; opacity:.45; pointer-events:none}
+  .country-label.wrong-lbl{fill:#7d2f1f}
+  .country-label.good-lbl{fill:#275a45}
 
   /* overlay (start / end) */
   .overlay{
     position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-    background:rgba(8,12,24,.82); backdrop-filter:blur(4px); z-index:10;
+    background:rgba(7,26,32,.84); backdrop-filter:blur(4px); z-index:10;
   }
   .card{
-    background:var(--panel); border:1px solid #334155; border-radius:18px;
-    padding:30px 34px; width:min(440px,92vw); text-align:center; box-shadow:0 20px 60px rgba(0,0,0,.5);
+    background:var(--panel); border:1px solid var(--line); border-radius:8px;
+    padding:30px 34px; width:min(440px,92vw); text-align:center;
+    box-shadow:0 0 0 1px rgba(227,162,59,.25), 0 24px 60px rgba(0,0,0,.55);
   }
-  .card h2{margin:0 0 6px; font-size:24px}
+  .card h2{font-family:var(--serif); font-weight:600; margin:0 0 6px; font-size:25px}
   .card p{color:var(--muted); margin:0 0 20px; font-size:14px}
   .continents{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px}
   .mode-group{display:flex; align-items:center; gap:10px; margin:14px 0 8px; color:var(--muted);
     font-size:12px; text-transform:uppercase; letter-spacing:1px}
-  .mode-group::before, .mode-group::after{content:""; flex:1; height:1px; background:#334155}
+  .mode-group::before, .mode-group::after{content:""; flex:1; height:1px; background:var(--line)}
   button.cont, button.primary{
-    font:inherit; cursor:pointer; border-radius:12px; border:1px solid #3f5066;
+    font:inherit; cursor:pointer; border-radius:12px; border:1px solid var(--line);
     background:var(--panel-2); color:var(--text); padding:12px 14px; font-weight:600;
     transition:transform .1s, background .15s, border-color .15s;
   }
-  button.cont:hover,button.primary:hover{background:#3f5066; border-color:var(--accent); transform:translateY(-1px)}
+  button.cont:hover,button.primary:hover{background:var(--line); border-color:var(--accent); transform:translateY(-1px)}
   button.cont small{display:block; color:var(--muted); font-weight:400; font-size:11px; margin-top:2px}
-  button.primary{background:var(--accent); color:#06283d; border:none; width:100%; margin-top:6px; font-size:16px; padding:14px}
-  .final-score{font-size:48px; font-weight:800; color:var(--accent); margin:6px 0}
+  button.primary{background:var(--accent); color:var(--on-accent); border:none; width:100%; margin-top:6px; font-size:16px; padding:14px}
+  .final-score{font-family:var(--serif); font-size:50px; font-weight:600; color:var(--accent); margin:6px 0}
   .hint{font-size:12px; color:var(--muted); margin-top:14px}
   .toolbar{position:absolute; bottom:14px; left:14px; display:flex; gap:8px; z-index:10}
   .toolbar button{
-    font:inherit; font-size:13px; cursor:pointer; background:rgba(30,41,59,.9);
-    color:var(--text); border:1px solid #334155; border-radius:10px; padding:8px 12px;
+    font:inherit; font-size:13px; cursor:pointer; background:rgba(10,33,41,.9);
+    color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 12px;
   }
   .toolbar button:hover{border-color:var(--accent)}
   .loading{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--muted)}
@@ -137,10 +154,10 @@
   .player-bar{display:flex; gap:8px}
   .chip{
     font:inherit; font-size:13px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:7px;
-    background:var(--panel-2); color:var(--text); border:1px solid #3f5066; border-radius:999px; padding:7px 13px;
+    background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:999px; padding:7px 13px;
     transition:border-color .15s, background .15s;
   }
-  .chip:hover{border-color:var(--accent); background:#3f5066}
+  .chip:hover{border-color:var(--accent); background:var(--line)}
   .chip .avatar{font-size:14px} .chip .caret{color:var(--muted); font-size:11px}
 
   /* cards: wider variant for player/stats */
@@ -159,32 +176,32 @@
     background:var(--panel-2); border:1px solid transparent; cursor:pointer; transition:border-color .15s;
   }
   .player-row:hover{border-color:var(--accent)}
-  .player-row.active{border-color:var(--accent); background:#2a3a52}
+  .player-row.active{border-color:var(--accent); background:#173b44}
   .player-row .pname{font-weight:600; flex:1}
   .player-row .pmeta{color:var(--muted); font-size:12px}
-  .player-row .badge{background:var(--accent); color:#06283d; font-size:10px; font-weight:700; padding:2px 7px; border-radius:999px}
+  .player-row .badge{background:var(--accent); color:var(--on-accent); font-size:10px; font-weight:700; padding:2px 7px; border-radius:999px}
   .new-player{display:flex; gap:8px; margin-bottom:6px}
   .new-player input{
-    flex:1; font:inherit; background:#0f1a2e; border:1px solid #3f5066; border-radius:10px;
+    flex:1; font:inherit; background:var(--field); border:1px solid var(--line); border-radius:10px;
     color:var(--text); padding:11px 13px;
   }
   .new-player input:focus{outline:none; border-color:var(--accent)}
-  .new-player button{font:inherit; cursor:pointer; border:none; border-radius:10px; background:var(--accent); color:#06283d; font-weight:700; padding:0 16px}
+  .new-player button{font:inherit; cursor:pointer; border:none; border-radius:10px; background:var(--accent); color:var(--on-accent); font-weight:700; padding:0 16px}
 
   /* stats */
   .filter-row{display:flex; align-items:center; gap:8px; margin-bottom:14px}
   .filter-row label{color:var(--muted); font-size:13px}
-  select.filter{font:inherit; background:#0f1a2e; color:var(--text); border:1px solid #3f5066; border-radius:10px; padding:8px 10px}
+  select.filter{font:inherit; background:var(--field); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 10px}
   .stat-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:18px}
   .stat-box{background:var(--panel-2); border-radius:12px; padding:12px 14px}
-  .stat-box b{font-size:22px; display:block} .stat-box small{color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.5px}
+  .stat-box b{font-family:var(--mono); font-size:21px; font-weight:600; display:block} .stat-box small{color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.5px}
   .hist-title{font-size:13px; color:var(--muted); margin-bottom:6px}
-  .hist{display:flex; align-items:flex-end; gap:4px; height:140px; padding:8px 0; border-bottom:1px solid #3f5066}
-  .hist .bar{flex:1; min-width:6px; background:linear-gradient(var(--accent),#0ea5e9); border-radius:4px 4px 0 0; position:relative; transition:opacity .15s}
+  .hist{display:flex; align-items:flex-end; gap:4px; height:140px; padding:8px 0; border-bottom:1px solid var(--line)}
+  .hist .bar{flex:1; min-width:6px; background:linear-gradient(var(--accent-soft),var(--accent)); border-radius:3px 3px 0 0; position:relative; transition:opacity .15s}
   .hist .bar:hover{opacity:.7}
   .hist .bar .tip{
     position:absolute; bottom:100%; left:50%; transform:translateX(-50%); margin-bottom:6px; white-space:nowrap;
-    background:#0b1220; border:1px solid #3f5066; border-radius:8px; padding:5px 9px; font-size:11px;
+    background:var(--sea-deep); border:1px solid var(--line); border-radius:8px; padding:5px 9px; font-size:11px;
     opacity:0; pointer-events:none; transition:opacity .12s; z-index:5;
   }
   .hist .bar:hover .tip{opacity:1}
@@ -192,31 +209,32 @@
 
   /* options screen */
   .opt-row{display:flex; align-items:center; justify-content:space-between; gap:14px;
-           padding:14px 4px; border-bottom:1px solid #2a3850}
+           padding:14px 4px; border-bottom:1px solid var(--line)}
   .opt-row:last-of-type{border-bottom:none}
   .opt-label b{display:block; font-size:15px}
   .opt-label small{color:var(--muted); font-size:12px}
-  .segmented{display:flex; gap:4px; background:#0f1a2e; border:1px solid #3f5066; border-radius:10px; padding:3px}
+  .segmented{display:flex; gap:4px; background:var(--field); border:1px solid var(--line); border-radius:10px; padding:3px}
   .segmented button{font:inherit; cursor:pointer; border:none; background:none; color:var(--text);
                     width:34px; height:30px; border-radius:7px; font-weight:600}
-  .segmented button.sel{background:var(--accent); color:#06283d}
+  .segmented button.sel{background:var(--accent); color:var(--on-accent)}
   .switch{position:relative; width:48px; height:27px; flex:none}
   .switch input{opacity:0; width:100%; height:100%; margin:0; cursor:pointer}
-  .switch span{position:absolute; inset:0; background:#3f5066; border-radius:999px; transition:background .15s; pointer-events:none}
+  .switch span{position:absolute; inset:0; background:var(--line); border-radius:999px; transition:background .15s; pointer-events:none}
   .switch span::after{content:""; position:absolute; top:3px; left:3px; width:21px; height:21px;
-                      background:#fff; border-radius:50%; transition:transform .15s}
+                      background:var(--text); border-radius:50%; transition:transform .15s}
   .switch input:checked + span{background:var(--accent)}
   .switch input:checked + span::after{transform:translateX(21px)}
 
   /* start gate + countdown */
   #gate{position:absolute; inset:0; z-index:9; display:flex; align-items:center; justify-content:center;
-        background:rgba(8,12,24,.4); backdrop-filter:blur(2px)}
-  .gate-btn{font:inherit; font-size:22px; font-weight:800; cursor:pointer; border:none; border-radius:14px;
-            padding:16px 42px; background:var(--accent); color:#06283d;
-            box-shadow:0 10px 40px rgba(56,189,248,.45); transition:transform .1s}
-  .gate-btn:hover{transform:translateY(-2px)}
-  .gate-count{display:none; align-items:center; justify-content:center; font-size:130px; font-weight:900;
-              color:#fff; text-shadow:0 6px 30px rgba(0,0,0,.6); min-width:1ch}
+        background:rgba(7,26,32,.5); backdrop-filter:blur(2px)}
+  .gate-btn{font-family:inherit; font-size:17px; font-weight:700; letter-spacing:.3px; cursor:pointer;
+            border:none; border-radius:8px; padding:15px 40px; background:var(--accent); color:var(--on-accent);
+            box-shadow:0 0 0 4px rgba(227,162,59,.16); transition:background .15s, box-shadow .15s}
+  .gate-btn:hover{background:var(--accent-soft); box-shadow:0 0 0 7px rgba(227,162,59,.22)}
+  .gate-btn:active{background:var(--accent)}
+  .gate-count{display:none; align-items:center; justify-content:center; font-family:var(--serif); font-size:140px; font-weight:600;
+              color:var(--text); text-shadow:0 6px 30px rgba(0,0,0,.6); min-width:1ch}
   .gate-count.tick{animation:countPop .8s ease}
   @keyframes countPop{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.15);opacity:1}100%{transform:scale(1);opacity:.85}}
 
@@ -232,7 +250,7 @@
   #prompt-recap .rc-board ol{list-style:none; margin:0; padding:0; max-height:150px; overflow:auto;
     display:flex; flex-direction:column; gap:2px}
   #prompt-recap .rc-board li{display:flex; align-items:center; gap:8px; padding:4px 8px; border-radius:7px; font-size:13px}
-  #prompt-recap .rc-board li.me{background:rgba(56,189,248,.18); font-weight:700}
+  #prompt-recap .rc-board li.me{background:rgba(227,162,59,.20); font-weight:700}
   #prompt-recap .rc-board .rk{width:22px; text-align:center; color:var(--muted)}
   #prompt-recap .rc-board .nm{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   #prompt-recap .rc-board .sc{font-variant-numeric:tabular-nums; color:var(--accent); font-weight:700}
@@ -445,6 +463,7 @@ let g = null;                    // <g> holding paths
 let state = null;                // current game state
 let labelPos = {};               // feats index -> [x,y] screen position (for end-of-game labels)
 let runToken = 0;                // bumped whenever we (re)enter a screen, to cancel a pending countdown
+let screen = "menu";             // "menu" | "game" | "player" | "stats" | "options" — for Escape handling
 
 // ---------- data loading ----------
 fetch(DATA_URL)
@@ -473,7 +492,7 @@ function resetHeader(){
 }
 
 function showStartMenu(){
-  runToken++;
+  runToken++; screen = "menu";
   resetHeader();
   const counts = {};
   CONTINENTS.forEach(c => counts[c.key] =
@@ -570,8 +589,9 @@ function showEndScreen(){
     const el = beatAll ? $("#stat-bestall") : $("#stat-best");
     el.classList.remove("record"); void el.offsetWidth; el.classList.add("record");
   }
-  if(beatAll){ launchFireworks(); playFanfare(true); }
-  else if(beatSelf){ launchConfetti(); playFanfare(false); }
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(beatAll){ if(!reduceMotion) launchFireworks(); playFanfare(true); }
+  else if(beatSelf){ if(!reduceMotion) launchConfetti(); playFanfare(false); }
 
   $("#rc-replay").onclick = () => startGame(continent);
   $("#rc-menu").onclick = () => showStartMenu();
@@ -631,7 +651,7 @@ function continentLabel(key){
 }
 
 function startGame(modeKey){
-  runToken++;
+  runToken++; screen = "game";
   const my = runToken;
   getModeFeatures(modeKey, feats => {
     if(my !== runToken || !feats || !feats.length) return;   // player left during a (France) load
@@ -717,7 +737,7 @@ function drawMap(feats, continentKey){
     group.selectAll("path.country").data(list).enter().append("path")
       .attr("class","country").attr("d", pathGen)
       .attr("data-i", d => feats.indexOf(d))
-      .on("click", (e,d) => handleClick(feats.indexOf(d)));
+      .on("click auxclick", (e,d) => { e.preventDefault(); handleClick(feats.indexOf(d)); });
     list.forEach(f => {
       const c = centroidPx(f, pathGen, proj);
       if(c) labelPos[feats.indexOf(f)] = c;
@@ -767,7 +787,7 @@ function makeDot(group, f, i, proj, pathGen, baseR){
   if(!c || isNaN(c[0])) return;
   group.append("circle").attr("class","country dot").attr("data-i", i)
     .attr("cx", c[0]).attr("cy", c[1]).attr("r", baseR).attr("data-baser", baseR)
-    .on("click", () => handleClick(i));
+    .on("click auxclick", (e) => { e.preventDefault(); handleClick(i); });
 }
 
 // Grow the marker nearest the cursor (and its hit area) so micro-states are easy to click.
@@ -799,13 +819,17 @@ function enableDotMagnet(){
     }
   });
   svg.on("pointerleave.dots", reset);
+  // Any mouse button validates a pick (right/middle too); block the context menu & autoscroll.
   // Route a click near the magnetized marker to it — unless the click landed directly on a
   // playable country or marker, whose own handler already runs.
-  svg.on("click.dots", (e) => {
+  svg.on("click.dots auxclick.dots", (e) => {
+    e.preventDefault();
     if(!activeDot) return;
     if(e.target.classList && e.target.classList.contains("country")) return;
     handleClick(+activeDot.getAttribute("data-i"));
   });
+  svg.on("contextmenu.dots", (e) => e.preventDefault());
+  svg.on("mousedown.dots", (e) => { if(e.button === 1) e.preventDefault(); }); // no middle-click autoscroll
 }
 
 // Position/size of inset panel #idx, on the right, stacked upward.
@@ -869,7 +893,7 @@ function drawInset(ins, idx, members, feats, W, H, defs, mainProj){
   content.selectAll("path.country").data(members).enter().append("path")
     .attr("class","country").attr("d", ipath)
     .attr("data-i", d => feats.indexOf(d))
-    .on("click", (e,d) => handleClick(feats.indexOf(d)));
+    .on("click auxclick", (e,d) => { e.preventDefault(); handleClick(feats.indexOf(d)); });
   members.forEach(f => {
     const c = centroidPx(f, ipath, proj);
     if(c) labelPos[feats.indexOf(f)] = c;
@@ -1007,7 +1031,7 @@ function shuffle(a){
 
 // ---------- player screen ----------
 function showPlayerScreen(){
-  stopTimer(); runToken++;
+  stopTimer(); runToken++; screen = "player";
   const rows = store.players.slice().sort((a,b)=>b.createdAt-a.createdAt).map(p => {
     const games = store.games.filter(gm => gm.playerId === p.id).length;
     const active = p.id === store.currentId;
@@ -1054,7 +1078,7 @@ function showPlayerScreen(){
 
 // ---------- stats screen ----------
 function showStatsScreen(filter){
-  stopTimer(); runToken++;
+  stopTimer(); runToken++; screen = "stats";
   filter = filter || "all";
   const games = playerGames(store.currentId, filter);
 
@@ -1123,7 +1147,7 @@ function showStatsScreen(filter){
 
 // ---------- options screen ----------
 function showOptionsScreen(){
-  stopTimer(); runToken++;
+  stopTimer(); runToken++; screen = "options";
   const o = options();
   $("#card").className = "card wide";
   $("#card").innerHTML = `
@@ -1168,11 +1192,11 @@ function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt
 
 // ---------- toolbar ----------
 $("#btn-quit").addEventListener("click", () => { stopTimer(); showStartMenu(); });
-// Escape quits the current game (while playing, in the countdown gate, or on the recap).
+// Escape closes an open dialog (Player/Stats/Options) → back to menu, or quits the current game.
 window.addEventListener("keydown", (e) => {
-  if(e.key === "Escape" && state && $("#overlay").style.display === "none"){
-    stopTimer(); showStartMenu();
-  }
+  if(e.key !== "Escape") return;
+  if(screen === "player" || screen === "stats" || screen === "options") showStartMenu();
+  else if(state && $("#overlay").style.display === "none"){ stopTimer(); showStartMenu(); }
 });
 window.addEventListener("resize", () => { if(state && $("#overlay").style.display==="none") drawMap(state.feats, state.continent); });
 
@@ -1204,7 +1228,7 @@ function fxStart(){ fx.style.display = "block"; if(!fxRAF) fxRAF = requestAnimat
 function P(o){ return Object.assign({x:0,y:0,vx:0,vy:0,g:0.12,rot:0,vrot:0,size:6,color:"#fff",life:1,decay:0.01,shape:"rect"}, o); }
 
 function launchConfetti(){
-  const colors = ["#38bdf8","#22c55e","#f59e0b","#ef4444","#a855f7","#ffffff"];
+  const colors = ["#e3a23b","#f3bf63","#4fa885","#cc5c44","#dcc4a2","#f3e9d6"];
   for(let i=0;i<150;i++) fxParticles.push(P({
     x: Math.random()*fx.width, y: -20 - Math.random()*fx.height*0.4,
     vx: (Math.random()-0.5)*4, vy: 2 + Math.random()*3,
