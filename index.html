@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>GéoQuizz — Jeu de géographie</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --panel-2:#334155;
+    --land:#475569; --land-hover:#64748b; --stroke:#0f172a;
+    --accent:#38bdf8; --good:#22c55e; --bad:#ef4444; --warn:#f59e0b;
+    --text:#e2e8f0; --muted:#94a3b8;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(1200px 800px at 70% -10%,#15233f,var(--bg));
+    color:var(--text); display:flex; flex-direction:column; height:100vh; overflow:hidden;
+  }
+  header{
+    display:flex; align-items:center; gap:16px; padding:12px 20px;
+    background:rgba(15,23,42,.6); border-bottom:1px solid #1e293b; flex-wrap:wrap;
+  }
+  h1{font-size:18px; margin:0; letter-spacing:.5px}
+  h1 span{color:var(--accent)}
+  .stats{display:flex; gap:18px; margin-left:auto; flex-wrap:wrap; align-items:center}
+  .stat{display:flex; flex-direction:column; line-height:1.1}
+  .stat b{font-size:20px}
+  .stat small{color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.5px}
+
+  main{flex:1; position:relative; overflow:hidden}
+  #map{width:100%; height:100%; display:block; touch-action:none}
+  .country{fill:var(--land); stroke:var(--stroke); stroke-width:1.2; cursor:pointer;
+           transition:fill .15s ease; vector-effect:non-scaling-stroke}
+  .country:hover{fill:var(--accent)}
+  .country.locked{pointer-events:none}
+  .country.correct{fill:var(--good)!important; animation:pop .5s ease}
+  .country.wrong{fill:var(--bad)!important; animation:shake .4s ease}
+  .country.reveal{animation:reveal 1.1s ease}
+  /* out-of-continent context countries: greyed, not interactive */
+  .outside{fill:#28344a; stroke:#1b2538; stroke-width:.8; pointer-events:none;
+           vector-effect:non-scaling-stroke}
+  /* grouping borders overlaid to help (e.g. regions over departments) */
+  .region-border{fill:none; stroke:#f1f5f9; stroke-width:2.2; stroke-linejoin:round; opacity:.8;
+                 pointer-events:none; vector-effect:non-scaling-stroke}
+  /* detached inset panel (e.g. Caribbean) */
+  .inset-bg{fill:#0b1424; opacity:.96}
+  .inset-frame{fill:none; stroke:#3f5066; stroke-width:1.5}
+  .inset-title{fill:var(--muted); font-size:12px; font-weight:600; letter-spacing:.5px; pointer-events:none}
+  .locator{fill:rgba(56,189,248,.10); stroke:var(--accent); stroke-width:1.2; stroke-dasharray:4 3; pointer-events:none}
+  .leader{stroke:var(--accent); stroke-width:1; stroke-dasharray:4 3; opacity:.45; pointer-events:none}
+  /* clickable markers for micro-countries (Vatican, Monaco, Andorra…) */
+  .dot{fill:var(--land); stroke:#e2e8f0; stroke-width:1.3; cursor:pointer;
+       vector-effect:non-scaling-stroke; transition:fill .15s ease}
+  .dot:hover, .dot.near{fill:var(--accent)}
+  /* persistent state when "keep played countries locked" is on */
+  .solved{fill:#2f6b4f!important}
+  .missed{fill:#7f3b3b!important}
+  @keyframes pop{0%{fill:#86efac}60%{fill:var(--good)}100%{fill:var(--good)}}
+  @keyframes shake{0%,100%{transform:none}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+  @keyframes reveal{0%,100%{fill:var(--warn)}50%{fill:#fde68a}}
+
+  /* prompt bar */
+  .prompt{
+    position:absolute; top:14px; left:14px;
+    background:rgba(30,41,59,.92); backdrop-filter:blur(6px);
+    border:1px solid #334155; border-radius:14px; padding:12px 22px;
+    text-align:center; box-shadow:0 8px 30px rgba(0,0,0,.4); min-width:260px; max-width:340px;
+  }
+  .prompt.flash-good{animation:promptGood .85s ease}
+  .prompt.flash-bad{animation:promptBad 1.3s ease}
+  @keyframes promptGood{
+    0%,100%{border-color:#334155; box-shadow:0 8px 30px rgba(0,0,0,.4)}
+    35%{border-color:var(--good); box-shadow:0 0 0 3px rgba(34,197,94,.55),0 8px 30px rgba(0,0,0,.4)}}
+  @keyframes promptBad{
+    0%,100%{border-color:#334155; box-shadow:0 8px 30px rgba(0,0,0,.4)}
+    20%,60%{border-color:var(--bad); box-shadow:0 0 0 3px rgba(239,68,68,.55),0 8px 30px rgba(0,0,0,.4)}}
+  .prompt .label{font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:1px}
+  .prompt .country-name{font-size:26px; font-weight:700; margin-top:2px}
+  .lives{margin-top:8px; display:flex; gap:6px; justify-content:center}
+  .life{width:11px; height:11px; border-radius:50%; background:var(--good); box-shadow:0 0 8px rgba(34,197,94,.6)}
+  .life.lost{background:#475569; box-shadow:none}
+  .feedback{min-height:18px; margin-top:6px; font-size:13px; font-weight:600}
+  .feedback.good{color:var(--good)} .feedback.bad{color:var(--bad)} .feedback.warn{color:var(--warn)}
+  /* end-of-game recap inside the prompt card */
+  #prompt-recap .rc-title{font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:1px}
+  #prompt-recap .rc-score{font-size:34px; font-weight:800; color:var(--accent); line-height:1.1; margin:2px 0}
+  #prompt-recap .rc-line{font-size:13px; color:var(--text)}
+  #prompt-recap .rc-sub{font-size:12px; color:var(--muted); margin-top:2px}
+  #prompt-recap .rc-actions{display:flex; gap:6px; justify-content:center; margin-top:10px}
+  #prompt-recap .rc-actions button{font:inherit; font-size:13px; cursor:pointer; border:1px solid #3f5066;
+    background:var(--panel-2); color:var(--text); border-radius:9px; padding:7px 11px; font-weight:600}
+  #prompt-recap .rc-actions button.go{background:var(--accent); color:#06283d; border:none}
+  #prompt-recap .rc-actions button:hover{border-color:var(--accent)}
+  /* names of countries left unfound, drawn on the map */
+  .country-label{fill:#fff; font-size:11px; font-weight:600; text-anchor:middle; pointer-events:none;
+    paint-order:stroke; stroke:#0b1424; stroke-width:3; stroke-linejoin:round}
+  .label-leader{stroke:#fff; stroke-width:.6; opacity:.5; pointer-events:none}
+  .country-label.wrong-lbl{fill:#fecaca}
+  .country-label.good-lbl{fill:#bbf7d0}
+
+  /* overlay (start / end) */
+  .overlay{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    background:rgba(8,12,24,.82); backdrop-filter:blur(4px); z-index:10;
+  }
+  .card{
+    background:var(--panel); border:1px solid #334155; border-radius:18px;
+    padding:30px 34px; width:min(440px,92vw); text-align:center; box-shadow:0 20px 60px rgba(0,0,0,.5);
+  }
+  .card h2{margin:0 0 6px; font-size:24px}
+  .card p{color:var(--muted); margin:0 0 20px; font-size:14px}
+  .continents{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px}
+  .mode-group{display:flex; align-items:center; gap:10px; margin:14px 0 8px; color:var(--muted);
+    font-size:12px; text-transform:uppercase; letter-spacing:1px}
+  .mode-group::before, .mode-group::after{content:""; flex:1; height:1px; background:#334155}
+  button.cont, button.primary{
+    font:inherit; cursor:pointer; border-radius:12px; border:1px solid #3f5066;
+    background:var(--panel-2); color:var(--text); padding:12px 14px; font-weight:600;
+    transition:transform .1s, background .15s, border-color .15s;
+  }
+  button.cont:hover,button.primary:hover{background:#3f5066; border-color:var(--accent); transform:translateY(-1px)}
+  button.cont small{display:block; color:var(--muted); font-weight:400; font-size:11px; margin-top:2px}
+  button.primary{background:var(--accent); color:#06283d; border:none; width:100%; margin-top:6px; font-size:16px; padding:14px}
+  .final-score{font-size:48px; font-weight:800; color:var(--accent); margin:6px 0}
+  .hint{font-size:12px; color:var(--muted); margin-top:14px}
+  .toolbar{position:absolute; bottom:14px; left:14px; display:flex; gap:8px; z-index:10}
+  .toolbar button{
+    font:inherit; font-size:13px; cursor:pointer; background:rgba(30,41,59,.9);
+    color:var(--text); border:1px solid #334155; border-radius:10px; padding:8px 12px;
+  }
+  .toolbar button:hover{border-color:var(--accent)}
+  .loading{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--muted)}
+
+  /* player bar */
+  .player-bar{display:flex; gap:8px}
+  .chip{
+    font:inherit; font-size:13px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:7px;
+    background:var(--panel-2); color:var(--text); border:1px solid #3f5066; border-radius:999px; padding:7px 13px;
+    transition:border-color .15s, background .15s;
+  }
+  .chip:hover{border-color:var(--accent); background:#3f5066}
+  .chip .avatar{font-size:14px} .chip .caret{color:var(--muted); font-size:11px}
+
+  /* cards: wider variant for player/stats */
+  .card.wide{width:min(620px,94vw); text-align:left}
+  .card.wide h2{text-align:center}
+  .card-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:14px}
+  .card-head h2{margin:0; font-size:22px}
+  .link-btn{font:inherit; background:none; border:none; color:var(--muted); cursor:pointer; font-size:13px; padding:4px}
+  .link-btn:hover{color:var(--accent)}
+  .danger{color:var(--bad)!important}
+
+  /* player list */
+  .player-list{display:flex; flex-direction:column; gap:8px; margin:6px 0 16px; max-height:240px; overflow:auto}
+  .player-row{
+    display:flex; align-items:center; gap:10px; padding:11px 14px; border-radius:12px;
+    background:var(--panel-2); border:1px solid transparent; cursor:pointer; transition:border-color .15s;
+  }
+  .player-row:hover{border-color:var(--accent)}
+  .player-row.active{border-color:var(--accent); background:#2a3a52}
+  .player-row .pname{font-weight:600; flex:1}
+  .player-row .pmeta{color:var(--muted); font-size:12px}
+  .player-row .badge{background:var(--accent); color:#06283d; font-size:10px; font-weight:700; padding:2px 7px; border-radius:999px}
+  .new-player{display:flex; gap:8px; margin-bottom:6px}
+  .new-player input{
+    flex:1; font:inherit; background:#0f1a2e; border:1px solid #3f5066; border-radius:10px;
+    color:var(--text); padding:11px 13px;
+  }
+  .new-player input:focus{outline:none; border-color:var(--accent)}
+  .new-player button{font:inherit; cursor:pointer; border:none; border-radius:10px; background:var(--accent); color:#06283d; font-weight:700; padding:0 16px}
+
+  /* stats */
+  .filter-row{display:flex; align-items:center; gap:8px; margin-bottom:14px}
+  .filter-row label{color:var(--muted); font-size:13px}
+  select.filter{font:inherit; background:#0f1a2e; color:var(--text); border:1px solid #3f5066; border-radius:10px; padding:8px 10px}
+  .stat-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:18px}
+  .stat-box{background:var(--panel-2); border-radius:12px; padding:12px 14px}
+  .stat-box b{font-size:22px; display:block} .stat-box small{color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.5px}
+  .hist-title{font-size:13px; color:var(--muted); margin-bottom:6px}
+  .hist{display:flex; align-items:flex-end; gap:4px; height:140px; padding:8px 0; border-bottom:1px solid #3f5066}
+  .hist .bar{flex:1; min-width:6px; background:linear-gradient(var(--accent),#0ea5e9); border-radius:4px 4px 0 0; position:relative; transition:opacity .15s}
+  .hist .bar:hover{opacity:.7}
+  .hist .bar .tip{
+    position:absolute; bottom:100%; left:50%; transform:translateX(-50%); margin-bottom:6px; white-space:nowrap;
+    background:#0b1220; border:1px solid #3f5066; border-radius:8px; padding:5px 9px; font-size:11px;
+    opacity:0; pointer-events:none; transition:opacity .12s; z-index:5;
+  }
+  .hist .bar:hover .tip{opacity:1}
+  .empty{text-align:center; color:var(--muted); padding:30px 0}
+
+  /* options screen */
+  .opt-row{display:flex; align-items:center; justify-content:space-between; gap:14px;
+           padding:14px 4px; border-bottom:1px solid #2a3850}
+  .opt-row:last-of-type{border-bottom:none}
+  .opt-label b{display:block; font-size:15px}
+  .opt-label small{color:var(--muted); font-size:12px}
+  .segmented{display:flex; gap:4px; background:#0f1a2e; border:1px solid #3f5066; border-radius:10px; padding:3px}
+  .segmented button{font:inherit; cursor:pointer; border:none; background:none; color:var(--text);
+                    width:34px; height:30px; border-radius:7px; font-weight:600}
+  .segmented button.sel{background:var(--accent); color:#06283d}
+  .switch{position:relative; width:48px; height:27px; flex:none}
+  .switch input{opacity:0; width:100%; height:100%; margin:0; cursor:pointer}
+  .switch span{position:absolute; inset:0; background:#3f5066; border-radius:999px; transition:background .15s; pointer-events:none}
+  .switch span::after{content:""; position:absolute; top:3px; left:3px; width:21px; height:21px;
+                      background:#fff; border-radius:50%; transition:transform .15s}
+  .switch input:checked + span{background:var(--accent)}
+  .switch input:checked + span::after{transform:translateX(21px)}
+
+  /* start gate + countdown */
+  #gate{position:absolute; inset:0; z-index:9; display:flex; align-items:center; justify-content:center;
+        background:rgba(8,12,24,.4); backdrop-filter:blur(2px)}
+  .gate-btn{font:inherit; font-size:22px; font-weight:800; cursor:pointer; border:none; border-radius:14px;
+            padding:16px 42px; background:var(--accent); color:#06283d;
+            box-shadow:0 10px 40px rgba(56,189,248,.45); transition:transform .1s}
+  .gate-btn:hover{transform:translateY(-2px)}
+  .gate-count{display:none; align-items:center; justify-content:center; font-size:130px; font-weight:900;
+              color:#fff; text-shadow:0 6px 30px rgba(0,0,0,.6); min-width:1ch}
+  .gate-count.tick{animation:countPop .8s ease}
+  @keyframes countPop{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.15);opacity:1}100%{transform:scale(1);opacity:.85}}
+
+  /* celebration overlay */
+  #fx{position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:60; display:none}
+  #stat-best.record, #stat-bestall.record{animation:recordPulse 1s ease 3}
+  @keyframes recordPulse{0%,100%{color:var(--text)}50%{color:var(--accent); text-shadow:0 0 12px var(--accent)}}
+  #prompt-recap .rc-record{font-size:14px; font-weight:800; margin-top:6px}
+  #prompt-recap .rc-record.perso{color:var(--warn)}
+  #prompt-recap .rc-record.global{color:var(--accent)}
+  #prompt-recap .rc-board{margin-top:10px; text-align:left}
+  #prompt-recap .rc-board-title{font-size:11px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); margin-bottom:4px}
+  #prompt-recap .rc-board ol{list-style:none; margin:0; padding:0; max-height:150px; overflow:auto;
+    display:flex; flex-direction:column; gap:2px}
+  #prompt-recap .rc-board li{display:flex; align-items:center; gap:8px; padding:4px 8px; border-radius:7px; font-size:13px}
+  #prompt-recap .rc-board li.me{background:rgba(56,189,248,.18); font-weight:700}
+  #prompt-recap .rc-board .rk{width:22px; text-align:center; color:var(--muted)}
+  #prompt-recap .rc-board .nm{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  #prompt-recap .rc-board .sc{font-variant-numeric:tabular-nums; color:var(--accent); font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <h1>Géo<span>Quizz</span></h1>
+  <div class="player-bar">
+    <button class="chip" id="btn-player" title="Changer de joueur">
+      <span class="avatar">👤</span><span id="player-name">…</span><span class="caret">▾</span>
+    </button>
+    <button class="chip" id="btn-stats" title="Voir les statistiques">📊 Stats</button>
+    <button class="chip" id="btn-options" title="Options de jeu">⚙️ Options</button>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="stat-progress">0/0</b><small>Pays</small></div>
+    <div class="stat"><b id="stat-score">0</b><small>Score</small></div>
+    <div class="stat"><b id="stat-timer">0.0s</b><small>Temps</small></div>
+    <div class="stat"><b id="stat-best">—</b><small>🥇 Record perso</small></div>
+    <div class="stat"><b id="stat-bestall">—</b><small>🏆 Record global</small></div>
+  </div>
+</header>
+<canvas id="fx"></canvas>
+
+<main>
+  <div class="loading" id="loading">Chargement de la carte…</div>
+  <svg id="map" style="display:none"></svg>
+
+  <div class="prompt" id="prompt" style="display:none">
+    <div id="prompt-play">
+      <div class="label">Cliquez sur</div>
+      <div class="country-name" id="target-name">—</div>
+      <div class="lives" id="lives"></div>
+      <div class="feedback" id="feedback"></div>
+    </div>
+    <div id="prompt-recap" style="display:none"></div>
+  </div>
+
+  <div class="toolbar" id="toolbar" style="display:none">
+    <button id="btn-quit">✕ Quitter (Échap)</button>
+  </div>
+
+  <!-- start gate: "Commencer" button then 3…2…1 countdown -->
+  <div id="gate" style="display:none">
+    <button id="gate-start" class="gate-btn">▶ Commencer</button>
+    <div id="gate-count" class="gate-count"></div>
+  </div>
+
+  <!-- Start / End overlay -->
+  <div class="overlay" id="overlay">
+    <div class="card" id="card"><!-- filled by JS --></div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script>
+const DATA_URL = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson";
+
+const CONTINENTS = [
+  {key:"Europe",        label:"Europe"},
+  {key:"Asia",          label:"Asie"},
+  {key:"Africa",        label:"Afrique"},
+  {key:"North America", label:"Amérique du Nord"},
+  {key:"South America", label:"Amérique du Sud"},
+  {key:"Oceania",       label:"Océanie"},
+];
+
+// A feature is a sovereign state when it is its own sovereign (dependencies have a
+// different SOVEREIGNT, e.g. Anguilla → United Kingdom). Non-sovereign territories are
+// kept as greyed, non-clickable context but are never quiz targets.
+const isSovereign = f => f.properties.SOVEREIGNT === f.properties.ADMIN;
+
+const BASE_POINTS = 1000;                 // points halve with each wrong attempt (1, ½, ¼, …)
+const DOT_R = 5;                          // on-screen radius (px) of micro-country markers
+const DOT_NEAR = 30, DOT_R_MAX = 12;      // proximity range / max radius when the cursor nears a dot
+const PAD = 12, PAD_TOP = 64;             // map fit padding (extra top room for the prompt bar)
+// [ [west,south], [east,north] ] lon/lat box to frame a continent instead of its raw extent.
+const CONTINENT_BBOX = {
+  "Europe":        [[-26, 34], [46, 72]],   // crops far-east Russia + distant Atlantic islands
+  "North America": [[-170, 6], [-10, 74]],  // frames Alaska→Greenland & Panama, caps the Arctic
+};
+// MultiPoint of the box corners + edge midpoints. (A Polygon would be read as a
+// spherical region with winding ambiguity and blow up the fit; points are unambiguous.)
+function bboxPoints([[w,s],[e,n]]){
+  const mx = (w+e)/2;
+  return {type:"MultiPoint", coordinates:[[w,s],[e,s],[e,n],[w,n],[mx,s],[mx,n]]};
+}
+function inBox([lo,la],[[w,s],[e,n]]){ return lo>=w && lo<=e && la>=s && la<=n; }
+
+// Screen position to anchor a country label: centroid of the *rendered* (clipped) shape,
+// so overseas territories don't drag it off (e.g. France). Falls back to the geographic centroid.
+function centroidPx(f, pathGen, proj){
+  const c = pathGen.centroid(f);
+  if(c && !isNaN(c[0])) return c;
+  const g = proj(d3.geoCentroid(f));
+  return (g && !isNaN(g[0])) ? g : null;
+}
+
+// Dense clusters pulled out of the main map into their own larger-scale panel.
+// `region` = lon/lat box selecting members by centroid; `view` = box to frame in the panel.
+const INSETS = {
+  "North America": [
+    { title:"Caraïbes", region:[[-82,10],[-58,27]], view:[[-86,8],[-58,28]] },
+  ],
+  "fr-departements": [
+    { title:"Île-de-France", region:[[1.6,48.3],[3.3,49.2]], view:[[1.35,48.05],[3.6,49.3]], corner:"top-right" },
+  ],
+};
+
+// Game modes beyond continents: French regions & departments (lazy-loaded GeoJSON).
+const FR_URL = "https://raw.githubusercontent.com/gregoiredavid/france-geojson/master/";
+const FR_BBOX = [[-5.4, 41.2], [9.8, 51.3]];      // metropolitan France, incl. Corsica
+const MODES = {
+  "fr-regions": {
+    label:"Régions de France", group:"France", count:13, bbox:FR_BBOX,
+    url:FR_URL+"regions-version-simplifiee.geojson", name:f => f.properties.nom,
+  },
+  "fr-departements": {
+    label:"Départements de France", group:"France", count:96, bbox:FR_BBOX,
+    url:FR_URL+"departements-version-simplifiee.geojson",
+    name:f => `${f.properties.nom} (${f.properties.code})`,
+    overlay:"fr-regions",                 // draw region borders on top to help
+  },
+};
+function nameFnFor(key){
+  return MODES[key] ? MODES[key].name : (f => f.properties.NAME_FR || f.properties.NAME);
+}
+// Resolve a mode's playable features (continents are already loaded; France data is fetched & cached).
+const modeCache = {};
+function getModeFeatures(key, cb){
+  if(!MODES[key]) return cb(allFeatures.filter(f => f.properties.CONTINENT === key && isSovereign(f)));
+  if(modeCache[key]) return cb(modeCache[key]);
+  fetch(MODES[key].url)
+    .then(r => { if(!r.ok) throw new Error(r.status); return r.json(); })
+    .then(geo => { modeCache[key] = geo.features; cb(geo.features); })
+    .catch(err => alert("Erreur de chargement des données : " + err.message));
+}
+
+const $ = sel => document.querySelector(sel);
+
+// ---------- persistence (localStorage) ----------
+const STORE_KEY = "geoquizz.v1";
+let store = loadStore();
+function loadStore(){
+  try{ const s = JSON.parse(localStorage.getItem(STORE_KEY)); if(s && s.players) return s; }catch(e){}
+  return { players:[], currentId:null, games:[] };
+}
+function saveStore(){ localStorage.setItem(STORE_KEY, JSON.stringify(store)); }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+const OPTION_DEFAULTS = { attempts: 3, lockSolved: true };
+function options(){
+  store.options = Object.assign({}, OPTION_DEFAULTS, store.options);
+  store.options.attempts = Math.max(1, Math.min(5, store.options.attempts|0));
+  return store.options;
+}
+
+function ensurePlayer(){
+  if(!store.players.length){
+    const p = { id:uid(), name:"Anonyme", createdAt:Date.now() };
+    store.players.push(p); store.currentId = p.id; saveStore();
+  } else if(!store.players.some(p => p.id === store.currentId)){
+    store.currentId = store.players[0].id; saveStore();
+  }
+}
+function currentPlayer(){ return store.players.find(p => p.id === store.currentId); }
+function addPlayer(name){
+  const p = { id:uid(), name:name.trim() || "Anonyme", createdAt:Date.now() };
+  store.players.push(p); store.currentId = p.id; saveStore(); return p;
+}
+function selectPlayer(id){ store.currentId = id; saveStore(); }
+function deleteCurrentPlayer(){
+  store.games = store.games.filter(gm => gm.playerId !== store.currentId);
+  store.players = store.players.filter(p => p.id !== store.currentId);
+  store.currentId = store.players[0] ? store.players[0].id : null;
+  ensurePlayer(); saveStore();
+}
+function playerGames(playerId, continentFilter){
+  return store.games
+    .filter(gm => gm.playerId === playerId)
+    .filter(gm => !continentFilter || continentFilter === "all" || gm.continent === continentFilter)
+    .sort((a,b) => a.date - b.date);
+}
+function renderPlayerChip(){ $("#player-name").textContent = currentPlayer().name; }
+
+// Best score on a continent, for one player and for everyone.
+function bestScore(continent, playerId){
+  return store.games.filter(gm => gm.continent===continent && gm.playerId===playerId)
+                    .reduce((m,gm) => Math.max(m, gm.score), 0);
+}
+function bestScoreAll(continent){
+  return store.games.filter(gm => gm.continent===continent).reduce((m,gm) => Math.max(m, gm.score), 0);
+}
+// All players who have played a continent, ranked by their best score (desc).
+function continentLeaderboard(continent){
+  return store.players
+    .map(p => ({ id:p.id, name:p.name, best:bestScore(continent, p.id) }))
+    .filter(o => o.best > 0)
+    .sort((a,b) => b.best - a.best);
+}
+function updateRecords(continent){
+  $("#stat-best").textContent    = bestScore(continent, store.currentId) || "—";
+  $("#stat-bestall").textContent = bestScoreAll(continent) || "—";
+}
+
+const svg = d3.select("#map");
+let allFeatures = null;          // loaded GeoJSON features
+let g = null;                    // <g> holding paths
+let state = null;                // current game state
+let labelPos = {};               // feats index -> [x,y] screen position (for end-of-game labels)
+let runToken = 0;                // bumped whenever we (re)enter a screen, to cancel a pending countdown
+
+// ---------- data loading ----------
+fetch(DATA_URL)
+  .then(r => { if(!r.ok) throw new Error(r.status); return r.json(); })
+  .then(geo => {
+    allFeatures = geo.features.filter(f =>
+      CONTINENTS.some(c => c.key === f.properties.CONTINENT));
+    $("#loading").style.display = "none";
+    ensurePlayer();
+    renderPlayerChip();
+    showStartMenu();
+  })
+  .catch(err => {
+    $("#loading").textContent = "Erreur de chargement des données : " + err.message;
+  });
+
+// ---------- screens ----------
+function resetHeader(){
+  $("#stat-progress").textContent = "0/0";
+  $("#stat-score").textContent = "0";
+  $("#stat-timer").textContent = "0s";
+  $("#stat-best").textContent = "—";
+  $("#stat-bestall").textContent = "—";
+  $("#stat-best").classList.remove("record");
+  $("#stat-bestall").classList.remove("record");
+}
+
+function showStartMenu(){
+  runToken++;
+  resetHeader();
+  const counts = {};
+  CONTINENTS.forEach(c => counts[c.key] =
+    allFeatures.filter(f => f.properties.CONTINENT === c.key && isSovereign(f)).length);
+
+  $("#card").className = "card";
+  $("#card").innerHTML = `
+    <h2>Choisissez un mode</h2>
+    <p>Une zone vous est demandée : cliquez dessus. ${options().attempts} essais par zone.<br>
+       Plus vous êtes rapide et précis, plus vous marquez de points.</p>
+    <div class="continents">
+      ${CONTINENTS.map(c => `
+        <button class="cont" data-key="${c.key}">${c.label}
+          <small>${counts[c.key]} pays</small></button>`).join("")}
+    </div>
+    <div class="mode-group">France</div>
+    <div class="continents">
+      <button class="cont" data-key="fr-regions">Régions de France<small>${MODES["fr-regions"].count} régions</small></button>
+      <button class="cont" data-key="fr-departements">Départements<small>${MODES["fr-departements"].count} départements</small></button>
+    </div>`;
+  $("#overlay").style.display = "flex";
+  $("#prompt").style.display = "none";
+  $("#toolbar").style.display = "none";
+  $("#gate").style.display = "none";
+  svg.style("display","none");
+
+  $("#card").querySelectorAll("button.cont").forEach(b =>
+    b.addEventListener("click", () => startGame(b.dataset.key)));
+}
+
+function saveGame(){
+  const t = state.solveTimes;
+  const avgTimeMs = t.length ? Math.round(t.reduce((a,b)=>a+b,0)/t.length) : 0;
+  store.games.push({
+    id: uid(), playerId: store.currentId, date: Date.now(),
+    continent: state.continent, score: state.score,
+    found: state.found, total: state.order.length, perfect: state.perfect,
+    wrong: state.wrong,
+    avgTimeMs, durationMs: Math.round(performance.now() - state.gameStartedAt),
+  });
+  saveStore();
+}
+
+function showEndScreen(){
+  saveGame();
+  const avgS = state.solveTimes.length
+    ? Math.round(state.solveTimes.reduce((a,b)=>a+b,0)/state.solveTimes.length/1000) : "—";
+  const continent = state.continent;
+  // Records: compare against the bests captured before this game was saved.
+  const beatAll  = state.bestAllBefore > 0 && state.score > state.bestAllBefore;
+  const beatSelf = state.bestBefore   > 0 && state.score > state.bestBefore;
+  const recordLine = beatAll
+    ? `<div class="rc-record global">🏆 Nouveau record du monde !</div>`
+    : beatSelf ? `<div class="rc-record perso">🥇 Nouveau record personnel !</div>` : "";
+
+  const board = continentLeaderboard(continent);
+  const medals = ["🥇","🥈","🥉"];
+  const boardRows = board.map((o,i) => `<li class="${o.id===store.currentId?"me":""}">
+      <span class="rk">${i<3 ? medals[i] : (i+1)}</span>
+      <span class="nm">${esc(o.name)}</span><span class="sc">${o.best}</span></li>`).join("");
+
+  // Recap inside the question card; keep the map visible and name the unfound countries on it.
+  $("#prompt").classList.remove("flash-good","flash-bad");
+  $("#prompt-play").style.display = "none";
+  const recap = $("#prompt-recap");
+  recap.style.display = "block";
+  recap.innerHTML = `
+    <div class="rc-title">Partie terminée — ${continentLabel(continent)}</div>
+    <div class="rc-score">${state.score} pts</div>
+    <div class="rc-line">${state.found}/${state.order.length} trouvés · ${state.perfect} sans faute · ${avgS}s moy.</div>
+    <div class="rc-line">${state.found+state.wrong ? Math.round(100*state.found/(state.found+state.wrong)) : 0}% de précision · ${state.wrong} clic${state.wrong>1?"s":""} raté${state.wrong>1?"s":""}</div>
+    <div class="rc-sub">${state.missed.length
+      ? `${state.missed.length} non trouvé${state.missed.length>1?"s":""} — nommé${state.missed.length>1?"s":""} sur la carte`
+      : "Sans-faute parfait ! 🎉"}</div>
+    ${recordLine}
+    <div class="rc-board">
+      <div class="rc-board-title">Classement — ${continentLabel(continent)}</div>
+      <ol>${boardRows}</ol>
+    </div>
+    <div class="rc-actions">
+      <button class="go" id="rc-replay">↻ Rejouer</button>
+      <button id="rc-menu">≡ Continent</button>
+      <button id="rc-stats">📊 Stats</button>
+    </div>`;
+  $("#overlay").style.display = "none";
+  $("#prompt").style.display = "block";
+  labelMissed();
+  updateRecords(continent);                       // header now reflects the new best
+  if(beatAll || beatSelf){
+    const el = beatAll ? $("#stat-bestall") : $("#stat-best");
+    el.classList.remove("record"); void el.offsetWidth; el.classList.add("record");
+  }
+  if(beatAll){ launchFireworks(); playFanfare(true); }
+  else if(beatSelf){ launchConfetti(); playFanfare(false); }
+
+  $("#rc-replay").onclick = () => startGame(continent);
+  $("#rc-menu").onclick = () => showStartMenu();
+  $("#rc-stats").onclick = () => showStatsScreen(continent);
+}
+
+// Write the names of unfound countries on the map, nudging them apart to avoid overlap.
+// Show a country's name on the map (transient, replaces any previous one).
+function flashCountryLabel(i, cls){
+  let layer = svg.select("#flash-labels");
+  if(layer.empty()) layer = svg.append("g").attr("id","flash-labels");
+  layer.selectAll("*").remove();
+  const p = labelPos[i]; if(!p) return;
+  layer.append("text").attr("class","country-label "+(cls||"")).attr("x",p[0]).attr("y",p[1]).text(state.nameFn(state.feats[i]));
+}
+function clearFlashLabel(){ svg.select("#flash-labels").remove(); }
+
+function labelMissed(){
+  svg.select("#labels").remove();
+  if(!state.missed.length) return;
+  const main = $("main"), W = main.clientWidth, H = main.clientHeight;
+  const layer = svg.append("g").attr("id","labels");
+  const items = [];
+  state.missed.forEach(i => {
+    const p = labelPos[i]; if(!p) return;
+    const node = layer.append("text").attr("class","country-label").text(state.nameFn(state.feats[i]));
+    const w = node.node().getComputedTextLength();
+    items.push({node, ax:p[0], ay:p[1], w, h:13});
+  });
+  const placed = [];
+  const offsets = [[0,0],[0,-13],[0,13],[15,-13],[-15,-13],[15,13],[-15,13],
+                   [0,-26],[0,26],[26,0],[-26,0],[0,-39],[0,39]];
+  const hit = (a,b) => Math.abs(a.cx-b.cx) < (a.w+b.w)/2+2 && Math.abs(a.cy-b.cy) < (a.h+b.h)/2+1;
+  items.sort((a,b) => a.ay-b.ay || a.ax-b.ax);
+  items.forEach(it => {
+    let pick = null;
+    for(const [dx,dy] of offsets){
+      let cx = it.ax+dx, cy = it.ay+dy;
+      cx = Math.max(it.w/2+3, Math.min(W-it.w/2-3, cx));
+      cy = Math.max(PAD_TOP+6, Math.min(H-6, cy));
+      const cand = {cx, cy, w:it.w, h:it.h};
+      if(!placed.some(p => hit(cand,p))){ pick = cand; break; }
+    }
+    if(!pick) pick = {cx:it.ax, cy:it.ay, w:it.w, h:it.h};   // last resort: keep at anchor
+    it.node.attr("x",pick.cx).attr("y",pick.cy);
+    placed.push(pick);
+    if(Math.hypot(pick.cx-it.ax, pick.cy-it.ay) > 6)
+      layer.insert("line",":first-child").attr("class","label-leader")
+        .attr("x1",it.ax).attr("y1",it.ay).attr("x2",pick.cx).attr("y2",pick.cy-4);
+  });
+}
+
+// ---------- game ----------
+function continentLabel(key){
+  const c = CONTINENTS.find(c => c.key === key);
+  return c ? c.label : (MODES[key] ? MODES[key].label : key);
+}
+
+function startGame(modeKey){
+  runToken++;
+  const my = runToken;
+  getModeFeatures(modeKey, feats => {
+    if(my !== runToken || !feats || !feats.length) return;   // player left during a (France) load
+    const ov = MODES[modeKey] && MODES[modeKey].overlay;
+    if(ov && !modeCache[ov]) return getModeFeatures(ov, () => { if(my === runToken) startGame(modeKey); });
+    drawMap(feats, modeKey);
+
+    const o = options();
+    const order = shuffle(feats.map((f,i) => i));   // indices into feats
+    state = {
+      continent: modeKey, feats, order, nameFn: nameFnFor(modeKey),
+      idx: -1, score: 0, found: 0, perfect: 0,
+      attempts: 0, maxLives: o.attempts, lives: o.attempts, lockSolved: o.lockSolved,
+      startedAt: 0, locked: false, timerRAF: null,
+      solveTimes: [], missed: [], wrong: 0, gameStartedAt: performance.now(),
+      bestBefore: bestScore(modeKey, store.currentId),
+      bestAllBefore: bestScoreAll(modeKey),
+    };
+
+    $("#overlay").style.display = "none";
+    $("#prompt").style.display = "none";
+    $("#prompt-recap").style.display = "none";
+    $("#toolbar").style.display = "flex";
+    updateStats();
+    updateRecords(modeKey);
+    // Wait for the player: show "Commencer", then a 3…2…1 countdown before the clock starts.
+    $("#gate-start").style.display = "";
+    $("#gate-count").style.display = "none";
+    $("#gate").style.display = "flex";
+  });
+}
+
+function runCountdown(){
+  const my = runToken;                              // cancels if the player leaves/restarts
+  $("#gate-start").style.display = "none";
+  const num = $("#gate-count");
+  num.style.display = "flex";
+  const seq = ["3","2","1","Partez !"];
+  let i = 0;
+  const tick = () => {
+    if(my !== runToken) return;
+    num.textContent = seq[i];
+    num.classList.remove("tick"); void num.offsetWidth; num.classList.add("tick");
+    playBeep(i === seq.length-1);
+    if(i < seq.length-1){ i++; setTimeout(tick, 800); }
+    else setTimeout(() => {
+      if(my !== runToken) return;
+      $("#gate").style.display = "none"; num.style.display = "none"; beginPlay();
+    }, 550);
+  };
+  tick();
+}
+
+function beginPlay(){
+  $("#prompt").style.display = "block";
+  $("#prompt-play").style.display = "";
+  $("#prompt-recap").style.display = "none";
+  state.gameStartedAt = performance.now();          // measure duration from the actual start
+  nextCountry();                                    // sets first country and starts the clock
+}
+
+function drawMap(feats, continentKey){
+  const main = $("main");
+  const W = main.clientWidth, H = main.clientHeight;
+  svg.style("display","block").attr("viewBox",`0 0 ${W} ${H}`);
+  svg.selectAll("*").remove();
+  labelPos = {};
+  const defs = svg.append("defs");
+  g = svg.append("g");
+
+  // Partition out dense clusters (e.g. the Caribbean) into separate panels.
+  const insets = INSETS[continentKey] || [];
+  const insetOf = f => insets.find(ins => inBox(d3.geoCentroid(f), ins.region));
+  const mainFeats = feats.filter(f => !insetOf(f));
+
+  // --- helpers shared by the main map and the inset panels ---
+  // Draw greyed, non-clickable context countries (everything not in `playSet`).
+  const addContext = (group, list, pathGen) =>
+    group.selectAll("path.outside").data(list).enter().append("path")
+      .attr("class","outside").attr("d", pathGen);
+  // Draw the playable countries (interactive) + markers for the ones too small to hit.
+  const addPlayable = (group, list, pathGen, proj) => {
+    group.selectAll("path.country").data(list).enter().append("path")
+      .attr("class","country").attr("d", pathGen)
+      .attr("data-i", d => feats.indexOf(d))
+      .on("click", (e,d) => handleClick(feats.indexOf(d)));
+    list.forEach(f => {
+      const c = centroidPx(f, pathGen, proj);
+      if(c) labelPos[feats.indexOf(f)] = c;
+      if(pathGen.area(f) >= 50) return;
+      makeDot(group, f, feats.indexOf(f), proj, pathGen, DOT_R);
+    });
+  };
+
+  // --- main map ---
+  // Reserve a right-hand column for inset panels, shifting the continent left.
+  const reserveR = insets.length ? insetLayout(W, H, 0).PW + 28 : PAD;
+  // Fit to a fixed geographic box when defined (Europe/N.America/France), else the features' extent.
+  const bbox = CONTINENT_BBOX[continentKey] || (MODES[continentKey] && MODES[continentKey].bbox);
+  const fitTarget = bbox ? bboxPoints(bbox) : {type:"FeatureCollection", features:mainFeats};
+  const centerLon = bbox ? (bbox[0][0] + bbox[1][0])/2 : d3.geoCentroid(fitTarget)[0];
+  const projection = d3.geoMercator().rotate([-centerLon,0])
+      .fitExtent([[PAD, PAD_TOP],[W-reserveR, H-PAD]], fitTarget);
+  projection.clipExtent([[0,0],[W-reserveR, H]]); // crop outside the viewport / reserved column
+  const path = d3.geoPath(projection);
+
+  const playSet = new Set(feats);                // sovereign continent countries
+  // Main-map context = everything not playable AND not pulled into an inset region.
+  let outside = allFeatures.filter(f => !playSet.has(f) && !insetOf(f));
+  if(MODES[continentKey]) outside = outside.filter(f => f.properties.NAME !== "France"); // FR modes: regions/depts cover it
+  addContext(g, outside, path);                  // other continents + non-sovereign territories, greyed
+  addPlayable(g, mainFeats, path, projection);   // continent countries minus inset clusters
+
+  // Overlay grouping borders (e.g. region outlines over the departments) to help orient.
+  const ov = MODES[continentKey] && MODES[continentKey].overlay;
+  if(ov && modeCache[ov]){
+    g.append("g").selectAll("path").data(modeCache[ov]).enter().append("path")
+      .attr("class","region-border").attr("d", path);
+  }
+
+  // --- inset panels (drawn last, on top of the main map) ---
+  insets.forEach((ins, idx) => {
+    const members = feats.filter(f => insetOf(f) === ins);
+    drawInset(ins, idx, members, feats, W, H, defs, projection);
+  });
+
+  enableDotMagnet();
+}
+
+// Create a clickable marker for a country too small to hit precisely.
+function makeDot(group, f, i, proj, pathGen, baseR){
+  const c = proj(d3.geoCentroid(f));
+  if(!c || isNaN(c[0])) return;
+  group.append("circle").attr("class","country dot").attr("data-i", i)
+    .attr("cx", c[0]).attr("cy", c[1]).attr("r", baseR).attr("data-baser", baseR)
+    .on("click", () => handleClick(i));
+}
+
+// Grow the marker nearest the cursor (and its hit area) so micro-states are easy to click.
+// While a marker is magnetized, a click anywhere nearby selects it — even in empty sea —
+// since the underlying shape is too small to hit precisely.
+let activeDot = null;
+function enableDotMagnet(){
+  const dots = svg.selectAll("circle.dot").nodes();
+  activeDot = null;
+  const reset = () => {
+    activeDot = null;
+    for(const d of dots){ d.setAttribute("r", d.getAttribute("data-baser")); d.classList.remove("near"); }
+  };
+  svg.on("pointermove.dots", (e) => {
+    const [mx,my] = d3.pointer(e);
+    let best=null, bestD=Infinity;
+    for(const d of dots){
+      if(d.classList.contains("locked")) continue;   // played & locked: not selectable
+      const dist = Math.hypot(mx-(+d.getAttribute("cx")), my-(+d.getAttribute("cy")));
+      if(dist < bestD){ bestD = dist; best = d; }
+    }
+    activeDot = (best && bestD < DOT_NEAR) ? best : null;
+    for(const d of dots){
+      const base = +d.getAttribute("data-baser");
+      if(d === activeDot){
+        d.setAttribute("r", (base + (DOT_R_MAX-base)*(1 - bestD/DOT_NEAR)).toFixed(1));
+        d.classList.add("near");
+      } else { d.setAttribute("r", base); d.classList.remove("near"); }
+    }
+  });
+  svg.on("pointerleave.dots", reset);
+  // Route a click near the magnetized marker to it — unless the click landed directly on a
+  // playable country or marker, whose own handler already runs.
+  svg.on("click.dots", (e) => {
+    if(!activeDot) return;
+    if(e.target.classList && e.target.classList.contains("country")) return;
+    handleClick(+activeDot.getAttribute("data-i"));
+  });
+}
+
+// Position/size of inset panel #idx, on the right, stacked upward.
+function insetLayout(W, H, idx, corner){
+  const PW = Math.min(640, Math.round(W*0.50));
+  const PH = Math.min(Math.round(PW*0.76), H - PAD_TOP - 20);
+  const PX = W - PW - 14;
+  const PY = corner === "top-right"
+    ? PAD_TOP + 14 + idx*(PH+12)                 // stack downward from the top
+    : H - PH - 14 - idx*(PH+12);                 // default: stack upward from the bottom
+  return {PX, PY, PW, PH};
+}
+
+// Render one detached panel (e.g. the Caribbean) at a larger scale, on the right.
+function drawInset(ins, idx, members, feats, W, H, defs, mainProj){
+  const {PX, PY, PW, PH} = insetLayout(W, H, idx, ins.corner);
+
+  // Locator rectangle: where the panel's region sits on the main map, + leader lines to the panel.
+  const [[vw,vs],[ve,vn]] = ins.view;
+  const pts = [[vw,vs],[ve,vs],[ve,vn],[vw,vn]].map(c => mainProj(c)).filter(Boolean);
+  if(pts.length === 4){
+    const xs = pts.map(p=>p[0]), ys = pts.map(p=>p[1]);
+    const lx0=Math.min(...xs), lx1=Math.max(...xs), ly0=Math.min(...ys), ly1=Math.max(...ys);
+    const link = svg.append("g");                  // drawn above the map, below the panel
+    const dx = (PX+PW/2)-(lx0+lx1)/2, dy = (PY+PH/2)-(ly0+ly1)/2;
+    let a, b;                                       // the two locator→panel corner pairs
+    if(Math.abs(dx) >= Math.abs(dy)){
+      const lx = dx>0 ? lx1 : lx0, px = dx>0 ? PX : PX+PW;
+      a = [[lx,ly0],[px,PY]]; b = [[lx,ly1],[px,PY+PH]];
+    } else {
+      const ly = dy>0 ? ly1 : ly0, py = dy>0 ? PY : PY+PH;
+      a = [[lx0,ly],[PX,py]]; b = [[lx1,ly],[PX+PW,py]];
+    }
+    [a,b].forEach(([p,q]) => link.append("line").attr("class","leader")
+      .attr("x1",p[0]).attr("y1",p[1]).attr("x2",q[0]).attr("y2",q[1]));
+    link.append("rect").attr("class","locator")
+      .attr("x",lx0).attr("y",ly0).attr("width",lx1-lx0).attr("height",ly1-ly0);
+  }
+
+  const clipId = "inset-clip-" + idx;
+  defs.append("clipPath").attr("id", clipId)
+    .append("rect").attr("x",PX).attr("y",PY).attr("width",PW).attr("height",PH).attr("rx",10);
+
+  const panel = svg.append("g").attr("class","inset");
+  panel.append("rect").attr("class","inset-bg")
+    .attr("x",PX).attr("y",PY).attr("width",PW).attr("height",PH).attr("rx",10);
+
+  const content = panel.append("g").attr("clip-path", `url(#${clipId})`);
+
+  const proj = d3.geoMercator().rotate([-((ins.view[0][0]+ins.view[1][0])/2),0])
+      .fitExtent([[PX+8, PY+26],[PX+PW-8, PY+PH-8]], bboxPoints(ins.view));
+  proj.clipExtent([[PX,PY],[PX+PW,PY+PH]]);
+  const ipath = d3.geoPath(proj);
+
+  // context coastlines around the cluster (Florida, Yucatán, S. America…), greyed
+  const ctx = allFeatures.filter(f => !members.includes(f));
+  content.selectAll("path.outside").data(ctx).enter().append("path")
+    .attr("class","outside").attr("d", ipath);
+
+  // playable islands + markers (share data-i / click with the main map)
+  content.selectAll("path.country").data(members).enter().append("path")
+    .attr("class","country").attr("d", ipath)
+    .attr("data-i", d => feats.indexOf(d))
+    .on("click", (e,d) => handleClick(feats.indexOf(d)));
+  members.forEach(f => {
+    const c = centroidPx(f, ipath, proj);
+    if(c) labelPos[feats.indexOf(f)] = c;
+    if(ipath.area(f) >= 50) return;
+    makeDot(content, f, feats.indexOf(f), proj, ipath, DOT_R - 1);
+  });
+
+  // border + title
+  panel.append("rect").attr("class","inset-frame")
+    .attr("x",PX).attr("y",PY).attr("width",PW).attr("height",PH).attr("rx",10);
+  panel.append("text").attr("class","inset-title").attr("x",PX+12).attr("y",PY+17).text(ins.title);
+}
+
+function nextCountry(){
+  state.idx++;
+  if(state.idx >= state.order.length){ stopTimer(); showEndScreen(); return; }
+  state.attempts = 0; state.lives = state.maxLives; state.locked = false;
+  const featIndex = state.order[state.idx];
+  const f = state.feats[featIndex];
+  $("#target-name").textContent = state.nameFn(f);
+  $("#prompt").classList.remove("flash-good","flash-bad");
+  clearFlashLabel();
+  setFeedback("","");
+  renderLives();
+  updateStats();
+  state.startedAt = performance.now();
+  startTimer();
+}
+
+// path + dot for a feature, wherever it lives (main map or an inset panel)
+function marks(i){ return svg.selectAll("[data-i='"+i+"']"); }
+
+// Flash the question card border: green on success, red on a 3rd miss.
+function flashPrompt(kind){
+  const el = $("#prompt");
+  el.classList.remove("flash-good","flash-bad");
+  void el.offsetWidth;                          // reflow so the animation restarts
+  el.classList.add(kind === "good" ? "flash-good" : "flash-bad");
+}
+
+function handleClick(clickedFeatIndex){
+  if(!state || state.locked) return;
+  const targetFeatIndex = state.order[state.idx];
+
+  if(clickedFeatIndex === targetFeatIndex){
+    // correct
+    state.locked = true; stopTimer();
+    const elapsed = performance.now() - state.startedAt;
+    const pts = computePoints(state.attempts, elapsed);
+    state.solveTimes.push(elapsed);
+    state.score += pts; state.found++;
+    if(state.attempts === 0) state.perfect++;
+    marks(clickedFeatIndex).classed("correct",true).classed("locked",true);
+    setFeedback(`Bravo ! +${pts} points`, "good");
+    flashPrompt("good");
+    updateStats();
+    setTimeout(() => {
+      if(state.lockSolved) marks(clickedFeatIndex).classed("correct",false).classed("solved locked",true);
+      else marks(clickedFeatIndex).classed("correct locked",false);
+      nextCountry();
+    }, 850);
+  } else {
+    // wrong
+    state.attempts++; state.lives--; state.wrong++;
+    flash(marks(clickedFeatIndex),"wrong",400);
+    renderLives();
+    flashCountryLabel(clickedFeatIndex, "wrong-lbl");   // name the clicked country on the map
+    if(state.lives <= 0){
+      // out of tries: reveal the right country, then move on
+      state.locked = true; stopTimer();
+      state.missed.push(targetFeatIndex);
+      const name = state.nameFn(state.feats[targetFeatIndex]);
+      setFeedback(`Raté ! C'était : ${name}`, "bad");
+      flashPrompt("bad");
+      flashCountryLabel(targetFeatIndex, "good-lbl");   // name the correct country where it flashes
+      marks(targetFeatIndex).classed("reveal",true);
+      setTimeout(() => {
+        if(state.lockSolved) marks(targetFeatIndex).classed("reveal",false).classed("missed locked",true);
+        else marks(targetFeatIndex).classed("reveal",false);
+        nextCountry();
+      }, 1300);
+    } else {
+      setFeedback(`Non, encore ${state.lives} essai${state.lives>1?"s":""}`, "warn");
+    }
+  }
+}
+
+function computePoints(attempts, elapsedMs){
+  const speed = Math.max(200, BASE_POINTS - Math.floor(elapsedMs/1000)*50); // -50 pts/s, floor 200
+  return Math.round(speed * Math.pow(0.5, attempts));
+}
+
+// ---------- ui helpers ----------
+function renderLives(){
+  let html = "";
+  for(let i=0;i<state.maxLives;i++) html += `<div class="life ${i<state.lives?"":"lost"}"></div>`;
+  $("#lives").innerHTML = html;
+}
+function setFeedback(text,kind){
+  const el = $("#feedback"); el.textContent = text; el.className = "feedback " + (kind||"");
+}
+function flash(sel,cls,ms){
+  sel.classed(cls,true);
+  setTimeout(()=>sel.classed(cls,false), ms);
+}
+function updateStats(){
+  $("#stat-progress").textContent = `${Math.min(state.idx+1,state.order.length)}/${state.order.length}`;
+  $("#stat-score").textContent = state.score;
+}
+function startTimer(){
+  cancelAnimationFrame(state.timerRAF);
+  const tick = () => {
+    const s = (performance.now() - state.startedAt)/1000;
+    $("#stat-timer").textContent = Math.floor(s) + "s";
+    state.timerRAF = requestAnimationFrame(tick);
+  };
+  tick();
+}
+function stopTimer(){ if(state) cancelAnimationFrame(state.timerRAF); }
+
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+
+// ---------- player screen ----------
+function showPlayerScreen(){
+  stopTimer(); runToken++;
+  const rows = store.players.slice().sort((a,b)=>b.createdAt-a.createdAt).map(p => {
+    const games = store.games.filter(gm => gm.playerId === p.id).length;
+    const active = p.id === store.currentId;
+    return `<div class="player-row ${active?"active":""}" data-id="${p.id}">
+      <span>${active?"👤":"🙂"}</span>
+      <span class="pname">${esc(p.name)}</span>
+      <span class="pmeta">${games} partie${games>1?"s":""}</span>
+      ${active?'<span class="badge">actuel</span>':''}
+    </div>`;
+  }).join("");
+
+  $("#card").className = "card wide";
+  $("#card").innerHTML = `
+    <div class="card-head">
+      <h2>Joueurs</h2>
+      <button class="link-btn" id="pl-close">✕ Fermer</button>
+    </div>
+    <div class="new-player">
+      <input id="pl-name" type="text" maxlength="24" placeholder="Nouveau joueur (pseudo)…" autocomplete="off">
+      <button id="pl-add">Créer</button>
+    </div>
+    <div class="player-list">${rows}</div>
+    <button class="link-btn danger" id="pl-delete">🗑 Supprimer le joueur actuel (« ${esc(currentPlayer().name)} ») et ses parties</button>`;
+  $("#overlay").style.display = "flex";
+  $("#prompt").style.display = "none";
+  $("#toolbar").style.display = "none";
+  svg.style("display","none");
+
+  const addNew = () => {
+    const name = $("#pl-name").value.trim();
+    addPlayer(name); renderPlayerChip(); showStartMenu();
+  };
+  $("#pl-add").addEventListener("click", addNew);
+  $("#pl-name").addEventListener("keydown", e => { if(e.key === "Enter") addNew(); });
+  $("#card").querySelectorAll(".player-row").forEach(r =>
+    r.addEventListener("click", () => { selectPlayer(r.dataset.id); renderPlayerChip(); showStartMenu(); }));
+  $("#pl-close").addEventListener("click", showStartMenu);
+  $("#pl-delete").addEventListener("click", () => {
+    if(confirm(`Supprimer « ${currentPlayer().name} » et toutes ses parties ? Action irréversible.`)){
+      deleteCurrentPlayer(); renderPlayerChip(); showPlayerScreen();
+    }
+  });
+}
+
+// ---------- stats screen ----------
+function showStatsScreen(filter){
+  stopTimer(); runToken++;
+  filter = filter || "all";
+  const games = playerGames(store.currentId, filter);
+
+  const n = games.length;
+  // Across modes the max score differs (zones × 1000), so raw points aren't comparable:
+  // in the "all" view we switch to efficiency (% of the max), comparable everywhere.
+  const cross = filter === "all";
+  const pctOf = gm => gm.total ? 100*gm.score/(gm.total*BASE_POINTS) : 0;
+  const metric = gm => cross ? pctOf(gm) : gm.score;
+  const best = games.reduce((m,gm)=>Math.max(m, metric(gm)), 0);
+  const avgVal = n ? games.reduce((a,gm)=>a+metric(gm),0)/n : 0;
+  const fmt = v => cross ? Math.round(v)+"%" : Math.round(v);
+  const timed = games.filter(gm => gm.avgTimeMs > 0);
+  const avgSpeed = timed.length ? Math.round(timed.reduce((a,gm)=>a+gm.avgTimeMs,0)/timed.length/1000) : "—";
+  const sumFound = games.reduce((a,gm)=>a+gm.found,0);
+  const sumWrong = games.reduce((a,gm)=>a+(gm.wrong||0),0);
+  // Precision = correct clicks / total clicks: wrong attempts lower it even when the country is found.
+  const accuracy = (sumFound+sumWrong) ? Math.round(100*sumFound/(sumFound+sumWrong)) : 0;
+  const perfects = games.reduce((a,gm)=>a+gm.perfect,0);
+
+  const filterKeys = [...CONTINENTS.map(c=>c.key), ...Object.keys(MODES)];
+  const options = `<option value="all">Tous les modes</option>` +
+    filterKeys.map(k => `<option value="${k}" ${k===filter?"selected":""}>${continentLabel(k)}</option>`).join("");
+
+  const histGames = games.slice(-40);   // keep the histogram readable
+  const maxM = Math.max(1, ...histGames.map(metric));
+  const bars = histGames.map(gm => {
+    const h = cross ? metric(gm) : 100*metric(gm)/maxM;   // cross: % directly; else relative to best
+    const d = new Date(gm.date).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"});
+    return `<div class="bar" style="height:${Math.max(3,Math.round(h))}%">
+      <span class="tip">${Math.round(pctOf(gm))}% · ${gm.score} pts · ${continentLabel(gm.continent)} · ${d}</span></div>`;
+  }).join("");
+
+  const body = n === 0
+    ? `<div class="empty">Aucune partie enregistrée${filter!=="all"?" pour ce mode":""}.<br>Lancez une partie !</div>`
+    : `<div class="stat-grid">
+        <div class="stat-box"><b>${n}</b><small>Parties</small></div>
+        <div class="stat-box"><b>${fmt(best)}</b><small>${cross?"Meilleure perf.":"Meilleur score"}</small></div>
+        <div class="stat-box"><b>${fmt(avgVal)}</b><small>${cross?"Perf. moyenne":"Score moyen"}</small></div>
+        <div class="stat-box"><b>${avgSpeed}s</b><small>Vitesse moyenne</small></div>
+        <div class="stat-box"><b>${accuracy}%</b><small>Précision</small></div>
+        <div class="stat-box"><b>${perfects}</b><small>Sans-faute</small></div>
+       </div>
+       <div class="hist-title">${cross?"Efficacité":"Score"} par partie ${n>40?`(40 dernières)`:`(ancienne → récente)`}</div>
+       <div class="hist">${bars}</div>`;
+
+  $("#card").className = "card wide";
+  $("#card").innerHTML = `
+    <div class="card-head">
+      <h2>Stats · ${esc(currentPlayer().name)}</h2>
+      <button class="link-btn" id="st-close">✕ Fermer</button>
+    </div>
+    <div class="filter-row">
+      <label for="st-filter">Mode :</label>
+      <select class="filter" id="st-filter">${options}</select>
+    </div>
+    ${body}`;
+  $("#overlay").style.display = "flex";
+  $("#prompt").style.display = "none";
+  $("#toolbar").style.display = "none";
+  svg.style("display","none");
+
+  $("#st-filter").addEventListener("change", e => showStatsScreen(e.target.value));
+  $("#st-close").addEventListener("click", showStartMenu);
+}
+
+// ---------- options screen ----------
+function showOptionsScreen(){
+  stopTimer(); runToken++;
+  const o = options();
+  $("#card").className = "card wide";
+  $("#card").innerHTML = `
+    <div class="card-head">
+      <h2>Options</h2>
+      <button class="link-btn" id="opt-close">✕ Fermer</button>
+    </div>
+    <div class="opt-row">
+      <div class="opt-label"><b>Nombre d'essais</b><small>Tentatives autorisées par pays</small></div>
+      <div class="segmented" id="opt-attempts">
+        ${[1,2,3,4,5].map(n => `<button data-n="${n}" class="${n===o.attempts?"sel":""}">${n}</button>`).join("")}
+      </div>
+    </div>
+    <div class="opt-row">
+      <div class="opt-label"><b>Verrouiller les pays joués</b>
+        <small>Les pays trouvés ou ratés restent marqués et non cliquables ensuite</small></div>
+      <label class="switch"><input type="checkbox" id="opt-lock" ${o.lockSolved?"checked":""}><span></span></label>
+    </div>`;
+  $("#overlay").style.display = "flex";
+  $("#prompt").style.display = "none";
+  $("#toolbar").style.display = "none";
+  svg.style("display","none");
+
+  $("#opt-attempts").querySelectorAll("button").forEach(b =>
+    b.addEventListener("click", () => {
+      store.options.attempts = +b.dataset.n; saveStore();
+      $("#opt-attempts").querySelectorAll("button").forEach(x =>
+        x.classList.toggle("sel", x === b));
+    }));
+  $("#opt-lock").addEventListener("change", e => {
+    store.options.lockSolved = e.target.checked; saveStore();
+  });
+  $("#opt-close").addEventListener("click", showStartMenu);
+}
+
+// ---------- header nav ----------
+$("#btn-player").addEventListener("click", showPlayerScreen);
+$("#btn-stats").addEventListener("click", () => showStatsScreen("all"));
+$("#btn-options").addEventListener("click", showOptionsScreen);
+$("#gate-start").addEventListener("click", runCountdown);
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+// ---------- toolbar ----------
+$("#btn-quit").addEventListener("click", () => { stopTimer(); showStartMenu(); });
+// Escape quits the current game (while playing, in the countdown gate, or on the recap).
+window.addEventListener("keydown", (e) => {
+  if(e.key === "Escape" && state && $("#overlay").style.display === "none"){
+    stopTimer(); showStartMenu();
+  }
+});
+window.addEventListener("resize", () => { if(state && $("#overlay").style.display==="none") drawMap(state.feats, state.continent); });
+
+// ---------- celebrations (canvas particles) ----------
+const fx = document.getElementById("fx");
+const fxc = fx.getContext("2d");
+let fxParticles = [], fxRAF = null;
+function fxResize(){ fx.width = window.innerWidth; fx.height = window.innerHeight; }
+window.addEventListener("resize", fxResize); fxResize();
+function fxStep(){
+  fxc.clearRect(0,0,fx.width,fx.height);
+  fxParticles = fxParticles.filter(p => p.life > 0 && p.y < fx.height + 60);
+  for(const p of fxParticles){
+    p.vy += p.g; p.vx *= 0.992; p.x += p.vx; p.y += p.vy; p.rot += p.vrot; p.life -= p.decay;
+    fxc.globalAlpha = Math.max(0, Math.min(1, p.life));
+    fxc.fillStyle = p.color;
+    if(p.shape === "rect"){
+      fxc.save(); fxc.translate(p.x,p.y); fxc.rotate(p.rot);
+      fxc.fillRect(-p.size/2, -p.size/2, p.size, p.size*0.6); fxc.restore();
+    } else {
+      fxc.beginPath(); fxc.arc(p.x, p.y, p.size, 0, 6.283); fxc.fill();
+    }
+  }
+  fxc.globalAlpha = 1;
+  if(fxParticles.length){ fxRAF = requestAnimationFrame(fxStep); }
+  else { fxRAF = null; fx.style.display = "none"; }
+}
+function fxStart(){ fx.style.display = "block"; if(!fxRAF) fxRAF = requestAnimationFrame(fxStep); }
+function P(o){ return Object.assign({x:0,y:0,vx:0,vy:0,g:0.12,rot:0,vrot:0,size:6,color:"#fff",life:1,decay:0.01,shape:"rect"}, o); }
+
+function launchConfetti(){
+  const colors = ["#38bdf8","#22c55e","#f59e0b","#ef4444","#a855f7","#ffffff"];
+  for(let i=0;i<150;i++) fxParticles.push(P({
+    x: Math.random()*fx.width, y: -20 - Math.random()*fx.height*0.4,
+    vx: (Math.random()-0.5)*4, vy: 2 + Math.random()*3,
+    rot: Math.random()*6.28, vrot: (Math.random()-0.5)*0.35,
+    size: 6 + Math.random()*7, color: colors[i % colors.length], decay: 0.006, shape: "rect",
+  }));
+  fxStart();
+}
+function fwBurst(cx, cy){
+  const hue = Math.floor(Math.random()*360), n = 48;
+  for(let i=0;i<n;i++){
+    const a = (i/n)*6.283, sp = 2 + Math.random()*3.8;
+    fxParticles.push(P({ x:cx, y:cy, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, g:0.045,
+      size: 2.4 + Math.random()*1.6, decay: 0.012, shape: "circle",
+      color: `hsl(${hue + Math.random()*40},100%,${60+Math.random()*15}%)` }));
+  }
+}
+function launchFireworks(){
+  fwBurst(fx.width*0.5, fx.height*0.32); fxStart();
+  let n = 0;
+  const t = setInterval(() => {
+    fwBurst(fx.width*(0.18 + Math.random()*0.64), fx.height*(0.18 + Math.random()*0.4));
+    fxStart();
+    if(++n >= 5) clearInterval(t);
+  }, 420);
+}
+
+// ---------- sound (Web Audio, synthesized) ----------
+let audioCtx = null;
+function ac(){
+  if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if(audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+function tone(freq, t0, dur, type, gain){
+  const c = ac(), o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.value = freq; o.connect(g); g.connect(c.destination);
+  const t = c.currentTime + t0;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+function playBeep(go){
+  try{ tone(go ? 880 : 523.25, 0, go ? 0.4 : 0.15, "triangle", go ? 0.16 : 0.12); }catch(e){}
+}
+function playFanfare(big){
+  try{
+    const notes = [523.25, 659.25, 783.99, 1046.5];          // C E G C
+    notes.forEach((f,i) => tone(f, i*0.09, 0.42, "triangle", 0.18));
+    if(big){
+      tone(1318.5, notes.length*0.09, 0.6, "triangle", 0.16); // high E to finish
+      for(let i=0;i<7;i++) tone(1568 + Math.random()*500, 0.45 + i*0.07, 0.22, "sine", 0.09); // sparkles
+    }
+  }catch(e){ /* audio unavailable */ }
+}
+</script>
+</body>
+</html>
