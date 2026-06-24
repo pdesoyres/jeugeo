@@ -1107,6 +1107,68 @@
                 color: var(--accent);
                 font-weight: 700;
             }
+
+            /* ---- "place the city" mode ---- */
+            #map.place-mode {
+                cursor: crosshair;
+            }
+            /* France land drawn as a passive backdrop; clicks fall through to the svg root */
+            .place-land {
+                fill: var(--land);
+                stroke: #b89b73;
+                stroke-width: 0.7;
+                vector-effect: non-scaling-stroke;
+                pointer-events: none;
+            }
+            /* dashed link from the player's guess to the true location */
+            .guess-line {
+                stroke: var(--accent);
+                stroke-width: 2;
+                stroke-dasharray: 5 4;
+                pointer-events: none;
+                opacity: 0.9;
+            }
+            .guess-pin {
+                fill: none;
+                stroke: var(--accent);
+                stroke-width: 2.5;
+                pointer-events: none;
+            }
+            .guess-dot {
+                fill: var(--accent);
+                pointer-events: none;
+            }
+            .real-pin {
+                fill: var(--good);
+                stroke: #fff4d6;
+                stroke-width: 1.6;
+                pointer-events: none;
+                animation: pop 0.5s ease;
+            }
+            .place-city-label {
+                fill: #2a2013;
+                font-family: var(--serif);
+                font-size: 13px;
+                font-weight: 600;
+                text-anchor: middle;
+                pointer-events: none;
+                paint-order: stroke;
+                stroke: #f3e9d6;
+                stroke-width: 3.4;
+                stroke-linejoin: round;
+            }
+            .dist-label {
+                fill: var(--accent);
+                font-family: var(--mono);
+                font-size: 14px;
+                font-weight: 700;
+                text-anchor: middle;
+                pointer-events: none;
+                paint-order: stroke;
+                stroke: var(--sea-deep);
+                stroke-width: 3.6;
+                stroke-linejoin: round;
+            }
         </style>
     </head>
     <body>
@@ -1137,7 +1199,8 @@
             </div>
             <div class="stats">
                 <div class="stat">
-                    <b id="stat-progress">0/0</b><small>Pays</small>
+                    <b id="stat-progress">0/0</b
+                    ><small id="stat-progress-label">Pays</small>
                 </div>
                 <div class="stat">
                     <b id="stat-score">0</b><small>Score</small>
@@ -1161,7 +1224,7 @@
 
             <div class="prompt" id="prompt" style="display: none">
                 <div id="prompt-play">
-                    <div class="label">Cliquez sur</div>
+                    <div class="label" id="prompt-label">Cliquez sur</div>
                     <div class="country-name" id="target-name">—</div>
                     <div class="lives" id="lives"></div>
                     <div class="feedback" id="feedback"></div>
@@ -1290,6 +1353,82 @@
                 [-5.4, 41.2],
                 [9.8, 51.3],
             ]; // metropolitan France, incl. Corsica
+
+            // "Place the city" mode — cities the player must locate by clicking the map.
+            // Junior = large, instantly-recognisable cities, spread out so a rough guess scores.
+            const CITIES_JUNIOR = [
+                { name: "Paris", lat: 48.8566, lon: 2.3522 },
+                { name: "Marseille", lat: 43.2965, lon: 5.3698 },
+                { name: "Lyon", lat: 45.764, lon: 4.8357 },
+                { name: "Toulouse", lat: 43.6045, lon: 1.444 },
+                { name: "Nice", lat: 43.7102, lon: 7.262 },
+                { name: "Nantes", lat: 47.2184, lon: -1.5536 },
+                { name: "Strasbourg", lat: 48.5734, lon: 7.7521 },
+                { name: "Montpellier", lat: 43.6108, lon: 3.8767 },
+                { name: "Bordeaux", lat: 44.8378, lon: -0.5792 },
+                { name: "Lille", lat: 50.6292, lon: 3.0573 },
+                { name: "Rennes", lat: 48.1173, lon: -1.6778 },
+                { name: "Brest", lat: 48.3904, lon: -4.4861 },
+                { name: "Le Havre", lat: 49.4944, lon: 0.1079 },
+                { name: "Toulon", lat: 43.1242, lon: 5.928 },
+                { name: "Dijon", lat: 47.322, lon: 5.0415 },
+                { name: "Clermont-Ferrand", lat: 45.7772, lon: 3.087 },
+            ];
+            // Normal = junior set plus mid-size cities; some sit close together, demanding precision.
+            const CITIES_NORMAL = CITIES_JUNIOR.concat([
+                { name: "Reims", lat: 49.2583, lon: 4.0317 },
+                { name: "Saint-Étienne", lat: 45.4397, lon: 4.3872 },
+                { name: "Le Mans", lat: 48.0061, lon: 0.1996 },
+                { name: "Angers", lat: 47.4784, lon: -0.5632 },
+                { name: "Grenoble", lat: 45.1885, lon: 5.7245 },
+                { name: "Nîmes", lat: 43.8367, lon: 4.3601 },
+                { name: "Tours", lat: 47.3941, lon: 0.6848 },
+                { name: "Limoges", lat: 45.8336, lon: 1.2611 },
+                { name: "Amiens", lat: 49.8941, lon: 2.2958 },
+                { name: "Perpignan", lat: 42.6887, lon: 2.8948 },
+                { name: "Metz", lat: 49.1193, lon: 6.1757 },
+                { name: "Besançon", lat: 47.2378, lon: 6.0241 },
+                { name: "Orléans", lat: 47.9029, lon: 1.9093 },
+                { name: "Mulhouse", lat: 47.7508, lon: 7.3359 },
+                { name: "Caen", lat: 49.1829, lon: -0.3707 },
+                { name: "Nancy", lat: 48.6921, lon: 6.1844 },
+                { name: "Avignon", lat: 43.9493, lon: 4.8055 },
+                { name: "Poitiers", lat: 46.5802, lon: 0.3404 },
+                { name: "La Rochelle", lat: 46.1603, lon: -1.1511 },
+                { name: "Pau", lat: 43.2951, lon: -0.3708 },
+                { name: "Bayonne", lat: 43.4929, lon: -1.4748 },
+                { name: "Annecy", lat: 45.8992, lon: 6.1294 },
+                { name: "Ajaccio", lat: 41.9192, lon: 8.7386 },
+                { name: "Troyes", lat: 48.2973, lon: 4.0744 },
+                { name: "Lorient", lat: 47.7477, lon: -3.37 },
+                { name: "Valence", lat: 44.9334, lon: 4.8924 },
+            ]);
+
+            // Great-circle distance (km) between two lat/lon points.
+            function haversine(lat1, lon1, lat2, lon2) {
+                const R = 6371,
+                    toRad = Math.PI / 180;
+                const dLat = (lat2 - lat1) * toRad,
+                    dLon = (lon2 - lon1) * toRad;
+                const a =
+                    Math.sin(dLat / 2) ** 2 +
+                    Math.cos(lat1 * toRad) *
+                        Math.cos(lat2 * toRad) *
+                        Math.sin(dLon / 2) ** 2;
+                return 2 * R * Math.asin(Math.sqrt(a));
+            }
+            // Round score: precision (squared, so near-misses still pay) × a speed multiplier.
+            // Capped at BASE_POINTS so place modes stay comparable to the click modes (% of max).
+            function computePlaceScore(distKm, elapsedMs, dmax) {
+                const dFactor = Math.max(0, 1 - distKm / dmax); // 1 at the bullseye → 0 at dmax
+                const sec = elapsedMs / 1000;
+                const speedMult = Math.max(0.6, 1 - Math.max(0, sec - 2) * 0.04); // -4%/s after 2s, floor 0.6
+                return Math.round(BASE_POINTS * dFactor * dFactor * speedMult);
+            }
+            function fmtDist(km) {
+                return km < 1 ? "< 1 km" : Math.round(km) + " km";
+            }
+
             const MODES = {
                 "fr-regions": {
                     label: "Régions de France",
@@ -1307,6 +1446,24 @@
                     url: FR_URL + "departements-version-simplifiee.geojson",
                     name: (f) => `${f.properties.nom} (${f.properties.code})`,
                     overlay: "fr-regions", // draw region borders on top to help
+                },
+                "fr-villes-junior": {
+                    label: "Villes — Junior",
+                    group: "France",
+                    kind: "place", // locate-by-click mode, not click-the-shape
+                    cities: CITIES_JUNIOR,
+                    dmax: 650, // forgiving: full points fade out over 650 km
+                    count: CITIES_JUNIOR.length,
+                    bbox: FR_BBOX,
+                },
+                "fr-villes": {
+                    label: "Villes de France",
+                    group: "France",
+                    kind: "place",
+                    cities: CITIES_NORMAL,
+                    dmax: 450, // demands real precision
+                    count: CITIES_NORMAL.length,
+                    bbox: FR_BBOX,
                 },
             };
             function nameFnFor(key) {
@@ -1538,10 +1695,15 @@
           <small>${counts[c.key]} pays</small></button>`,
       ).join("")}
     </div>
-    <div class="mode-group">France</div>
+    <div class="mode-group">France — Frontières</div>
     <div class="continents">
       <button class="cont" data-key="fr-regions">Régions de France<small>${MODES["fr-regions"].count} régions</small></button>
       <button class="cont" data-key="fr-departements">Départements<small>${MODES["fr-departements"].count} départements</small></button>
+    </div>
+    <div class="mode-group">France — Villes (placez la ville)</div>
+    <div class="continents">
+      <button class="cont" data-key="fr-villes-junior">Villes — Junior<small>${MODES["fr-villes-junior"].count} villes faciles</small></button>
+      <button class="cont" data-key="fr-villes">Villes — Confirmé<small>${MODES["fr-villes"].count} villes</small></button>
     </div>`;
                 $("#overlay").style.display = "flex";
                 $("#prompt").style.display = "none";
@@ -1563,12 +1725,18 @@
                 const avgTimeMs = t.length
                     ? Math.round(t.reduce((a, b) => a + b, 0) / t.length)
                     : 0;
+                const d = state.distances || [];
+                const avgDistKm = d.length
+                    ? Math.round(d.reduce((a, b) => a + b, 0) / d.length)
+                    : null;
                 store.games.push({
                     v: 2, // schema version (v2 carries raw per-round data)
                     id: uid(),
                     playerId: store.currentId,
                     date: Date.now(),
                     continent: state.continent,
+                    kind: state.kind || "find",
+                    avgDistKm, // place mode only; null otherwise
                     score: state.score,
                     // Aggregates kept for convenience; all of them are derivable from `rounds` below,
                     // so new stat formulas (e.g. precision) can be recomputed on existing games.
@@ -1625,16 +1793,40 @@
                 $("#prompt-play").style.display = "none";
                 const recap = $("#prompt-recap");
                 recap.style.display = "block";
-                recap.innerHTML = `
-    <div class="rc-title">Partie terminée — ${continentLabel(continent)}</div>
-    <div class="rc-score">${state.score} pts</div>
-    <div class="rc-line">${state.found}/${state.order.length} trouvés · ${state.perfect} sans faute · ${avgS}s moy.</div>
+                const total = state.order.length;
+                let statLines;
+                if (state.kind === "place") {
+                    const dArr = state.distances;
+                    const avgD = dArr.length
+                        ? Math.round(dArr.reduce((a, b) => a + b, 0) / dArr.length)
+                        : 0;
+                    const bestD = dArr.length
+                        ? Math.round(Math.min(...dArr))
+                        : 0;
+                    statLines = `
+    <div class="rc-line">${state.found}/${total} villes à moins de 50 km · ${state.perfect} dans le mille 🎯</div>
+    <div class="rc-line">Distance moy. ${avgD} km · meilleure ${bestD} km · ${avgS}s moy.</div>
+    <div class="rc-sub">${
+        state.perfect === total
+            ? "Sans-faute parfait ! 🎉"
+            : state.found === total
+              ? "Toutes les villes bien placées ! 👏"
+              : "Plus c'est rapide et précis, plus ça rapporte."
+    }</div>`;
+                } else {
+                    statLines = `
+    <div class="rc-line">${state.found}/${total} trouvés · ${state.perfect} sans faute · ${avgS}s moy.</div>
     <div class="rc-line">${state.found + state.wrong ? Math.round((100 * state.found) / (state.found + state.wrong)) : 0}% de précision · ${state.wrong} clic${state.wrong > 1 ? "s" : ""} raté${state.wrong > 1 ? "s" : ""}</div>
     <div class="rc-sub">${
         state.missed.length
             ? `${state.missed.length} non trouvé${state.missed.length > 1 ? "s" : ""} — nommé${state.missed.length > 1 ? "s" : ""} sur la carte`
             : "Sans-faute parfait ! 🎉"
-    }</div>
+    }</div>`;
+                }
+                recap.innerHTML = `
+    <div class="rc-title">Partie terminée — ${continentLabel(continent)}</div>
+    <div class="rc-score">${state.score} pts</div>
+    ${statLines}
     ${recordLine}
     <div class="rc-board">
       <div class="rc-board-title">Classement — ${continentLabel(continent)}</div>
@@ -1770,6 +1962,15 @@
                 runToken++;
                 screen = "game";
                 const my = runToken;
+                // "Place the city" modes use a France backdrop (the regions geojson) and a
+                // completely different turn loop — branch out before the click-the-shape setup.
+                if (MODES[modeKey] && MODES[modeKey].kind === "place") {
+                    getModeFeatures("fr-regions", (basemap) => {
+                        if (my !== runToken || !basemap) return;
+                        setupPlaceGame(modeKey, basemap);
+                    });
+                    return;
+                }
                 getModeFeatures(modeKey, (feats) => {
                     if (my !== runToken || !feats || !feats.length) return; // player left during a (France) load
                     const ov = MODES[modeKey] && MODES[modeKey].overlay;
@@ -1819,6 +2020,212 @@
                 });
             }
 
+            // ---------- "place the city" mode ----------
+            function setupPlaceGame(modeKey, basemap) {
+                screen = "game";
+                const mode = MODES[modeKey];
+                const cities = mode.cities;
+                const order = shuffle(cities.map((c, i) => i));
+                state = {
+                    continent: modeKey, // kept as the storage/leaderboard key
+                    kind: "place",
+                    cities,
+                    basemap,
+                    order,
+                    dmax: mode.dmax,
+                    projection: null,
+                    idx: -1,
+                    score: 0,
+                    found: 0, // cities placed within 50 km
+                    perfect: 0, // within 15 km — "bullseye"
+                    wrong: 0, // beyond 150 km — drags precision down
+                    locked: false,
+                    startedAt: 0,
+                    timerRAF: null,
+                    solveTimes: [],
+                    distances: [],
+                    missed: [], // unused here, kept so shared end-screen code is happy
+                    rounds: [],
+                    gameStartedAt: performance.now(),
+                    bestBefore: bestScore(modeKey, store.currentId),
+                    bestAllBefore: bestScoreAll(modeKey),
+                };
+                drawPlaceMap(basemap);
+
+                $("#overlay").style.display = "none";
+                $("#prompt").style.display = "none";
+                $("#prompt-recap").style.display = "none";
+                $("#toolbar").style.display = "flex";
+                updateStats();
+                updateRecords(modeKey);
+                $("#gate-start").style.display = "";
+                $("#gate-count").style.display = "none";
+                $("#gate").style.display = "flex";
+            }
+
+            function drawPlaceMap(basemap) {
+                const main = $("main");
+                const W = main.clientWidth,
+                    H = main.clientHeight;
+                svg.style("display", "block").attr("viewBox", `0 0 ${W} ${H}`);
+                svg.selectAll("*").remove();
+                svg.on(".dots", null); // shed any click-mode handlers
+                g = svg.append("g");
+
+                const centerLon = (FR_BBOX[0][0] + FR_BBOX[1][0]) / 2;
+                const projection = d3
+                    .geoMercator()
+                    .rotate([-centerLon, 0])
+                    .fitExtent(
+                        [
+                            [PAD, PAD_TOP],
+                            [W - PAD, H - PAD],
+                        ],
+                        bboxPoints(FR_BBOX),
+                    );
+                projection.clipExtent([
+                    [0, 0],
+                    [W, H],
+                ]);
+                const path = d3.geoPath(projection);
+                state.projection = projection;
+
+                // greyed neighbours for context, then France itself drawn from its regions
+                g.selectAll("path.outside")
+                    .data(allFeatures.filter((f) => f.properties.NAME !== "France"))
+                    .enter()
+                    .append("path")
+                    .attr("class", "outside")
+                    .attr("d", path);
+                g.selectAll("path.place-land")
+                    .data(basemap)
+                    .enter()
+                    .append("path")
+                    .attr("class", "place-land")
+                    .attr("d", path);
+
+                svg.append("g").attr("id", "place-layer"); // holds the per-round result marks
+                svg.classed("place-mode", true);
+                svg.on("click.place", handlePlaceClick).on(
+                    "contextmenu.place",
+                    (e) => e.preventDefault(),
+                );
+            }
+
+            function nextPlace() {
+                state.idx++;
+                if (state.idx >= state.order.length) {
+                    stopTimer();
+                    showEndScreen();
+                    return;
+                }
+                state.locked = false;
+                svg.select("#place-layer").selectAll("*").remove();
+                const city = state.cities[state.order[state.idx]];
+                $("#target-name").textContent = city.name;
+                $("#prompt").classList.remove("flash-good", "flash-bad");
+                $("#lives").innerHTML = ""; // no lives in place mode
+                setFeedback("", "");
+                updateStats();
+                state.startedAt = performance.now();
+                startTimer();
+            }
+
+            function handlePlaceClick(e) {
+                if (!state || state.kind !== "place" || state.locked) return;
+                const [mx, my] = d3.pointer(e, svg.node());
+                const lonlat = state.projection.invert([mx, my]);
+                if (!lonlat || isNaN(lonlat[0])) return;
+                state.locked = true;
+                stopTimer();
+
+                const city = state.cities[state.order[state.idx]];
+                const dist = haversine(lonlat[1], lonlat[0], city.lat, city.lon);
+                const elapsed = performance.now() - state.startedAt;
+                const pts = computePlaceScore(dist, elapsed, state.dmax);
+
+                state.score += pts;
+                state.solveTimes.push(elapsed);
+                state.distances.push(dist);
+                if (dist <= 15) state.perfect++;
+                if (dist <= 50) state.found++;
+                if (dist > 150) state.wrong++;
+                state.rounds.push({
+                    code: city.name,
+                    name: city.name,
+                    found: dist <= 50,
+                    distKm: Math.round(dist),
+                    timeMs: Math.round(elapsed),
+                    points: pts,
+                });
+
+                drawPlaceResult([mx, my], city, dist);
+                let msg, kind;
+                if (dist <= 15) {
+                    msg = `🎯 Dans le mille ! +${pts} pts`;
+                    kind = "good";
+                } else if (dist <= 50) {
+                    msg = `Excellent — ${fmtDist(dist)} · +${pts} pts`;
+                    kind = "good";
+                } else if (dist <= 150) {
+                    msg = `Pas mal — ${fmtDist(dist)} · +${pts} pts`;
+                    kind = "warn";
+                } else {
+                    msg = `${fmtDist(dist)} · +${pts} pts`;
+                    kind = "bad";
+                }
+                setFeedback(msg, kind);
+                flashPrompt(dist <= 50 ? "good" : "bad");
+                updateStats();
+                setTimeout(nextPlace, 1700);
+            }
+
+            // Draw the player's guess, the true location, the link between them and the distance.
+            function drawPlaceResult(guessXY, city, dist) {
+                const layer = svg.select("#place-layer");
+                layer.selectAll("*").remove();
+                const real = state.projection([city.lon, city.lat]);
+                const [gx, gy] = guessXY;
+                layer
+                    .append("line")
+                    .attr("class", "guess-line")
+                    .attr("x1", gx)
+                    .attr("y1", gy)
+                    .attr("x2", real[0])
+                    .attr("y2", real[1]);
+                layer
+                    .append("circle")
+                    .attr("class", "guess-pin")
+                    .attr("cx", gx)
+                    .attr("cy", gy)
+                    .attr("r", 7);
+                layer
+                    .append("circle")
+                    .attr("class", "guess-dot")
+                    .attr("cx", gx)
+                    .attr("cy", gy)
+                    .attr("r", 2);
+                layer
+                    .append("circle")
+                    .attr("class", "real-pin")
+                    .attr("cx", real[0])
+                    .attr("cy", real[1])
+                    .attr("r", 6);
+                layer
+                    .append("text")
+                    .attr("class", "place-city-label")
+                    .attr("x", real[0])
+                    .attr("y", real[1] - 12)
+                    .text(city.name);
+                // distance badge, nudged off the line so it doesn't sit under the dashes
+                layer
+                    .append("text")
+                    .attr("class", "dist-label")
+                    .attr("x", (gx + real[0]) / 2)
+                    .attr("y", (gy + real[1]) / 2 - 6)
+                    .text(fmtDist(dist));
+            }
+
             function runCountdown() {
                 const my = runToken; // cancels if the player leaves/restarts
                 $("#gate-start").style.display = "none";
@@ -1852,7 +2259,15 @@
                 $("#prompt-play").style.display = "";
                 $("#prompt-recap").style.display = "none";
                 state.gameStartedAt = performance.now(); // measure duration from the actual start
-                nextCountry(); // sets first country and starts the clock
+                if (state.kind === "place") {
+                    $("#prompt-label").textContent = "Placez sur la carte";
+                    $("#stat-progress-label").textContent = "Villes";
+                    nextPlace();
+                } else {
+                    $("#prompt-label").textContent = "Cliquez sur";
+                    $("#stat-progress-label").textContent = "Pays";
+                    nextCountry(); // sets first country and starts the clock
+                }
             }
 
             function drawMap(feats, continentKey) {
@@ -1861,6 +2276,7 @@
                     H = main.clientHeight;
                 svg.style("display", "block").attr("viewBox", `0 0 ${W} ${H}`);
                 svg.selectAll("*").remove();
+                svg.on(".place", null).classed("place-mode", false); // shed any place-mode handler
                 labelPos = {};
                 const defs = svg.append("defs");
                 g = svg.append("g");
@@ -2778,8 +3194,9 @@
                 }
             });
             window.addEventListener("resize", () => {
-                if (state && $("#overlay").style.display === "none")
-                    drawMap(state.feats, state.continent);
+                if (!state || $("#overlay").style.display !== "none") return;
+                if (state.kind === "place") drawPlaceMap(state.basemap);
+                else drawMap(state.feats, state.continent);
             });
 
             // Press "F" to fire the grand finale fireworks at any time (skips when typing).
