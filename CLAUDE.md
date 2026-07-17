@@ -28,22 +28,34 @@ pnpm workspace monorepo (`type: module`):
 - `jeugeo-frontend` — Vite frontend (built via `pnpm build`). Home of the
   GéoQuizz game.
 
+The game requires an account: players register / log in, and their games,
+records and the cross-user leaderboard are stored in Postgres. Sessions use a
+signed cookie; passwords are hashed with scrypt.
+
 ## Common commands
 
 ```sh
+pnpm db:up         # start the local Postgres (docker compose)
+pnpm db:migrate    # apply DB migrations (drizzle-kit)
+pnpm db:generate   # generate a migration after editing the schema
 pnpm dev           # run backend + frontend concurrently
 pnpm build         # build the frontend
-pnpm start         # start the backend (serves the built frontend)
+pnpm start         # start the backend (serves the built frontend; migrates on boot)
 ```
 
 In dev, Vite serves the frontend (port 5173) and proxies `/api` to the backend
-(port 8080).
+(port 8080). The backend runs pending migrations at startup.
 
 ## Configuration
 
 Env is loaded by mise from `.env` (committed, non-secret) and `.env.local`
 (uncommitted secrets — see `.env.local.example`). Backend config is read via
-`@clevercloud/reglage` in `jeugeo-backend/src/config.ts`.
+`@clevercloud/reglage` in `jeugeo-backend/src/config.ts`. Key values:
+`DATABASE_URL` (Postgres; local docker-compose, prod = Clever Cloud add-on URI)
+and `SESSION_SECRET` (signs the session cookie; has a dev default, set it in prod).
+
+The DB schema lives in `jeugeo-backend/src/db/schema.ts` (drizzle); migrations
+are generated into `src/db/migrations` and applied at startup.
 
 ## Toolchain
 
@@ -52,7 +64,9 @@ Env is loaded by mise from `.env` (committed, non-secret) and `.env.local`
 
 ## Deployment (Clever Cloud)
 
-Deployed as a single Node.js app. Clever Cloud runs `pnpm install` then the
-`build` script (frontend → `jeugeo-frontend/dist`), and starts with `pnpm start`
-(the backend serves that dist and the API). `CC_HEALTH_CHECK_PATH=/api/health`
-(see `.env`). Link the app with `clever link` to generate `.clever.json`.
+Deployed as a single Node.js app + a PostgreSQL add-on. Clever Cloud runs
+`pnpm install` then the `build` script (frontend → `jeugeo-frontend/dist`), and
+starts with `pnpm start` (the backend serves that dist and the API, and migrates
+on boot). `CC_HEALTH_CHECK_PATH=/api/health` (see `.env`). Set `DATABASE_URL` to
+the add-on's `POSTGRESQL_ADDON_URI` and `SESSION_SECRET` to a long random string.
+Link the app with `clever link` to generate `.clever.json`.

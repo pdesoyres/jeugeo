@@ -33,6 +33,22 @@ const configSchema = {
     documentation: "Public website URL (used for absolute links / metadata).",
     tags: ["links"],
   },
+  DATABASE_URL: {
+    schema: z.string().min(1),
+    secret: true,
+    documentation:
+      "PostgreSQL connection string. Local dev uses the docker-compose service; " +
+      "production uses the Clever Cloud PostgreSQL add-on URI.",
+    tags: ["db"],
+  },
+  SESSION_SECRET: {
+    schema: z.string().min(1).default("dev-only-insecure-session-secret-change-me"),
+    secret: true,
+    documentation:
+      "Secret used to sign the session cookie. Falls back to a dev default locally; " +
+      "MUST be set to a long random string in production.",
+    tags: ["auth"],
+  },
 };
 
 export interface AppConfig {
@@ -41,6 +57,12 @@ export interface AppConfig {
   };
   links: {
     website: string;
+  };
+  db: {
+    url: string;
+  };
+  auth: {
+    sessionSecret: string;
   };
   /**
    * Human-readable dump of every resolved value, with `secret` options masked.
@@ -64,6 +86,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     },
     links: {
       website: resolved.get("WEBSITE_URL"),
+    },
+    db: {
+      url: resolved.get("DATABASE_URL"),
+    },
+    auth: {
+      sessionSecret: resolved.get("SESSION_SECRET"),
     },
     toString: () => resolved.toString(),
   };

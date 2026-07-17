@@ -1,0 +1,24 @@
+# Local development Postgres. Start it with `pnpm db:up` (docker compose up -d db).
+# The backend reads DATABASE_URL from .env, which points at this service. In
+# production the database is a Clever Cloud PostgreSQL add-on (set DATABASE_URL to
+# its POSTGRESQL_ADDON_URI); this file is dev-only.
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: jeugeo
+      POSTGRES_PASSWORD: jeugeo
+      POSTGRES_DB: jeugeo
+    ports:
+      - "5432:5432"
+    volumes:
+      - jeugeo-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jeugeo -d jeugeo"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  jeugeo-pgdata:

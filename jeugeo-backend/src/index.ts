@@ -1,5 +1,6 @@
 import { shutdown } from "@clevercloud/scribe";
 import { config } from "./config.ts";
+import { ensureMigrated } from "./db/migrate.ts";
 import { getLogger } from "./lib/logger.ts";
 import { buildServer } from "./server.ts";
 
@@ -25,6 +26,10 @@ try {
   await shutdown();
   process.exit(1);
 }
+
+// Bring the schema up to date in the background, retrying until the database is
+// reachable. Non-blocking: a missing database never delays startup.
+ensureMigrated();
 
 // Graceful shutdown: close the server, flush the logger.
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
