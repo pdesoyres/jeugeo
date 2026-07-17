@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+    />
+    <title>GéoQuizz — Jeu de géographie</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500;1,9..144,600&family=Spline+Sans:wght@400;500;600;700&family=Spline+Sans+Mono:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" src="/main.ts"></script>
+  </head>
+  <body>
+    <gq-hud></gq-hud>
+    <canvas id="fx"></canvas>
+
+    <main>
+      <svg id="map" style="display: none"></svg>
+
+      <div class="prompt" id="prompt" style="display: none">
+        <div id="prompt-play">
+          <div class="label" id="prompt-label">Cliquez sur</div>
+          <div class="country-name" id="target-name">—</div>
+          <div class="lives" id="lives"></div>
+          <div class="feedback" id="feedback"></div>
+        </div>
+        <div id="prompt-recap" style="display: none"></div>
+      </div>
+
+      <gq-toolbar></gq-toolbar>
+
+      <!-- start gate: "Commencer" button then 3…2…1 countdown -->
+      <div id="gate" style="display: none">
+        <button id="gate-start" class="gate-btn">▶ Commencer</button>
+        <div id="gate-count" class="gate-count"></div>
+      </div>
+
+      <!-- Overlay screens (menu / players / stats / options / leaderboard),
+           routed by <gq-app>. Hidden while a game is in progress. -->
+      <gq-app></gq-app>
+    </main>
+  </body>
+</html>
