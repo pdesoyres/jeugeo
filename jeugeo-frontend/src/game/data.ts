@@ -1,14 +1,12 @@
-// Loads the world-country data once at startup and seeds the player list.
+// Loads the world-country data once at startup.
 import { DATA_URL } from "./constants.ts";
 import { CONTINENTS } from "./continents.ts";
 import { ctx } from "./context.ts";
-import { renderPlayerChip } from "./hud.ts";
-import { ensurePlayer } from "./store.ts";
 import type { Zone } from "./types.ts";
 
 /**
- * Fetch the Natural Earth countries, keep the six playable continents, and make
- * sure a current player exists. Resolves once the game is ready to route.
+ * Fetch the Natural Earth countries and keep the six playable continents.
+ * Resolves once the map data is ready.
  */
 export async function loadWorldData(): Promise<void> {
   const r = await fetch(DATA_URL);
@@ -17,6 +15,4 @@ export async function loadWorldData(): Promise<void> {
   ctx.allFeatures = (geo.features as Zone[]).filter((f) =>
     CONTINENTS.some((c) => c.key === f.properties.CONTINENT),
   );
-  ensurePlayer();
-  renderPlayerChip();
 }

@@ -1,6 +1,7 @@
 // The click-the-shape turn loop: start a game, run the start gate + countdown,
 // then serve zones one at a time and score each click. Place modes branch out to
 // place.ts; both share the HUD, the end screen and the persisted records.
+import { apiRecords } from "./api.ts";
 import { playBeep } from "./audio.ts";
 import { ctx } from "./context.ts";
 import { $ } from "./dom.ts";
@@ -11,10 +12,10 @@ import {
   renderLives,
   setFeedback,
   setProgressLabel,
+  setRecords,
   setToolbar,
   startTimer,
   stopTimer,
-  updateRecords,
   updateStats,
 } from "./hud.ts";
 import { clearFlashLabel, flashCountryLabel } from "./labels.ts";
@@ -22,7 +23,7 @@ import { drawMap, marks } from "./map.ts";
 import { getModeFeatures, MODES, modeCache, nameFnFor } from "./modes.ts";
 import { nextPlace, setupPlaceGame } from "./place.ts";
 import { showEndScreen } from "./screens/end.ts";
-import { bestScore, bestScoreAll, options, store } from "./store.ts";
+import { getOptions } from "./session.ts";
 import type { Zone } from "./types.ts";
 
 export function startGame(modeKey: string): void {
@@ -34,20 +35,25 @@ export function startGame(modeKey: string): void {
   if (MODES[modeKey] && MODES[modeKey].kind === "place") {
     getModeFeatures("fr-regions", (basemap) => {
       if (my !== ctx.runToken || !basemap) return;
-      setupPlaceGame(modeKey, basemap);
+      void setupPlaceGame(modeKey, basemap);
     });
     return;
   }
-  getModeFeatures(modeKey, (feats) => {
+  getModeFeatures(modeKey, async (feats) => {
     if (my !== ctx.runToken || !feats || !feats.length) return; // player left during a (France) load
     const ov = MODES[modeKey]?.overlay;
-    if (ov && !modeCache[ov])
-      return getModeFeatures(ov, () => {
+    if (ov && !modeCache[ov]) {
+      getModeFeatures(ov, () => {
         if (my === ctx.runToken) startGame(modeKey);
       });
+      return;
+    }
     drawMap(feats, modeKey);
 
-    const o = options();
+    const o = getOptions();
+    // Records captured before this game, to detect a new best at the end.
+    const rec = await apiRecords(modeKey).catch(() => ({ best: 0, bestAll: 0 }));
+    if (my !== ctx.runToken) return; // player left during the fetch
     const order = shuffle(feats.map((_f, i) => i)); // indices into feats
     ctx.state = {
       continent: modeKey,
@@ -70,15 +76,15 @@ export function startGame(modeKey: string): void {
       wrong: 0,
       rounds: [],
       gameStartedAt: performance.now(),
-      bestBefore: bestScore(modeKey, store.currentId),
-      bestAllBefore: bestScoreAll(modeKey),
+      bestBefore: rec.best,
+      bestAllBefore: rec.bestAll,
     };
 
     $("#prompt").style.display = "none";
     $("#prompt-recap").style.display = "none";
     setToolbar(true);
     updateStats();
-    updateRecords(modeKey);
+    setRecords(rec.best, rec.bestAll);
     // Wait for the player: show "Commencer", then a 3…2…1 countdown before the clock starts.
     $("#gate-start").style.display = "";
     $("#gate-count").style.display = "none";
@@ -136,7 +142,7 @@ export function nextCountry(): void {
   s.idx++;
   if (s.idx >= s.order.length) {
     stopTimer();
-    showEndScreen();
+    void showEndScreen();
     return;
   }
   s.attempts = 0;

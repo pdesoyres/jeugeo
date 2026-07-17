@@ -5,7 +5,7 @@ import type { GqHud } from "./components/gq-hud.ts";
 import type { GqToolbar } from "./components/gq-toolbar.ts";
 import { ctx, type D3Selection } from "./context.ts";
 import { $ } from "./dom.ts";
-import { bestScore, bestScoreAll, currentPlayer, store } from "./store.ts";
+import { currentLogin } from "./session.ts";
 
 /** The header component (present in the static HTML, registered by app.ts). */
 function hud(): GqHud {
@@ -27,14 +27,16 @@ export function resetHeader(): void {
   h.clearPulses();
 }
 
+/** Reflect the current user (login) in the header, or clear it on logout. */
 export function renderPlayerChip(): void {
-  hud().playerName = currentPlayer().name;
+  hud().login = currentLogin();
 }
 
-export function updateRecords(continent: string): void {
+/** Set the personal/world record readouts (fetched from the API by callers). */
+export function setRecords(best: number, bestAll: number): void {
   const h = hud();
-  h.best = String(bestScore(continent, store.currentId) || "—");
-  h.bestAll = String(bestScoreAll(continent) || "—");
+  h.best = String(best || "—");
+  h.bestAll = String(bestAll || "—");
 }
 
 export function updateStats(): void {

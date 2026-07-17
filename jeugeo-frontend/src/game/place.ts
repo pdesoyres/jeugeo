@@ -1,6 +1,7 @@
 // "Place the city" mode: a France backdrop and a locate-by-click turn loop that
 // scores each guess by distance and speed. Its own map + result rendering (d3).
 import { geoMercator, geoPath, pointer } from "d3";
+import { apiRecords } from "./api.ts";
 import { FR_BBOX, PAD, PAD_TOP } from "./constants.ts";
 import { ctx, svg } from "./context.ts";
 import { $ } from "./dom.ts";
@@ -8,22 +9,25 @@ import { bboxPoints, computePlaceScore, fmtDist, haversine, shuffle } from "./ge
 import {
   flashPrompt,
   setFeedback,
+  setRecords,
   setToolbar,
   startTimer,
   stopTimer,
-  updateRecords,
   updateStats,
 } from "./hud.ts";
 import { MODES } from "./modes.ts";
 import { showEndScreen } from "./screens/end.ts";
-import { bestScore, bestScoreAll, store } from "./store.ts";
 import type { City, Zone } from "./types.ts";
 
-export function setupPlaceGame(modeKey: string, basemap: Zone[]): void {
+export async function setupPlaceGame(modeKey: string, basemap: Zone[]): Promise<void> {
+  const my = ctx.runToken;
   ctx.inGame = true;
   const mode = MODES[modeKey]!;
   const cities = mode.cities!;
   const order = shuffle(cities.map((_c, i) => i));
+  // Records captured before this game, to detect a new best at the end.
+  const rec = await apiRecords(modeKey).catch(() => ({ best: 0, bestAll: 0 }));
+  if (my !== ctx.runToken) return; // player left during the fetch
   ctx.state = {
     continent: modeKey, // kept as the storage/leaderboard key
     kind: "place",
@@ -51,8 +55,8 @@ export function setupPlaceGame(modeKey: string, basemap: Zone[]): void {
     missed: [], // unused here, kept so shared end-screen code is happy
     rounds: [],
     gameStartedAt: performance.now(),
-    bestBefore: bestScore(modeKey, store.currentId),
-    bestAllBefore: bestScoreAll(modeKey),
+    bestBefore: rec.best,
+    bestAllBefore: rec.bestAll,
   };
   drawPlaceMap(basemap);
 
@@ -60,7 +64,7 @@ export function setupPlaceGame(modeKey: string, basemap: Zone[]): void {
   $("#prompt-recap").style.display = "none";
   setToolbar(true);
   updateStats();
-  updateRecords(modeKey);
+  setRecords(rec.best, rec.bestAll);
   $("#gate-start").style.display = "";
   $("#gate-count").style.display = "none";
   $("#gate").style.display = "flex";
@@ -118,7 +122,7 @@ export function nextPlace(): void {
   s.idx++;
   if (s.idx >= s.order.length) {
     stopTimer();
-    showEndScreen();
+    void showEndScreen();
     return;
   }
   s.locked = false;

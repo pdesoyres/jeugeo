@@ -1,52 +1,59 @@
 // End-of-game recap, rendered inside the question cartouche: score, per-mode
 // stats, records, the mode leaderboard, and the celebration for a new best.
+// The game is saved to the API, then the mode leaderboard + records are fetched.
+import { apiLeaderboard, apiRecords, apiSaveGame } from "../api.ts";
+import { playFanfare } from "../audio.ts";
 import { continentLabel } from "../continents.ts";
+import { ctx } from "../context.ts";
 import { $, esc } from "../dom.ts";
 import { launchConfetti, launchFireworks } from "../fx.ts";
-import { pulseRecord, updateRecords } from "../hud.ts";
+import { pulseRecord, setRecords } from "../hud.ts";
 import { labelMissed } from "../labels.ts";
-import { playFanfare } from "../audio.ts";
 import { startGame } from "../play.ts";
 import { navigate, paths } from "../router.ts";
-import { continentLeaderboard, saveStore, store, uid } from "../store.ts";
-import { ctx } from "../context.ts";
+import { currentLogin } from "../session.ts";
+import type { Game, GameState } from "../types.ts";
 
-function saveGame(): void {
-  const s = ctx.state!;
+/** Build the game payload (server sets id/date). */
+function toPayload(s: GameState): Omit<Game, "id" | "date"> {
   const t = s.solveTimes;
   const avgTimeMs = t.length ? Math.round(t.reduce((a, b) => a + b, 0) / t.length) : 0;
   const d = s.distances || [];
   const avgDistKm = d.length ? Math.round(d.reduce((a, b) => a + b, 0) / d.length) : null;
-  store.games.push({
-    v: 2, // schema version (v2 carries raw per-round data)
-    id: uid(),
-    playerId: store.currentId,
-    date: Date.now(),
+  return {
     continent: s.continent,
     kind: s.kind || "find",
-    avgDistKm, // place mode only; null otherwise
     score: s.score,
-    // Aggregates kept for convenience; all of them are derivable from `rounds` below,
-    // so new stat formulas (e.g. precision) can be recomputed on existing games.
     found: s.found,
     total: s.order.length,
     perfect: s.perfect,
     wrong: s.wrong,
     avgTimeMs,
+    avgDistKm, // place mode only; null otherwise
     durationMs: Math.round(performance.now() - s.gameStartedAt),
-    rounds: s.rounds, // raw: [{code,name,found,attempts,timeMs,points}]
-  });
-  saveStore();
+    rounds: s.rounds, // raw per-round data, so any stat can be recomputed later
+  };
 }
 
-export function showEndScreen(): void {
+export async function showEndScreen(): Promise<void> {
   const s = ctx.state!;
-  saveGame();
+  const my = ctx.runToken;
+  const continent = s.continent;
+
+  // Persist the game, then fetch the fresh leaderboard + records for this mode.
+  await apiSaveGame(toPayload(s)).catch((err: unknown) =>
+    console.error("Échec de l'enregistrement de la partie", err),
+  );
+  const [board, rec] = await Promise.all([
+    apiLeaderboard(continent).catch(() => []),
+    apiRecords(continent).catch(() => ({ best: 0, bestAll: 0 })),
+  ]);
+  if (my !== ctx.runToken) return; // player left while saving
+
   const avgS = s.solveTimes.length
     ? Math.round(s.solveTimes.reduce((a, b) => a + b, 0) / s.solveTimes.length / 1000)
     : "—";
-  const continent = s.continent;
-  // Records: compare against the bests captured before this game was saved.
+  // Records: compare the score against the bests captured before this game.
   const beatAll = s.bestAllBefore > 0 && s.score > s.bestAllBefore;
   const beatSelf = s.bestBefore > 0 && s.score > s.bestBefore;
   const recordLine = beatAll
@@ -55,17 +62,17 @@ export function showEndScreen(): void {
       ? `<div class="rc-record perso">🥇 Nouveau record personnel !</div>`
       : "";
 
-  const board = continentLeaderboard(continent);
+  const me = currentLogin();
   const medals = ["🥇", "🥈", "🥉"];
   const boardRows = board
     .map(
-      (o, i) => `<li class="${o.id === store.currentId ? "me" : ""}">
+      (o, i) => `<li class="${o.login === me ? "me" : ""}">
       <span class="rk">${i < 3 ? medals[i] : i + 1}</span>
-      <span class="nm">${esc(o.name)}</span><span class="sc">${o.best}</span></li>`,
+      <span class="nm">${esc(o.login)}</span><span class="sc">${o.value}</span></li>`,
     )
     .join("");
 
-  // Recap inside the question card; keep the map visible and name the unfound countries on it.
+  // Recap inside the question card; keep the map visible and name the unfound zones on it.
   $("#prompt").classList.remove("flash-good", "flash-bad");
   $("#prompt-play").style.display = "none";
   const recap = $("#prompt-recap");
@@ -112,7 +119,7 @@ export function showEndScreen(): void {
     </div>`;
   $("#prompt").style.display = "block";
   labelMissed();
-  updateRecords(continent); // header now reflects the new best
+  setRecords(rec.best, rec.bestAll); // header now reflects the new best
   if (beatAll) pulseRecord("bestAll");
   else if (beatSelf) pulseRecord("best");
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;

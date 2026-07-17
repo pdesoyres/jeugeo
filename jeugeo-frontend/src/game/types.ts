@@ -77,44 +77,46 @@ export interface RoundData {
   points: number;
 }
 
-/** A registered player. */
-export interface Player {
-  id: string;
-  name: string;
-  createdAt: number;
+/** Per-user game options. */
+export interface Options {
+  attempts: number;
+  lockSolved: boolean;
 }
 
-/** A finished game, persisted to localStorage. */
+/** The current authenticated user (login is also the display name). */
+export interface User {
+  login: string;
+  options: Options;
+}
+
+/** A finished game, as stored/returned by the API (owned by a user). */
 export interface Game {
-  v: number;
   id: string;
-  playerId: string | null;
-  date: number;
-  continent: string;
+  date: number; // epoch ms
+  continent: string; // mode key
   kind: string;
-  avgDistKm: number | null;
   score: number;
   found: number;
   total: number;
   perfect: number;
   wrong: number;
   avgTimeMs: number;
+  avgDistKm: number | null;
   durationMs: number;
   rounds: RoundData[];
 }
 
-/** Per-player game options. */
-export interface Options {
-  attempts: number;
-  lockSolved: boolean;
+/** One row of a leaderboard: a user's best value on a mode (or efficiency). */
+export interface LeaderboardEntry {
+  login: string;
+  value: number;
+  games: number;
 }
 
-/** The persisted store (localStorage). */
-export interface Store {
-  players: Player[];
-  currentId: string | null;
-  games: Game[];
-  options?: Options;
+/** Personal + world best score on a mode, for the header readouts. */
+export interface Records {
+  best: number;
+  bestAll: number;
 }
 
 /** Live state of the game in progress. Place-only fields are optional. */
