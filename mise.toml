@@ -1,0 +1,9 @@
+[tools]
+node = "24"
+pnpm = "11"
+
+# Configuration read by jeugeo-backend/src/config.ts (@clevercloud/reglage) is
+# loaded from dotenv files: non-secret options from .env (committed) and
+# credentials from .env.local (uncommitted, see .env.local.example).
+[env]
+_.file = [".env", ".env.local"]

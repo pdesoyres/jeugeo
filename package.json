@@ -1,0 +1,22 @@
+{
+  "name": "jeugeo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n back,front -c blue,magenta \"pnpm --filter jeugeo-backend dev\" \"pnpm --filter jeugeo-frontend dev\"",
+    "build": "pnpm -r build",
+    "start": "pnpm --filter jeugeo-backend start",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check ."
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.3",
+    "oxfmt": "^0.57.0",
+    "oxlint": "^1.72.0",
+    "typescript": "^7.0.0"
+  }
+}

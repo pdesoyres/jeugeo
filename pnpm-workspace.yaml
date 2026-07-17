@@ -1,0 +1,8 @@
+packages:
+  - jeugeo-frontend
+  - jeugeo-backend
+
+# esbuild ships a platform-native binary built by a postinstall script; Vite
+# depends on it, so allow that build to run.
+allowBuilds:
+  esbuild: true
