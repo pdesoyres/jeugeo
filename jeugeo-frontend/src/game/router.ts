@@ -7,7 +7,8 @@ import type { Router } from "@lit-labs/router";
 /** Route path builders — the single source of truth for the app's URLs. */
 export const paths = {
   menu: "/",
-  players: "/joueurs",
+  login: "/connexion",
+  account: "/compte",
   options: "/options",
   stats: (mode = "all"): string => `/stats/${encodeURIComponent(mode)}`,
   leaderboard: (mode = "all"): string => `/classement/${encodeURIComponent(mode)}`,

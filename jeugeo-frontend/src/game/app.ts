@@ -16,7 +16,7 @@ import { navigate, paths } from "./router.ts";
 
 // ---------- header nav (gq-hud → routes) ----------
 const NAV: Record<NavTarget, string> = {
-  player: paths.players,
+  player: paths.account,
   rank: paths.leaderboard("all"),
   stats: paths.stats("all"),
   options: paths.options,

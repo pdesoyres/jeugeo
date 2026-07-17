@@ -1,22 +1,61 @@
-// Per-player statistics for a mode (or "all" — cross-mode efficiency). The mode
-// comes from the URL (/stats/:mode); changing the filter deep-links to a new URL.
+// Per-user statistics for a mode (or "all" — cross-mode efficiency). Fetches the
+// user's games from the API; the mode comes from the URL (/stats/:mode) and the
+// filter deep-links to a new URL.
 import { html } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
+import { apiListGames } from "../api.ts";
 import { BASE_POINTS } from "../constants.ts";
 import { CONTINENTS, continentLabel } from "../continents.ts";
 import { MODES } from "../modes.ts";
 import { navigate, paths } from "../router.ts";
-import { currentPlayer, playerGames, store } from "../store.ts";
+import { currentLogin } from "../session.ts";
 import type { Game } from "../types.ts";
 import { GqScreen } from "./gq-screen.ts";
 
 @customElement("gq-stats")
 export class GqStats extends GqScreen {
   @property() mode = "all";
+  @state() private games: Game[] | null = null; // null while loading
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    void this.load();
+  }
+
+  private async load(): Promise<void> {
+    this.games = await apiListGames().catch(() => []);
+  }
 
   override render() {
     const filter = this.mode;
-    const games = playerGames(store.currentId, filter);
+    const filterKeys = [...CONTINENTS.map((c) => c.key), ...Object.keys(MODES)];
+    const header = html`
+      <div class="card-head">
+        <h2>Stats · ${currentLogin() ?? ""}</h2>
+        <button class="link-btn" @click=${() => navigate(paths.menu)}>✕ Fermer</button>
+      </div>
+      <div class="filter-row">
+        <label for="st-filter">Mode :</label>
+        <select
+          class="filter"
+          id="st-filter"
+          @change=${(e: Event) => navigate(paths.stats((e.target as HTMLSelectElement).value))}
+        >
+          <option value="all" ?selected=${filter === "all"}>Tous les modes</option>
+          ${filterKeys.map(
+            (k) => html`<option value=${k} ?selected=${k === filter}>${continentLabel(k)}</option>`,
+          )}
+        </select>
+      </div>
+    `;
+
+    if (this.games === null)
+      return html`<div class="card wide">
+        ${header}
+        <div class="empty">Chargement…</div>
+      </div>`;
+
+    const games = this.games.filter((gm) => filter === "all" || gm.continent === filter);
     const n = games.length;
     // Across modes the max score differs, so raw points aren't comparable: the
     // "all" view switches to efficiency (% of the max), comparable everywhere.
@@ -36,70 +75,51 @@ export class GqStats extends GqScreen {
     const accuracy = sumFound + sumWrong ? Math.round((100 * sumFound) / (sumFound + sumWrong)) : 0;
     const perfects = games.reduce((a, gm) => a + gm.perfect, 0);
 
-    const filterKeys = [...CONTINENTS.map((c) => c.key), ...Object.keys(MODES)];
-    const histGames = games.slice(-40); // keep the histogram readable
+    // Games come newest-first from the API; show the histogram oldest → newest.
+    const histGames = games.slice(0, 40).reverse();
     const maxM = Math.max(1, ...histGames.map(metric));
 
-    return html`
-      <div class="card wide">
-        <div class="card-head">
-          <h2>Stats · ${currentPlayer().name}</h2>
-          <button class="link-btn" @click=${() => navigate(paths.menu)}>✕ Fermer</button>
-        </div>
-        <div class="filter-row">
-          <label for="st-filter">Mode :</label>
-          <select
-            class="filter"
-            id="st-filter"
-            @change=${(e: Event) => navigate(paths.stats((e.target as HTMLSelectElement).value))}
-          >
-            <option value="all" ?selected=${filter === "all"}>Tous les modes</option>
-            ${filterKeys.map(
-              (k) =>
-                html`<option value=${k} ?selected=${k === filter}>${continentLabel(k)}</option>`,
-            )}
-          </select>
-        </div>
-        ${n === 0
-          ? html`<div class="empty">
-              Aucune partie enregistrée${filter !== "all" ? " pour ce mode" : ""}.<br />Lancez une
-              partie !
-            </div>`
-          : html`
-              <div class="stat-grid">
-                <div class="stat-box"><b>${n}</b><small>Parties</small></div>
-                <div class="stat-box">
-                  <b>${fmt(best)}</b><small>${cross ? "Meilleure perf." : "Meilleur score"}</small>
-                </div>
-                <div class="stat-box">
-                  <b>${fmt(avgVal)}</b><small>${cross ? "Perf. moyenne" : "Score moyen"}</small>
-                </div>
-                <div class="stat-box"><b>${avgSpeed}s</b><small>Vitesse moyenne</small></div>
-                <div class="stat-box"><b>${accuracy}%</b><small>Précision</small></div>
-                <div class="stat-box"><b>${perfects}</b><small>Sans-faute</small></div>
+    const body =
+      n === 0
+        ? html`<div class="empty">
+            Aucune partie enregistrée${filter !== "all" ? " pour ce mode" : ""}.<br />Lancez une
+            partie !
+          </div>`
+        : html`
+            <div class="stat-grid">
+              <div class="stat-box"><b>${n}</b><small>Parties</small></div>
+              <div class="stat-box">
+                <b>${fmt(best)}</b><small>${cross ? "Meilleure perf." : "Meilleur score"}</small>
               </div>
-              <div class="hist-title">
-                ${cross ? "Efficacité" : "Score"} par partie
-                ${n > 40 ? "(40 dernières)" : "(ancienne → récente)"}
+              <div class="stat-box">
+                <b>${fmt(avgVal)}</b><small>${cross ? "Perf. moyenne" : "Score moyen"}</small>
               </div>
-              <div class="hist">
-                ${histGames.map((gm) => {
-                  const h = cross ? metric(gm) : (100 * metric(gm)) / maxM;
-                  const d = new Date(gm.date).toLocaleDateString("fr-FR", {
-                    day: "2-digit",
-                    month: "2-digit",
-                  });
-                  return html`<div class="bar" style="height:${Math.max(3, Math.round(h))}%">
-                    <span class="tip"
-                      >${Math.round(pctOf(gm))}% · ${gm.score} pts · ${continentLabel(gm.continent)}
-                      · ${d}</span
-                    >
-                  </div>`;
-                })}
-              </div>
-            `}
-      </div>
-    `;
+              <div class="stat-box"><b>${avgSpeed}s</b><small>Vitesse moyenne</small></div>
+              <div class="stat-box"><b>${accuracy}%</b><small>Précision</small></div>
+              <div class="stat-box"><b>${perfects}</b><small>Sans-faute</small></div>
+            </div>
+            <div class="hist-title">
+              ${cross ? "Efficacité" : "Score"} par partie
+              ${n > 40 ? "(40 dernières)" : "(ancienne → récente)"}
+            </div>
+            <div class="hist">
+              ${histGames.map((gm) => {
+                const h = cross ? metric(gm) : (100 * metric(gm)) / maxM;
+                const d = new Date(gm.date).toLocaleDateString("fr-FR", {
+                  day: "2-digit",
+                  month: "2-digit",
+                });
+                return html`<div class="bar" style="height:${Math.max(3, Math.round(h))}%">
+                  <span class="tip"
+                    >${Math.round(pctOf(gm))}% · ${gm.score} pts · ${continentLabel(gm.continent)} ·
+                    ${d}</span
+                  >
+                </div>`;
+              })}
+            </div>
+          `;
+
+    return html`<div class="card wide">${header}${body}</div>`;
   }
 }
 

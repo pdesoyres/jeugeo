@@ -113,6 +113,42 @@ button.primary {
   color: var(--muted);
 }
 
+/* auth (login / register) + account screens */
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.auth-form input {
+  font: inherit;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 12px 13px;
+}
+.auth-form input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.auth-error {
+  color: var(--bad);
+  font-size: 13px;
+  font-weight: 600;
+}
+.account-login {
+  color: var(--muted);
+  margin: 0 0 16px;
+}
+.account-login b {
+  color: var(--text);
+}
+.account-delete {
+  display: block;
+  margin: 16px auto 0;
+}
+
 /* wide card variant, shared by the player / stats / options / leaderboard dialogs */
 .card.wide {
   width: min(620px, 94vw);

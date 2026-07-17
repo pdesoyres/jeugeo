@@ -1,27 +1,25 @@
-// Game options: attempts per zone, and whether played zones stay locked.
+// Game options: attempts per zone, and whether played zones stay locked. Saved
+// to the current user's account via the API.
 import { html } from "lit";
 import { customElement } from "lit/decorators.js";
 import { navigate, paths } from "../router.ts";
-import { options, saveStore, store } from "../store.ts";
+import { getOptions, setOptions } from "../session.ts";
 import { GqScreen } from "./gq-screen.ts";
 
 @customElement("gq-options")
 export class GqOptions extends GqScreen {
-  private setAttempts(n: number): void {
-    store.options = options();
-    store.options.attempts = n;
-    saveStore();
+  private async setAttempts(n: number): Promise<void> {
+    await setOptions(n, getOptions().lockSolved);
     this.requestUpdate();
   }
 
-  private setLock(checked: boolean): void {
-    store.options = options();
-    store.options.lockSolved = checked;
-    saveStore();
+  private async setLock(checked: boolean): Promise<void> {
+    await setOptions(getOptions().attempts, checked);
+    this.requestUpdate();
   }
 
   override render() {
-    const o = options();
+    const o = getOptions();
     return html`
       <div class="card wide">
         <div class="card-head">
@@ -37,7 +35,7 @@ export class GqOptions extends GqScreen {
               (n) =>
                 html`<button
                   class=${n === o.attempts ? "sel" : ""}
-                  @click=${() => this.setAttempts(n)}
+                  @click=${() => void this.setAttempts(n)}
                 >
                   ${n}
                 </button>`,
@@ -53,7 +51,7 @@ export class GqOptions extends GqScreen {
             <input
               type="checkbox"
               ?checked=${o.lockSolved}
-              @change=${(e: Event) => this.setLock((e.target as HTMLInputElement).checked)}
+              @change=${(e: Event) => void this.setLock((e.target as HTMLInputElement).checked)}
             /><span></span>
           </label>
         </div>

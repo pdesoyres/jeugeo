@@ -1,18 +1,22 @@
 // Root overlay host: owns the router that maps URLs to overlay screens (deep
-// linking + back/forward). The map, prompt and gate stay in light DOM outside
-// this component; the overlay is hidden during a game. Data is loaded on connect,
-// then the current URL is (re)resolved so a deep-linked game has its data.
+// linking + back/forward) and gates play behind authentication. The map, prompt
+// and gate stay in light DOM outside this component; the overlay is hidden during
+// a game. On connect it loads the world data and the session, then resolves the
+// current URL.
 import { Router } from "@lit-labs/router";
 import { html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { loadWorldData } from "../data.ts";
+import { renderPlayerChip } from "../hud.ts";
 import { startGame } from "../play.ts";
-import { paths, setRouter } from "../router.ts";
+import { paths, navigate, setRouter } from "../router.ts";
+import { isAuthed, loadSession } from "../session.ts";
 import { enterMenuSurface, enterOverlaySurface } from "../surface.ts";
 import { GqScreen } from "./gq-screen.ts";
 // Screen components (registered as a side effect of importing them).
 import "./gq-menu.ts";
-import "./gq-players.ts";
+import "./gq-auth.ts";
+import "./gq-account.ts";
 import "./gq-stats.ts";
 import "./gq-options.ts";
 import "./gq-leaderboard.ts";
@@ -23,25 +27,47 @@ export class GqApp extends GqScreen {
   @state() private error: string | null = null;
   @state() private inGame = false;
 
-  // Shared enter side effect for the overlay screens: hide the game surface.
+  /** Redirect to the login screen when not authenticated. Returns false if it did. */
+  private ensureAuthed(): boolean {
+    if (isAuthed()) return true;
+    navigate(paths.login);
+    return false;
+  }
+
+  // Enter side effects, guarded by auth where a session is required. They no-op
+  // until `ready` so the router's initial auto-resolve (which fires before the
+  // session is loaded) can't redirect and clobber the deep-linked URL; the real
+  // resolve happens via goto() once data + session are in.
+  private menuEnter = (): boolean => {
+    if (!this.ready || !this.ensureAuthed()) return false;
+    enterMenuSurface();
+    this.inGame = false;
+    return true;
+  };
   private overlayEnter = (): boolean => {
+    if (!this.ready || !this.ensureAuthed()) return false;
     enterOverlaySurface();
     this.inGame = false;
     return true;
   };
-
-  private menuEnter = (): boolean => {
-    enterMenuSurface();
+  private loginEnter = (): boolean => {
+    if (!this.ready) return false;
+    if (isAuthed()) {
+      navigate(paths.menu);
+      return false;
+    }
+    enterOverlaySurface();
     this.inGame = false;
     return true;
   };
 
   private router = new Router(this, [
     { path: paths.menu, enter: this.menuEnter, render: () => html`<gq-menu></gq-menu>` },
+    { path: paths.login, enter: this.loginEnter, render: () => html`<gq-auth></gq-auth>` },
     {
-      path: paths.players,
+      path: paths.account,
       enter: this.overlayEnter,
-      render: () => html`<gq-players></gq-players>`,
+      render: () => html`<gq-account></gq-account>`,
     },
     { path: "/options", enter: this.overlayEnter, render: () => html`<gq-options></gq-options>` },
     {
@@ -68,13 +94,14 @@ export class GqApp extends GqScreen {
     {
       path: "/jouer/:mode",
       enter: ({ mode }) => {
+        if (!this.ready || !this.ensureAuthed()) return false;
         this.inGame = true;
         startGame(decodeURIComponent(mode ?? ""));
         return true;
       },
       render: () => nothing,
     },
-    // Unknown URL: fall back to the menu shell.
+    // Unknown URL: fall back to the menu shell (which itself guards auth).
     { path: "/*", enter: this.menuEnter, render: () => html`<gq-menu></gq-menu>` },
   ]);
 
@@ -87,9 +114,10 @@ export class GqApp extends GqScreen {
       this.error = err instanceof Error ? err.message : String(err);
       return;
     }
+    await loadSession(); // sets the current user (or leaves it logged out)
+    renderPlayerChip();
     this.ready = true;
-    // Re-resolve the current URL now that the data is available (so a deep-linked
-    // game — /jouer/:mode loaded directly — actually starts).
+    // Re-resolve the current URL now that data + session are available.
     await this.router.goto(location.pathname);
   }
 

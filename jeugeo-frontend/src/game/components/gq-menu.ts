@@ -6,7 +6,7 @@ import { CONTINENTS, isSovereign } from "../continents.ts";
 import { ctx } from "../context.ts";
 import { MODES } from "../modes.ts";
 import { paths, navigate } from "../router.ts";
-import { options } from "../store.ts";
+import { getOptions } from "../session.ts";
 import { GqScreen } from "./gq-screen.ts";
 
 @customElement("gq-menu")
@@ -28,7 +28,7 @@ export class GqMenu extends GqScreen {
       <div class="card">
         <h2>Choisissez un mode</h2>
         <p>
-          Une zone vous est demandée : cliquez dessus. ${options().attempts} essais par zone.<br />
+          Une zone vous est demandée : cliquez dessus. ${getOptions().attempts} essais par zone.<br />
           Plus vous êtes rapide et précis, plus vous marquez de points.
         </p>
         <div class="continents">

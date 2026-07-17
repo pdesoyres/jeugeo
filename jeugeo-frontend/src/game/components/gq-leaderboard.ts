@@ -1,11 +1,14 @@
-// Cross-player leaderboard for a mode (or "all" — cross-mode efficiency). The
-// mode comes from the URL (/classement/:mode); the filter deep-links.
+// Cross-user leaderboard for a mode (or "all" — cross-mode efficiency), fetched
+// from the API. The mode comes from the URL (/classement/:mode); the filter
+// deep-links.
 import { html } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
+import { apiLeaderboard } from "../api.ts";
 import { CONTINENTS, continentLabel } from "../continents.ts";
 import { MODES } from "../modes.ts";
 import { navigate, paths } from "../router.ts";
-import { leaderboardData, store } from "../store.ts";
+import { currentLogin } from "../session.ts";
+import type { LeaderboardEntry } from "../types.ts";
 import { GqScreen } from "./gq-screen.ts";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
@@ -13,13 +16,43 @@ const MEDALS = ["🥇", "🥈", "🥉"];
 @customElement("gq-leaderboard")
 export class GqLeaderboard extends GqScreen {
   @property() mode = "all";
+  @state() private board: LeaderboardEntry[] | null = null; // null while loading
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    void this.load();
+  }
+
+  private async load(): Promise<void> {
+    this.board = await apiLeaderboard(this.mode).catch(() => []);
+  }
 
   override render() {
     const filter = this.mode;
     const cross = filter === "all";
-    const board = leaderboardData(filter);
+    const me = currentLogin();
     const fmt = (v: number): string => (cross ? Math.round(v) + "%" : Math.round(v) + " pts");
     const filterKeys = [...CONTINENTS.map((c) => c.key), ...Object.keys(MODES)];
+
+    let body;
+    if (this.board === null) body = html`<div class="empty">Chargement…</div>`;
+    else if (this.board.length === 0)
+      body = html`<div class="empty">
+        Aucun score enregistré${cross ? "" : " pour ce mode"}.<br />Lancez une partie !
+      </div>`;
+    else
+      body = html`<div class="rank-list">
+        ${this.board.map(
+          (o, i) => html`
+            <div class="rank-row ${o.login === me ? "me" : ""}">
+              <span class="rank">${i < 3 ? MEDALS[i] : i + 1}</span>
+              <span class="rname">${o.login}</span>
+              <span class="rgames">${o.games} partie${o.games > 1 ? "s" : ""}</span>
+              <span class="rscore">${fmt(o.value)}</span>
+            </div>
+          `,
+        )}
+      </div>`;
 
     return html`
       <div class="card wide">
@@ -47,22 +80,7 @@ export class GqLeaderboard extends GqScreen {
             ? "Meilleure efficacité (% du score max) par joueur, tous modes confondus."
             : "Meilleur score par joueur sur ce mode."}
         </p>
-        ${board.length
-          ? html`<div class="rank-list">
-              ${board.map(
-                (o, i) => html`
-                  <div class="rank-row ${o.id === store.currentId ? "me" : ""}">
-                    <span class="rank">${i < 3 ? MEDALS[i] : i + 1}</span>
-                    <span class="rname">${o.name}</span>
-                    <span class="rgames">${o.games} partie${o.games > 1 ? "s" : ""}</span>
-                    <span class="rscore">${fmt(o.value)}</span>
-                  </div>
-                `,
-              )}
-            </div>`
-          : html`<div class="empty">
-              Aucun score enregistré${cross ? "" : " pour ce mode"}.<br />Lancez une partie !
-            </div>`}
+        ${body}
       </div>
     `;
   }

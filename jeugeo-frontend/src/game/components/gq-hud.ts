@@ -9,7 +9,8 @@ export type NavTarget = "player" | "rank" | "stats" | "options";
 
 @customElement("gq-hud")
 export class GqHud extends LitElement {
-  @property() playerName = "…";
+  /** Current user's login, or null when logged out (HUD shows only the title). */
+  @property() login: string | null = null;
   @property() progress = "0/0";
   @property() progressLabel = "Pays";
   @property() score = "0";
@@ -148,13 +149,18 @@ export class GqHud extends LitElement {
   }
 
   override render() {
+    // Logged out (login screen): show only the title.
+    if (!this.login) {
+      return html`<header>
+        <h1>Géo<span>Quizz</span></h1>
+      </header>`;
+    }
     return html`
       <header>
         <h1>Géo<span>Quizz</span></h1>
         <div class="player-bar">
-          <button class="chip" title="Changer de joueur" @click=${() => this.nav("player")}>
-            <span class="avatar">👤</span><span>${this.playerName}</span
-            ><span class="caret">▾</span>
+          <button class="chip" title="Mon compte" @click=${() => this.nav("player")}>
+            <span class="avatar">👤</span><span>${this.login}</span><span class="caret">▾</span>
           </button>
           <button
             class="chip"
