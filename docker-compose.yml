@@ -10,8 +10,11 @@ services:
       POSTGRES_USER: jeugeo
       POSTGRES_PASSWORD: jeugeo
       POSTGRES_DB: jeugeo
+    # Host port is configurable so several projects' Postgres can run at once
+    # without clashing on 5432. Override with DB_PORT; the container always
+    # listens on 5432 internally. Keep DATABASE_URL's port in sync.
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5433}:5432"
     volumes:
       - jeugeo-pgdata:/var/lib/postgresql/data
     healthcheck:
