@@ -1,0 +1,5 @@
+/* Shared design-system stylesheet: tokens + global reset/base, imported by the
+   page entry. Game-specific styles live under ../game/styles. */
+@import "./tokens/primitives.css";
+@import "./styles/reset.css";
+@import "./styles/base.css";

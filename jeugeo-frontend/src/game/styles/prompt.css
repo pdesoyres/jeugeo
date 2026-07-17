@@ -1,0 +1,211 @@
+/* The question cartouche (styled as a map cartouche with a double rule): the
+   current target, lives, feedback, and the end-of-game recap it morphs into. */
+.prompt {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  background: linear-gradient(rgba(16, 52, 61, 0.95), rgba(10, 33, 41, 0.95));
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  padding: 14px 24px;
+  text-align: center;
+  min-width: 260px;
+  max-width: 340px;
+  box-shadow:
+    0 0 0 3px var(--sea-deep),
+    0 0 0 4px rgba(227, 162, 59, 0.45),
+    0 14px 34px rgba(0, 0, 0, 0.45);
+}
+.prompt.flash-good {
+  animation: promptGood 0.85s ease;
+}
+.prompt.flash-bad {
+  animation: promptBad 1.3s ease;
+}
+@keyframes promptGood {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 3px var(--sea-deep),
+      0 0 0 4px rgba(227, 162, 59, 0.45),
+      0 14px 34px rgba(0, 0, 0, 0.45);
+  }
+  35% {
+    box-shadow:
+      0 0 0 3px var(--sea-deep),
+      0 0 0 5px var(--good),
+      0 0 22px rgba(79, 168, 133, 0.6);
+  }
+}
+@keyframes promptBad {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 3px var(--sea-deep),
+      0 0 0 4px rgba(227, 162, 59, 0.45),
+      0 14px 34px rgba(0, 0, 0, 0.45);
+  }
+  20%,
+  60% {
+    box-shadow:
+      0 0 0 3px var(--sea-deep),
+      0 0 0 5px var(--bad),
+      0 0 22px rgba(204, 92, 68, 0.6);
+  }
+}
+.prompt .label {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+.prompt .country-name {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 26px;
+  line-height: 1.1;
+  margin-top: 3px;
+}
+.lives {
+  margin-top: 9px;
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+.life {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(227, 162, 59, 0.6);
+}
+.life.lost {
+  background: #2f4a47;
+  box-shadow: none;
+}
+.feedback {
+  min-height: 18px;
+  margin-top: 7px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.feedback.good {
+  color: var(--good);
+}
+.feedback.bad {
+  color: var(--bad);
+}
+.feedback.warn {
+  color: var(--warn);
+}
+
+/* end-of-game recap inside the cartouche */
+#prompt-recap .rc-title {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+}
+#prompt-recap .rc-score {
+  font-family: var(--serif);
+  font-size: 36px;
+  font-weight: 600;
+  color: var(--accent);
+  line-height: 1.05;
+  margin: 3px 0;
+}
+#prompt-recap .rc-line {
+  font-size: 13px;
+  color: var(--text);
+}
+#prompt-recap .rc-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+#prompt-recap .rc-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 10px;
+}
+#prompt-recap .rc-actions button {
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  border-radius: 9px;
+  padding: 7px 11px;
+  font-weight: 600;
+}
+#prompt-recap .rc-actions button.go {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: none;
+}
+#prompt-recap .rc-actions button:hover {
+  border-color: var(--accent);
+}
+#prompt-recap .rc-record {
+  font-size: 14px;
+  font-weight: 800;
+  margin-top: 6px;
+}
+#prompt-recap .rc-record.perso {
+  color: var(--warn);
+}
+#prompt-recap .rc-record.global {
+  color: var(--accent);
+}
+#prompt-recap .rc-board {
+  margin-top: 10px;
+  text-align: left;
+}
+#prompt-recap .rc-board-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+#prompt-recap .rc-board ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 150px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+#prompt-recap .rc-board li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+#prompt-recap .rc-board li.me {
+  background: rgba(227, 162, 59, 0.2);
+  font-weight: 700;
+}
+#prompt-recap .rc-board .rk {
+  width: 22px;
+  text-align: center;
+  color: var(--muted);
+}
+#prompt-recap .rc-board .nm {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#prompt-recap .rc-board .sc {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  font-weight: 700;
+}

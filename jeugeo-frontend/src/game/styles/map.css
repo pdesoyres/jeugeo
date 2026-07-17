@@ -1,0 +1,228 @@
+/* The D3 map surface: playable zones, greyed context, inset panels, on-map
+   labels, and the "place the city" overlay marks. */
+main {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+#map {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+.country {
+  fill: var(--land);
+  stroke: var(--stroke);
+  stroke-width: 1.2;
+  cursor: pointer;
+  transition: fill 0.15s ease;
+  vector-effect: non-scaling-stroke;
+}
+.country:hover {
+  fill: var(--accent);
+}
+.country.locked {
+  pointer-events: none;
+}
+.country.correct {
+  fill: var(--good) !important;
+  animation: pop 0.5s ease;
+}
+.country.wrong {
+  fill: var(--bad) !important;
+  animation: shake 0.4s ease;
+}
+.country.reveal {
+  animation: reveal 1.1s ease;
+}
+/* out-of-play context land: cold & receding, not interactive */
+.outside {
+  fill: var(--land-mute);
+  stroke: #274038;
+  stroke-width: 0.8;
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
+/* grouping borders overlaid to help (e.g. regions over departments) */
+.region-border {
+  fill: none;
+  stroke: #4a3826;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  opacity: 0.85;
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
+/* detached inset panel (e.g. Caribbean) */
+.inset-bg {
+  fill: var(--sea-deep);
+  opacity: 0.97;
+}
+.inset-frame {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  opacity: 0.7;
+}
+.inset-title {
+  fill: var(--accent);
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 14px;
+  pointer-events: none;
+}
+.locator {
+  fill: rgba(227, 162, 59, 0.12);
+  stroke: var(--accent);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+.leader {
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  opacity: 0.5;
+  pointer-events: none;
+}
+/* clickable markers for micro-zones (Vatican, Monaco, Paris…) */
+.dot {
+  fill: var(--land);
+  stroke: var(--stroke);
+  stroke-width: 1.3;
+  cursor: pointer;
+  vector-effect: non-scaling-stroke;
+  transition: fill 0.15s ease;
+}
+.dot:hover,
+.dot.near {
+  fill: var(--accent);
+}
+/* persistent state when "keep played zones locked" is on */
+.solved {
+  fill: #3c7a64 !important;
+}
+.missed {
+  fill: #a85540 !important;
+}
+@keyframes pop {
+  0% {
+    fill: #9bdcc4;
+  }
+  60% {
+    fill: var(--good);
+  }
+  100% {
+    fill: var(--good);
+  }
+}
+@keyframes shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateX(-2px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
+}
+@keyframes reveal {
+  0%,
+  100% {
+    fill: var(--accent);
+  }
+  50% {
+    fill: #fff4d6;
+  }
+}
+
+/* names of zones, drawn on the map — dark ink with a parchment halo */
+.country-label {
+  fill: #2a2013;
+  font-family: var(--serif);
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: middle;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: #f3e9d6;
+  stroke-width: 3.2;
+  stroke-linejoin: round;
+}
+.label-leader {
+  stroke: #2a2013;
+  stroke-width: 0.7;
+  opacity: 0.45;
+  pointer-events: none;
+}
+.country-label.wrong-lbl {
+  fill: #7d2f1f;
+}
+.country-label.good-lbl {
+  fill: #275a45;
+}
+
+/* ---- "place the city" mode ---- */
+#map.place-mode {
+  cursor: crosshair;
+}
+/* France land drawn as a passive backdrop; clicks fall through to the svg root */
+.place-land {
+  fill: var(--land);
+  stroke: #b89b73;
+  stroke-width: 0.7;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+/* dashed link from the player's guess to the true location */
+.guess-line {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+  opacity: 0.9;
+}
+.guess-pin {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  pointer-events: none;
+}
+.guess-dot {
+  fill: var(--accent);
+  pointer-events: none;
+}
+.real-pin {
+  fill: var(--good);
+  stroke: #fff4d6;
+  stroke-width: 1.6;
+  pointer-events: none;
+  animation: pop 0.5s ease;
+}
+.place-city-label {
+  fill: #2a2013;
+  font-family: var(--serif);
+  font-size: 13px;
+  font-weight: 600;
+  text-anchor: middle;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: #f3e9d6;
+  stroke-width: 3.4;
+  stroke-linejoin: round;
+}
+.dist-label {
+  fill: var(--accent);
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 700;
+  text-anchor: middle;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--sea-deep);
+  stroke-width: 3.6;
+  stroke-linejoin: round;
+}

@@ -1,0 +1,26 @@
+/* Design tokens — extracted from the GéoQuizz palette (the :root block currently
+   inlined in index.html). This is the target home for the styles as the game is
+   split out of the single HTML file. Not wired in yet. */
+:root {
+  --sea: #0e2e38;
+  --sea-deep: #0a2129;
+  --panel: #0d2832;
+  --panel-2: #16363f;
+  --line: #1f4651;
+  --field: #0a2026;
+  --land: #dcc4a2;
+  --land-hover: #e8d6b6;
+  --land-mute: #5d716d;
+  --stroke: #5b4a36;
+  --accent: #e3a23b;
+  --accent-soft: #f3bf63;
+  --good: #4fa885;
+  --bad: #cc5c44;
+  --warn: #d98a3a;
+  --text: #f3e9d6;
+  --muted: #a2b2ad;
+  --on-accent: #13231f;
+
+  --serif: "Fraunces", Georgia, serif;
+  --mono: "Spline Sans Mono", ui-monospace, monospace;
+}

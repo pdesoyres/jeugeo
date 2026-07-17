@@ -1,0 +1,7 @@
+/* All GéoQuizz game styles, split by area. Imported once from main.ts, after the
+   design-system stylesheet (tokens + reset + base). The HUD and toolbar styles
+   live inside their Lit components (gq-hud, gq-toolbar). */
+@import "./map.css";
+@import "./prompt.css";
+@import "./overlays.css";
+@import "./fx.css";
