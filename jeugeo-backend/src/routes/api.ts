@@ -1,6 +1,10 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { requireAuth } from "../auth/session.ts";
+import { pingDb } from "../db/client.ts";
 import { getLogger } from "../lib/logger.ts";
+import { authRoutes } from "./auth.ts";
+import { gameRoutes } from "./games.ts";
 
 const log = getLogger("api");
 
@@ -8,10 +12,27 @@ const log = getLogger("api");
 // FastifyPluginAsyncZod type) and inherited by every child plugin, so route
 // modules get Zod-typed request/response without repeating withTypeProvider.
 export const apiRoutes: FastifyPluginAsyncZod = async (app) => {
-  const HealthResponse = z.object({ status: z.string() });
-  app.get("/health", { schema: { response: { 200: HealthResponse } } }, async (_req, reply) => {
-    // Liveness check polled by the platform (CC_HEALTH_CHECK_PATH=/api/health).
-    log.debug("Health check");
-    return reply.code(200).send({ status: "ok" });
+  const HealthResponse = z.object({ status: z.string(), db: z.enum(["up", "down"]) });
+  app.get(
+    "/health",
+    { schema: { response: { 200: HealthResponse, 503: HealthResponse } } },
+    async (_req, reply) => {
+      // Readiness check: report database connectivity and fail (503) when it's
+      // down, so the platform routes around this instance until it recovers.
+      const up = await pingDb();
+      const db = up ? "up" : "down";
+      log.debug({ db }, "Health check");
+      return reply.code(up ? 200 : 503).send({ status: up ? "ok" : "degraded", db });
+    },
+  );
+
+  // Public authentication routes (register / login / logout / session probe).
+  await app.register(authRoutes);
+
+  // Authenticated context: an encapsulated child where the session guard runs on
+  // every request. Game data routes inherit it, so none repeats the guard.
+  await app.register(async (authenticated) => {
+    authenticated.addHook("preHandler", requireAuth);
+    await authenticated.register(gameRoutes);
   });
 };
