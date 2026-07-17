@@ -1,0 +1,394 @@
+// D3 rendering of the click-the-shape map: playable zones, greyed context,
+// clickable markers for micro-zones, and detached inset panels. This is a d3
+// boundary module (selections/projections are heavily generic).
+import { geoCentroid, geoMercator, geoPath, pointer, type GeoPath, type GeoProjection } from "d3";
+import { CONTINENT_BBOX, DOT_NEAR, DOT_R, DOT_R_MAX, INSETS, PAD, PAD_TOP } from "./constants.ts";
+import { ctx, type D3Selection, svg } from "./context.ts";
+import { $ } from "./dom.ts";
+import { bboxPoints, centroidPx, inBox } from "./geo.ts";
+import { MODES, modeCache } from "./modes.ts";
+import { handleClick } from "./play.ts";
+import type { Inset, Zone } from "./types.ts";
+
+// path + dot for a feature, wherever it lives (main map or an inset panel)
+export function marks(i: number): D3Selection {
+  return svg.selectAll("[data-i='" + i + "']");
+}
+
+export function drawMap(feats: Zone[], continentKey: string): void {
+  const main = $("main");
+  const W = main.clientWidth,
+    H = main.clientHeight;
+  svg.style("display", "block").attr("viewBox", `0 0 ${W} ${H}`);
+  svg.selectAll("*").remove();
+  svg.on(".place", null).classed("place-mode", false); // shed any place-mode handler
+  ctx.labelPos = {};
+  const defs = svg.append("defs");
+  const g = svg.append("g");
+  ctx.g = g;
+
+  // Partition out dense clusters (e.g. the Caribbean) into separate panels.
+  const insets: Inset[] = INSETS[continentKey] || [];
+  const insetOf = (f: Zone): Inset | undefined =>
+    insets.find((ins) => inBox(geoCentroid(f) as [number, number], ins.region));
+  const mainFeats = feats.filter((f) => !insetOf(f));
+
+  // --- helpers shared by the main map and the inset panels ---
+  // Draw greyed, non-clickable context countries (everything not in `playSet`).
+  const addContext = (group: D3Selection, list: Zone[], pathGen: GeoPath): void => {
+    group
+      .selectAll("path.outside")
+      .data(list)
+      .enter()
+      .append("path")
+      .attr("class", "outside")
+      .attr("d", pathGen);
+  };
+  // Draw the playable countries (interactive) + markers for the ones too small to hit.
+  const addPlayable = (
+    group: D3Selection,
+    list: Zone[],
+    pathGen: GeoPath,
+    proj: GeoProjection,
+  ): void => {
+    group
+      .selectAll("path.country")
+      .data(list)
+      .enter()
+      .append("path")
+      .attr("class", "country")
+      .attr("d", pathGen)
+      .attr("data-i", (d: Zone) => feats.indexOf(d))
+      .on("click auxclick", (e: Event, d: Zone) => {
+        e.preventDefault();
+        handleClick(feats.indexOf(d));
+      });
+    list.forEach((f) => {
+      const c = centroidPx(f, pathGen, proj);
+      if (c) ctx.labelPos[feats.indexOf(f)] = c;
+      if (pathGen.area(f) >= 50) return;
+      makeDot(group, f, feats.indexOf(f), proj, DOT_R);
+    });
+  };
+
+  // --- main map ---
+  // Reserve a right-hand column for inset panels, shifting the continent left.
+  const reserveR = insets.length
+    ? insetLayout(W, H, 0, insets[0]!.corner, insets.length).PW + 28
+    : PAD;
+  // Fit to a fixed geographic box when defined (Europe/N.America/France), else the features' extent.
+  const bbox = CONTINENT_BBOX[continentKey] || MODES[continentKey]?.bbox;
+  const fitTarget = bbox
+    ? bboxPoints(bbox)
+    : ({ type: "FeatureCollection", features: mainFeats } as GeoJSON.FeatureCollection);
+  const centerLon = bbox ? (bbox[0][0] + bbox[1][0]) / 2 : geoCentroid(fitTarget)[0];
+  const projection = geoMercator()
+    .rotate([-centerLon, 0])
+    .fitExtent(
+      [
+        [PAD, PAD_TOP],
+        [W - reserveR, H - PAD],
+      ],
+      fitTarget,
+    );
+  projection.clipExtent([
+    [0, 0],
+    [W - reserveR, H],
+  ]); // crop outside the viewport / reserved column
+  const path = geoPath(projection);
+
+  const playSet = new Set(feats); // sovereign continent countries
+  // Main-map context = everything not playable AND not pulled into an inset region.
+  let outside = (ctx.allFeatures ?? []).filter((f) => !playSet.has(f) && !insetOf(f));
+  if (MODES[continentKey]) {
+    const cover = MODES[continentKey]!.cover || "France";
+    outside = outside.filter((f) => f.properties.NAME !== cover); // sub-national modes: the regions/states cover the country blob
+  }
+  addContext(g, outside, path); // other continents + non-sovereign territories, greyed
+  addPlayable(g, mainFeats, path, projection); // continent countries minus inset clusters
+
+  // Overlay grouping borders (e.g. region outlines over the departments) to help orient.
+  const ov = MODES[continentKey]?.overlay;
+  if (ov && modeCache[ov]) {
+    g.append("g")
+      .selectAll("path")
+      .data(modeCache[ov])
+      .enter()
+      .append("path")
+      .attr("class", "region-border")
+      .attr("d", path);
+  }
+
+  // --- inset panels (drawn last, on top of the main map) ---
+  insets.forEach((ins, idx) => {
+    const members = feats.filter((f) => insetOf(f) === ins);
+    drawInset(ins, idx, members, feats, W, H, defs, projection, insets.length);
+  });
+
+  enableDotMagnet();
+}
+
+// Create a clickable marker for a country too small to hit precisely.
+function makeDot(group: D3Selection, f: Zone, i: number, proj: GeoProjection, baseR: number): void {
+  const c = proj(geoCentroid(f));
+  if (!c || isNaN(c[0])) return;
+  group
+    .append("circle")
+    .attr("class", "country dot")
+    .attr("data-i", i)
+    .attr("cx", c[0])
+    .attr("cy", c[1])
+    .attr("r", baseR)
+    .attr("data-baser", baseR)
+    .on("click auxclick", (e: Event) => {
+      e.preventDefault();
+      handleClick(i);
+    });
+}
+
+// Grow the marker nearest the cursor (and its hit area) so micro-states are easy to click.
+// While a marker is magnetized, a click anywhere nearby selects it — even in empty sea —
+// since the underlying shape is too small to hit precisely.
+let activeDot: SVGCircleElement | null = null;
+function enableDotMagnet(): void {
+  const dots = svg.selectAll("circle.dot").nodes() as SVGCircleElement[];
+  activeDot = null;
+  const reset = (): void => {
+    activeDot = null;
+    for (const d of dots) {
+      d.setAttribute("r", d.getAttribute("data-baser") ?? "");
+      d.classList.remove("near");
+    }
+  };
+  svg.on("pointermove.dots", (e: PointerEvent) => {
+    const [mx, my] = pointer(e);
+    let best: SVGCircleElement | null = null,
+      bestD = Infinity;
+    for (const d of dots) {
+      if (d.classList.contains("locked")) continue; // played & locked: not selectable
+      const dist = Math.hypot(mx - +(d.getAttribute("cx") ?? 0), my - +(d.getAttribute("cy") ?? 0));
+      if (dist < bestD) {
+        bestD = dist;
+        best = d;
+      }
+    }
+    activeDot = best && bestD < DOT_NEAR ? best : null;
+    for (const d of dots) {
+      const base = +(d.getAttribute("data-baser") ?? 0);
+      if (d === activeDot) {
+        d.setAttribute("r", (base + (DOT_R_MAX - base) * (1 - bestD / DOT_NEAR)).toFixed(1));
+        d.classList.add("near");
+      } else {
+        d.setAttribute("r", String(base));
+        d.classList.remove("near");
+      }
+    }
+  });
+  svg.on("pointerleave.dots", reset);
+  // Any mouse button validates a pick (right/middle too); block the context menu & autoscroll.
+  // Route a click near the magnetized marker to it — unless the click landed directly on a
+  // playable country or marker, whose own handler already runs.
+  svg.on("click.dots auxclick.dots", (e: Event) => {
+    e.preventDefault();
+    if (!activeDot) return;
+    const target = e.target as Element;
+    if (target.classList && target.classList.contains("country")) return;
+    handleClick(+(activeDot.getAttribute("data-i") ?? 0));
+  });
+  svg.on("contextmenu.dots", (e: Event) => e.preventDefault());
+}
+
+interface InsetBox {
+  PX: number;
+  PY: number;
+  PW: number;
+  PH: number;
+}
+
+// Position/size of inset panel #idx, on the right, stacked upward.
+function insetLayout(
+  W: number,
+  H: number,
+  idx: number,
+  corner: string | undefined,
+  total = 1,
+): InsetBox {
+  const gap = 12;
+  const avail = H - PAD_TOP - 20; // vertical room for the column
+  let PW = Math.min(640, Math.round(W * 0.5));
+  let PH = Math.min(Math.round(PW * 0.76), avail);
+  // Several stacked panels (e.g. Alaska + Hawaï): shrink each so they all fit.
+  if (total > 1) {
+    PH = Math.min(PH, Math.floor((avail - gap * (total - 1)) / total));
+    PW = Math.min(PW, Math.round(PH / 0.76));
+  }
+  const PX = W - PW - 14;
+  const PY =
+    corner === "top-right"
+      ? PAD_TOP + 14 + idx * (PH + gap) // stack downward from the top
+      : H - PH - 14 - idx * (PH + gap); // default: stack upward from the bottom
+  return { PX, PY, PW, PH };
+}
+
+// Render one detached panel (e.g. the Caribbean) at a larger scale, on the right.
+function drawInset(
+  ins: Inset,
+  idx: number,
+  members: Zone[],
+  feats: Zone[],
+  W: number,
+  H: number,
+  defs: D3Selection,
+  mainProj: GeoProjection,
+  total = 1,
+): void {
+  const { PX, PY, PW, PH } = insetLayout(W, H, idx, ins.corner, total);
+
+  // Locator rectangle: where the panel's region sits on the main map, + leader lines to the panel.
+  const [[vw, vs], [ve, vn]] = ins.view;
+  const pts = (
+    [
+      [vw, vs],
+      [ve, vs],
+      [ve, vn],
+      [vw, vn],
+    ] as [number, number][]
+  )
+    .map((c) => mainProj(c))
+    .filter((p): p is [number, number] => Boolean(p));
+  if (pts.length === 4) {
+    const xs = pts.map((p) => p[0]),
+      ys = pts.map((p) => p[1]);
+    const lx0 = Math.min(...xs),
+      lx1 = Math.max(...xs),
+      ly0 = Math.min(...ys),
+      ly1 = Math.max(...ys);
+    const link = svg.append("g"); // drawn above the map, below the panel
+    const dx = PX + PW / 2 - (lx0 + lx1) / 2,
+      dy = PY + PH / 2 - (ly0 + ly1) / 2;
+    let a: [number, number][], b: [number, number][]; // the two locator→panel corner pairs
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      const lx = dx > 0 ? lx1 : lx0,
+        px = dx > 0 ? PX : PX + PW;
+      a = [
+        [lx, ly0],
+        [px, PY],
+      ];
+      b = [
+        [lx, ly1],
+        [px, PY + PH],
+      ];
+    } else {
+      const ly = dy > 0 ? ly1 : ly0,
+        py = dy > 0 ? PY : PY + PH;
+      a = [
+        [lx0, ly],
+        [PX, py],
+      ];
+      b = [
+        [lx1, ly],
+        [PX + PW, py],
+      ];
+    }
+    [a, b].forEach(([p, q]) =>
+      link
+        .append("line")
+        .attr("class", "leader")
+        .attr("x1", p![0])
+        .attr("y1", p![1])
+        .attr("x2", q![0])
+        .attr("y2", q![1]),
+    );
+    link
+      .append("rect")
+      .attr("class", "locator")
+      .attr("x", lx0)
+      .attr("y", ly0)
+      .attr("width", lx1 - lx0)
+      .attr("height", ly1 - ly0);
+  }
+
+  const clipId = "inset-clip-" + idx;
+  defs
+    .append("clipPath")
+    .attr("id", clipId)
+    .append("rect")
+    .attr("x", PX)
+    .attr("y", PY)
+    .attr("width", PW)
+    .attr("height", PH)
+    .attr("rx", 10);
+
+  const panel = svg.append("g").attr("class", "inset");
+  panel
+    .append("rect")
+    .attr("class", "inset-bg")
+    .attr("x", PX)
+    .attr("y", PY)
+    .attr("width", PW)
+    .attr("height", PH)
+    .attr("rx", 10);
+
+  const content = panel.append("g").attr("clip-path", `url(#${clipId})`);
+
+  const proj = geoMercator()
+    .rotate([-((ins.view[0][0] + ins.view[1][0]) / 2), 0])
+    .fitExtent(
+      [
+        [PX + 8, PY + 26],
+        [PX + PW - 8, PY + PH - 8],
+      ],
+      bboxPoints(ins.view),
+    );
+  proj.clipExtent([
+    [PX, PY],
+    [PX + PW, PY + PH],
+  ]);
+  const ipath = geoPath(proj);
+
+  // context coastlines around the cluster (Florida, Yucatán, S. America…), greyed
+  const contextFeats = (ctx.allFeatures ?? []).filter((f) => !members.includes(f));
+  content
+    .selectAll("path.outside")
+    .data(contextFeats)
+    .enter()
+    .append("path")
+    .attr("class", "outside")
+    .attr("d", ipath);
+
+  // playable islands + markers (share data-i / click with the main map)
+  content
+    .selectAll("path.country")
+    .data(members)
+    .enter()
+    .append("path")
+    .attr("class", "country")
+    .attr("d", ipath)
+    .attr("data-i", (d: Zone) => feats.indexOf(d))
+    .on("click auxclick", (e: Event, d: Zone) => {
+      e.preventDefault();
+      handleClick(feats.indexOf(d));
+    });
+  members.forEach((f) => {
+    const c = centroidPx(f, ipath, proj);
+    if (c) ctx.labelPos[feats.indexOf(f)] = c;
+    if (ipath.area(f) >= 50) return;
+    makeDot(content, f, feats.indexOf(f), proj, DOT_R - 1);
+  });
+
+  // border + title
+  panel
+    .append("rect")
+    .attr("class", "inset-frame")
+    .attr("x", PX)
+    .attr("y", PY)
+    .attr("width", PW)
+    .attr("height", PH)
+    .attr("rx", 10);
+  panel
+    .append("text")
+    .attr("class", "inset-title")
+    .attr("x", PX + 12)
+    .attr("y", PY + 17)
+    .text(ins.title);
+}

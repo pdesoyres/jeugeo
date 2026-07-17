@@ -1,0 +1,101 @@
+// Header + prompt UI helpers. The header is a <gq-hud> Lit component driven
+// through its reactive properties; the prompt (lives, feedback, timer, flashes)
+// is still imperative light DOM tied to the turn loop.
+import type { GqHud } from "./components/gq-hud.ts";
+import type { GqToolbar } from "./components/gq-toolbar.ts";
+import { ctx, type D3Selection } from "./context.ts";
+import { $ } from "./dom.ts";
+import { bestScore, bestScoreAll, currentPlayer, store } from "./store.ts";
+
+/** The header component (present in the static HTML, registered by app.ts). */
+function hud(): GqHud {
+  return $<GqHud>("gq-hud");
+}
+
+/** Show or hide the in-game action bar (the "Quitter" button). */
+export function setToolbar(open: boolean): void {
+  $<GqToolbar>("gq-toolbar").open = open;
+}
+
+export function resetHeader(): void {
+  const h = hud();
+  h.progress = "0/0";
+  h.score = "0";
+  h.timer = "0s";
+  h.best = "—";
+  h.bestAll = "—";
+  h.clearPulses();
+}
+
+export function renderPlayerChip(): void {
+  hud().playerName = currentPlayer().name;
+}
+
+export function updateRecords(continent: string): void {
+  const h = hud();
+  h.best = String(bestScore(continent, store.currentId) || "—");
+  h.bestAll = String(bestScoreAll(continent) || "—");
+}
+
+export function updateStats(): void {
+  const s = ctx.state;
+  if (!s) return;
+  const h = hud();
+  h.progress = `${Math.min(s.idx + 1, s.order.length)}/${s.order.length}`;
+  h.score = String(s.score);
+}
+
+export function setProgressLabel(label: string): void {
+  hud().progressLabel = label;
+}
+
+/** Restart the pulse on a record readout (best = personal, bestAll = world). */
+export function pulseRecord(which: "best" | "bestAll"): void {
+  hud().pulse(which);
+}
+
+export function renderLives(): void {
+  const s = ctx.state;
+  if (!s) return;
+  let html = "";
+  for (let i = 0; i < s.maxLives; i++)
+    html += `<div class="life ${i < s.lives ? "" : "lost"}"></div>`;
+  $("#lives").innerHTML = html;
+}
+
+export function setFeedback(text: string, kind: string): void {
+  const el = $("#feedback");
+  el.textContent = text;
+  el.className = "feedback " + (kind || "");
+}
+
+// Flash the question card border: green on success, red on a miss.
+export function flashPrompt(kind: string): void {
+  const el = $("#prompt");
+  el.classList.remove("flash-good", "flash-bad");
+  void el.offsetWidth; // reflow so the animation restarts
+  el.classList.add(kind === "good" ? "flash-good" : "flash-bad");
+}
+
+// Toggle a class on a d3 selection for `ms`, then remove it.
+export function flash(sel: D3Selection, cls: string, ms: number): void {
+  sel.classed(cls, true);
+  setTimeout(() => sel.classed(cls, false), ms);
+}
+
+export function startTimer(): void {
+  const s = ctx.state;
+  if (!s) return;
+  if (s.timerRAF !== null) cancelAnimationFrame(s.timerRAF);
+  const h = hud();
+  const tick = (): void => {
+    const secs = (performance.now() - s.startedAt) / 1000;
+    h.timer = Math.floor(secs) + "s";
+    s.timerRAF = requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+export function stopTimer(): void {
+  if (ctx.state && ctx.state.timerRAF !== null) cancelAnimationFrame(ctx.state.timerRAF);
+}
