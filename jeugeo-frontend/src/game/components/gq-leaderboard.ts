@@ -1,5 +1,5 @@
 // Cross-user leaderboard for a mode (or "all" — cross-mode efficiency), fetched
-// from the API. The mode comes from the URL (/classement/:mode); the filter
+// from the API. The mode comes from the URL (/leaderboard/:mode); the filter
 // deep-links.
 import { html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";

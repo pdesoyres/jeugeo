@@ -81,18 +81,18 @@ export class GqApp extends GqScreen {
       render: ({ mode }) => html`<gq-stats .mode=${decodeURIComponent(mode ?? "all")}></gq-stats>`,
     },
     {
-      path: "/classement",
+      path: "/leaderboard",
       enter: this.overlayEnter,
       render: () => html`<gq-leaderboard mode="all"></gq-leaderboard>`,
     },
     {
-      path: "/classement/:mode",
+      path: "/leaderboard/:mode",
       enter: this.overlayEnter,
       render: ({ mode }) =>
         html`<gq-leaderboard .mode=${decodeURIComponent(mode ?? "all")}></gq-leaderboard>`,
     },
     {
-      path: "/jouer/:mode",
+      path: "/play/:mode",
       enter: ({ mode }) => {
         if (!this.ready || !this.ensureAuthed()) return false;
         this.inGame = true;

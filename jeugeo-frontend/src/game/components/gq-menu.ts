@@ -1,5 +1,5 @@
 // Start menu: pick a continent or a France / US mode. Each choice deep-links to
-// /jouer/:mode via the router.
+// /play/:mode via the router.
 import { html } from "lit";
 import { customElement } from "lit/decorators.js";
 import { CONTINENTS, isSovereign } from "../continents.ts";
