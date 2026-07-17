@@ -89,6 +89,12 @@ export interface User {
   options: Options;
 }
 
+/** The accounts logged in on this device and the index of the active one. */
+export interface AccountsPayload {
+  accounts: User[];
+  current: number;
+}
+
 /** A finished game, as stored/returned by the API (owned by a user). */
 export interface Game {
   id: string;

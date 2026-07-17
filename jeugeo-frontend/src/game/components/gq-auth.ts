@@ -1,7 +1,7 @@
 // Login / registration screen (shown when logged out). On success it refreshes
 // the HUD and routes to the menu.
 import { html } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { ApiError } from "../api.ts";
 import { renderPlayerChip } from "../hud.ts";
 import { navigate, paths } from "../router.ts";
@@ -10,6 +10,8 @@ import { GqScreen } from "./gq-screen.ts";
 
 @customElement("gq-auth")
 export class GqAuth extends GqScreen {
+  /** When set, this is the "add another account" flow (already logged in elsewhere). */
+  @property({ type: Boolean }) add = false;
   @state() private mode: "login" | "register" = "login";
   @state() private error: string | null = null;
   @state() private busy = false;
@@ -42,13 +44,27 @@ export class GqAuth extends GqScreen {
 
   override render() {
     const isLogin = this.mode === "login";
+    const title = this.add
+      ? isLogin
+        ? "Ajouter un compte"
+        : "Nouveau compte"
+      : isLogin
+        ? "Connexion"
+        : "Inscription";
     return html`
       <div class="card">
-        <h2>${isLogin ? "Connexion" : "Inscription"}</h2>
+        ${this.add
+          ? html`<div class="card-head">
+              <h2>${title}</h2>
+              <button class="link-btn" @click=${() => navigate(paths.menu)}>✕ Fermer</button>
+            </div>`
+          : html`<h2>${title}</h2>`}
         <p>
-          ${isLogin
-            ? "Connectez-vous pour jouer."
-            : "Créez un compte pour jouer et apparaître au classement."}
+          ${this.add
+            ? "Connectez-vous à un autre compte pour l'ajouter à cet appareil."
+            : isLogin
+              ? "Connectez-vous pour jouer."
+              : "Créez un compte pour jouer et apparaître au classement."}
         </p>
         <form class="auth-form" @submit=${(e: Event) => void this.submit(e)}>
           <input

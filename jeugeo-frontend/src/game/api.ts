@@ -1,7 +1,7 @@
 // Thin client for our own /api. Sends the session cookie, parses JSON on success,
 // and turns error responses into a typed ApiError carrying the backend's stable
 // `code` (see jeugeo-backend/src/lib/http-error.ts).
-import type { Game, LeaderboardEntry, Options, Records, User } from "./types.ts";
+import type { AccountsPayload, Game, LeaderboardEntry, Options, Records } from "./types.ts";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -35,14 +35,22 @@ function jsonBody(method: string, body: unknown): RequestInit {
   return { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
 }
 
-// ---- auth ----
-export const apiMe = (): Promise<User> => apiFetch("/api/auth/me");
-export const apiRegister = (login: string, password: string): Promise<User> =>
+// ---- auth / accounts ----
+// The device can hold several logged-in accounts; every call returns the whole
+// account list + the active index (see the backend's auth routes).
+export const apiAccounts = (): Promise<AccountsPayload> => apiFetch("/api/auth/accounts");
+export const apiRegister = (login: string, password: string): Promise<AccountsPayload> =>
   apiFetch("/api/auth/register", jsonBody("POST", { login, password }));
-export const apiLogin = (login: string, password: string): Promise<User> =>
+export const apiLogin = (login: string, password: string): Promise<AccountsPayload> =>
   apiFetch("/api/auth/login", jsonBody("POST", { login, password }));
-export const apiLogout = (): Promise<void> => apiFetch("/api/auth/logout", { method: "POST" });
-export const apiDeleteAccount = (): Promise<void> => apiFetch("/api/account", { method: "DELETE" });
+export const apiLogout = (): Promise<AccountsPayload> =>
+  apiFetch("/api/auth/logout", { method: "POST" });
+export const apiSwitchAccount = (index: number): Promise<AccountsPayload> =>
+  apiFetch("/api/auth/switch", jsonBody("POST", { index }));
+export const apiRemoveAccount = (index: number): Promise<AccountsPayload> =>
+  apiFetch("/api/auth/remove", jsonBody("POST", { index }));
+export const apiDeleteAccount = (): Promise<AccountsPayload> =>
+  apiFetch("/api/account", { method: "DELETE" });
 
 // ---- game data ----
 export const apiListGames = (): Promise<Game[]> => apiFetch("/api/games");

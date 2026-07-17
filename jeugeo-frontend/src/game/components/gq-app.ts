@@ -65,11 +65,21 @@ export class GqApp extends GqScreen {
     { path: paths.menu, enter: this.menuEnter, render: () => html`<gq-menu></gq-menu>` },
     { path: paths.login, enter: this.loginEnter, render: () => html`<gq-auth></gq-auth>` },
     {
+      // Add another account while already logged in (requires an active session).
+      path: paths.addAccount,
+      enter: this.overlayEnter,
+      render: () => html`<gq-auth add></gq-auth>`,
+    },
+    {
       path: paths.account,
       enter: this.overlayEnter,
       render: () => html`<gq-account></gq-account>`,
     },
-    { path: "/options", enter: this.overlayEnter, render: () => html`<gq-options></gq-options>` },
+    {
+      path: paths.options,
+      enter: this.overlayEnter,
+      render: () => html`<gq-options></gq-options>`,
+    },
     {
       path: "/stats",
       enter: this.overlayEnter,

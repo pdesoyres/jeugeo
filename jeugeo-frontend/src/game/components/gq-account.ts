@@ -4,7 +4,7 @@ import { html } from "lit";
 import { customElement } from "lit/decorators.js";
 import { renderPlayerChip } from "../hud.ts";
 import { navigate, paths } from "../router.ts";
-import { currentLogin, deleteAccount, logout } from "../session.ts";
+import { currentLogin, deleteAccount, isAuthed, logout } from "../session.ts";
 import { GqScreen } from "./gq-screen.ts";
 
 @customElement("gq-account")
@@ -12,14 +12,16 @@ export class GqAccount extends GqScreen {
   private async doLogout(): Promise<void> {
     await logout();
     renderPlayerChip();
-    navigate(paths.login);
+    // Log out of this account only; if another account is still logged in on this
+    // device, land back on the menu as that account, otherwise on the login screen.
+    navigate(isAuthed() ? paths.menu : paths.login);
   }
 
   private async doDelete(): Promise<void> {
     if (!confirm("Supprimer votre compte et toutes vos parties ? Action irréversible.")) return;
     await deleteAccount();
     renderPlayerChip();
-    navigate(paths.login);
+    navigate(isAuthed() ? paths.menu : paths.login);
   }
 
   override render() {
@@ -30,7 +32,12 @@ export class GqAccount extends GqScreen {
           <button class="link-btn" @click=${() => navigate(paths.menu)}>✕ Fermer</button>
         </div>
         <p class="account-login">Connecté en tant que <b>${currentLogin() ?? ""}</b></p>
-        <button class="primary" @click=${() => void this.doLogout()}>Se déconnecter</button>
+        <p class="account-hint">
+          Utilisez le menu 👤 en haut pour changer de compte ou en ajouter un autre.
+        </p>
+        <button class="primary" @click=${() => void this.doLogout()}>
+          Se déconnecter (retirer ce compte)
+        </button>
         <button class="link-btn danger account-delete" @click=${() => void this.doDelete()}>
           🗑 Supprimer mon compte et toutes mes parties
         </button>

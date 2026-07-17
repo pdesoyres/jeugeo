@@ -5,7 +5,7 @@ import type { GqHud } from "./components/gq-hud.ts";
 import type { GqToolbar } from "./components/gq-toolbar.ts";
 import { ctx, type D3Selection } from "./context.ts";
 import { $ } from "./dom.ts";
-import { currentLogin } from "./session.ts";
+import { accountList, currentIndex, currentLogin } from "./session.ts";
 
 /** The header component (present in the static HTML, registered by app.ts). */
 function hud(): GqHud {
@@ -27,9 +27,16 @@ export function resetHeader(): void {
   h.clearPulses();
 }
 
-/** Reflect the current user (login) in the header, or clear it on logout. */
+/** Reflect the device's accounts + the active one in the header (the switcher). */
 export function renderPlayerChip(): void {
-  hud().login = currentLogin();
+  const h = hud();
+  h.login = currentLogin();
+  // Sort the switcher by login, but keep each account's original session index so
+  // switch/remove still target the right entry server-side.
+  h.accounts = accountList()
+    .map((a, index) => ({ login: a.login, index }))
+    .sort((x, y) => x.login.localeCompare(y.login, "fr", { sensitivity: "base" }));
+  h.current = currentIndex();
 }
 
 /** Set the personal/world record readouts (fetched from the API by callers). */

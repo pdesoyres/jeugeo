@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { clearSession } from "../auth/session.ts";
+import { AccountsResponseSchema, buildAccountsPayload } from "../auth/accounts.ts";
+import { readSession, removeAccount } from "../auth/session.ts";
 import { insertGame, leaderboard, listGamesByUser, records } from "../games/games-repository.ts";
 import { deleteUser, updateUserOptions } from "../users/users-repository.ts";
 
@@ -89,10 +90,16 @@ export const gameRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
-  // Delete the current account (its games cascade) and end the session.
-  app.delete("/account", async (req, reply) => {
-    await deleteUser(req.userId!);
-    clearSession(reply);
-    return reply.code(204).send();
-  });
+  // Delete the active account (its games cascade), remove it from this device and
+  // fall back to another logged-in account if there is one.
+  app.delete(
+    "/account",
+    { schema: { response: { 200: AccountsResponseSchema } } },
+    async (req, reply) => {
+      const s = readSession(req);
+      await deleteUser(req.userId!);
+      const state = s ? removeAccount(req, reply, s.cur) : { ids: [], cur: -1 };
+      return reply.send(await buildAccountsPayload(reply, state));
+    },
+  );
 };

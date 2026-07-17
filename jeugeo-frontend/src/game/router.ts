@@ -9,6 +9,7 @@ export const paths = {
   menu: "/",
   login: "/login",
   account: "/account",
+  addAccount: "/account/add",
   options: "/options",
   stats: (mode = "all"): string => `/stats/${encodeURIComponent(mode)}`,
   leaderboard: (mode = "all"): string => `/leaderboard/${encodeURIComponent(mode)}`,
@@ -31,4 +32,9 @@ export function navigate(path: string): void {
   if (location.pathname === path) return; // already there — avoid a redundant history entry
   history.pushState({}, "", path);
   void router?.goto(path);
+}
+
+/** Re-resolve the current URL in place (e.g. to refresh a screen after switching account). */
+export function reloadRoute(): void {
+  void router?.goto(location.pathname);
 }

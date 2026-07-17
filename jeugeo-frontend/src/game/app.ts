@@ -9,10 +9,12 @@ import { playFanfare } from "./audio.ts";
 import { ctx } from "./context.ts";
 import { $ } from "./dom.ts";
 import { fxResize, launchFireworks } from "./fx.ts";
+import { renderPlayerChip } from "./hud.ts";
 import { drawMap } from "./map.ts";
 import { drawPlaceMap } from "./place.ts";
 import { runCountdown } from "./play.ts";
-import { navigate, paths } from "./router.ts";
+import { navigate, paths, reloadRoute } from "./router.ts";
+import { isAuthed, removeAccount, switchAccount } from "./session.ts";
 
 // ---------- header nav (gq-hud → routes) ----------
 const NAV: Record<NavTarget, string> = {
@@ -22,6 +24,29 @@ const NAV: Record<NavTarget, string> = {
   options: paths.options,
 };
 document.addEventListener("gq-nav", (e) => navigate(NAV[(e as CustomEvent<NavTarget>).detail]));
+
+// ---------- account switcher (gq-hud dropdown) ----------
+// Re-resolve the menu so its options-dependent copy reflects the active account.
+function refreshMenu(): void {
+  if (location.pathname === paths.menu) reloadRoute();
+  else navigate(paths.menu);
+}
+document.addEventListener("gq-switch", (e) => {
+  void (async () => {
+    await switchAccount((e as CustomEvent<number>).detail);
+    renderPlayerChip();
+    refreshMenu();
+  })();
+});
+document.addEventListener("gq-remove", (e) => {
+  void (async () => {
+    await removeAccount((e as CustomEvent<number>).detail);
+    renderPlayerChip();
+    if (isAuthed()) refreshMenu();
+    else navigate(paths.login);
+  })();
+});
+document.addEventListener("gq-add-account", () => navigate(paths.addAccount));
 
 $("#gate-start").addEventListener("click", () => runCountdown());
 

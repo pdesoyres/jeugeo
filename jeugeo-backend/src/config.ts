@@ -28,11 +28,6 @@ const configSchema = {
     documentation: 'Minimum severity the logger emits. Set to "debug" for per-request tracing.',
     tags: ["log"],
   },
-  WEBSITE_URL: {
-    schema: z.url().default("http://localhost:8080"),
-    documentation: "Public website URL (used for absolute links / metadata).",
-    tags: ["links"],
-  },
   DATABASE_URL: {
     schema: z.string().min(1),
     secret: true,
@@ -54,9 +49,6 @@ const configSchema = {
 export interface AppConfig {
   log: {
     level: LogLevel;
-  };
-  links: {
-    website: string;
   };
   db: {
     url: string;
@@ -83,9 +75,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     log: {
       level: resolved.get("LOG_LEVEL"),
-    },
-    links: {
-      website: resolved.get("WEBSITE_URL"),
     },
     db: {
       url: resolved.get("DATABASE_URL"),
