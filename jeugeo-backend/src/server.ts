@@ -1,7 +1,9 @@
 import { fileURLToPath } from "node:url";
+import fastifyCookie from "@fastify/cookie";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import { serializerCompiler, validatorCompiler } from "fastify-type-provider-zod";
+import { config } from "./config.ts";
 import { registerErrorHandler } from "./lib/http-error.ts";
 import { getLogger } from "./lib/logger.ts";
 import { apiRoutes } from "./routes/api.ts";
@@ -36,6 +38,9 @@ export async function buildServer() {
   // Render every thrown error (routes, plugins, validation) as the uniform
   // { error, code } body. Set on the root instance so all children inherit it.
   registerErrorHandler(app);
+
+  // Signs/verifies the session cookie set by the auth routes.
+  await app.register(fastifyCookie, { secret: config.auth.sessionSecret });
 
   await app.register(apiRoutes, { prefix: "/api" });
 
