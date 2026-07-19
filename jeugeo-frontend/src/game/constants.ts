@@ -26,6 +26,13 @@ export const FR_BBOX: BBox = [
  */
 export const US_STATES_URL =
   "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_1_states_provinces.geojson";
+
+/**
+ * Populated places (same Natural Earth provider): the capitals mode joins the
+ * "Admin-0 capital" points to countries by ADM0_A3, using their French names.
+ */
+export const CAPITALS_URL =
+  "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_populated_places.geojson";
 export const US_BBOX: BBox = [
   [-125, 24.5],
   [-66.5, 49.5],

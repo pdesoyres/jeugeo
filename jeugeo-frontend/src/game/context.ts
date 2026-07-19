@@ -18,6 +18,8 @@ export interface Ctx {
   state: GameState | null;
   /** feats index -> [x, y] screen position, for end-of-game labels. */
   labelPos: Record<number, [number, number]>;
+  /** feats index -> [x, y] screen position of its capital (capitals mode). */
+  capPos: Record<number, [number, number]>;
   /** Bumped on every screen (re)entry, to cancel a pending countdown. */
   runToken: number;
   /** True while a game is running (the overlay is hidden) — drives resize redraws. */
@@ -29,6 +31,7 @@ export const ctx: Ctx = {
   g: null,
   state: null,
   labelPos: {},
+  capPos: {},
   runToken: 0,
   inGame: false,
 };

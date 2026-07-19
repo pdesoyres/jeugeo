@@ -64,6 +64,16 @@ export class GqMenu extends GqScreen {
             États des États-Unis<small>${MODES["us-etats"]!.count} états</small>
           </button>
         </div>
+        <div class="mode-group">Capitales — cliquez sur le pays</div>
+        <div class="continents">
+          ${CONTINENTS.map(
+            (c) => html`
+              <button class="cont" @click=${play("cap-" + c.key)}>
+                ${c.label}<small>${MODES["cap-" + c.key]!.count} capitales</small>
+              </button>
+            `,
+          )}
+        </div>
       </div>
     `;
   }

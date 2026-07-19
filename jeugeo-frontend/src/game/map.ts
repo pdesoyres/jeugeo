@@ -2,10 +2,12 @@
 // clickable markers for micro-zones, and detached inset panels. This is a d3
 // boundary module (selections/projections are heavily generic).
 import { geoCentroid, geoMercator, geoPath, pointer, type GeoPath, type GeoProjection } from "d3";
+import { capitalFor } from "./capitals.ts";
 import { CONTINENT_BBOX, DOT_NEAR, DOT_R, DOT_R_MAX, INSETS, PAD, PAD_TOP } from "./constants.ts";
 import { ctx, type D3Selection, svg } from "./context.ts";
 import { $ } from "./dom.ts";
 import { bboxPoints, centroidPx, inBox } from "./geo.ts";
+import { clearFlashLabel, flashCountryLabel } from "./labels.ts";
 import { MODES, modeCache } from "./modes.ts";
 import { handleClick } from "./play.ts";
 import type { Inset, Zone } from "./types.ts";
@@ -23,12 +25,18 @@ export function drawMap(feats: Zone[], continentKey: string): void {
   svg.selectAll("*").remove();
   svg.on(".place", null).classed("place-mode", false); // shed any place-mode handler
   ctx.labelPos = {};
+  ctx.capPos = {};
   const defs = svg.append("defs");
   const g = svg.append("g");
   ctx.g = g;
 
+  const mode = MODES[continentKey];
+  // Capitals modes reuse their continent's framing (bbox, insets, no country cover).
+  const frameKey = mode?.continent ?? continentKey;
+  const capMode = mode?.kind === "capital";
+
   // Partition out dense clusters (e.g. the Caribbean) into separate panels.
-  const insets: Inset[] = INSETS[continentKey] || [];
+  const insets: Inset[] = INSETS[frameKey] || [];
   const insetOf = (f: Zone): Inset | undefined =>
     insets.find((ins) => inBox(geoCentroid(f) as [number, number], ins.region));
   const mainFeats = feats.filter((f) => !insetOf(f));
@@ -51,7 +59,7 @@ export function drawMap(feats: Zone[], continentKey: string): void {
     pathGen: GeoPath,
     proj: GeoProjection,
   ): void => {
-    group
+    const paths = group
       .selectAll("path.country")
       .data(list)
       .enter()
@@ -63,11 +71,14 @@ export function drawMap(feats: Zone[], continentKey: string): void {
         e.preventDefault();
         handleClick(feats.indexOf(d));
       });
+    if (capMode) addHover(paths); // capitals mode names the country only while hovered
     list.forEach((f) => {
+      const i = feats.indexOf(f);
       const c = centroidPx(f, pathGen, proj);
-      if (c) ctx.labelPos[feats.indexOf(f)] = c;
+      if (c) ctx.labelPos[i] = c;
+      if (capMode) storeCapitalPos(f, i, proj);
       if (pathGen.area(f) >= 50) return;
-      makeDot(group, f, feats.indexOf(f), proj, DOT_R);
+      makeDot(group, f, i, proj, DOT_R, capMode);
     });
   };
 
@@ -77,7 +88,7 @@ export function drawMap(feats: Zone[], continentKey: string): void {
     ? insetLayout(W, H, 0, insets[0]!.corner, insets.length).PW + 28
     : PAD;
   // Fit to a fixed geographic box when defined (Europe/N.America/France), else the features' extent.
-  const bbox = CONTINENT_BBOX[continentKey] || MODES[continentKey]?.bbox;
+  const bbox = CONTINENT_BBOX[frameKey] || mode?.bbox;
   const fitTarget = bbox
     ? bboxPoints(bbox)
     : ({ type: "FeatureCollection", features: mainFeats } as GeoJSON.FeatureCollection);
@@ -100,15 +111,15 @@ export function drawMap(feats: Zone[], continentKey: string): void {
   const playSet = new Set(feats); // sovereign continent countries
   // Main-map context = everything not playable AND not pulled into an inset region.
   let outside = (ctx.allFeatures ?? []).filter((f) => !playSet.has(f) && !insetOf(f));
-  if (MODES[continentKey]) {
-    const cover = MODES[continentKey]!.cover || "France";
+  if (mode && !capMode) {
+    const cover = mode.cover || "France";
     outside = outside.filter((f) => f.properties.NAME !== cover); // sub-national modes: the regions/states cover the country blob
   }
   addContext(g, outside, path); // other continents + non-sovereign territories, greyed
   addPlayable(g, mainFeats, path, projection); // continent countries minus inset clusters
 
   // Overlay grouping borders (e.g. region outlines over the departments) to help orient.
-  const ov = MODES[continentKey]?.overlay;
+  const ov = mode?.overlay;
   if (ov && modeCache[ov]) {
     g.append("g")
       .selectAll("path")
@@ -122,17 +133,63 @@ export function drawMap(feats: Zone[], continentKey: string): void {
   // --- inset panels (drawn last, on top of the main map) ---
   insets.forEach((ins, idx) => {
     const members = feats.filter((f) => insetOf(f) === ins);
-    drawInset(ins, idx, members, feats, W, H, defs, projection, insets.length);
+    drawInset(ins, idx, members, feats, W, H, defs, projection, insets.length, capMode);
   });
 
   enableDotMagnet();
 }
 
+// Capitals mode: reveal a zone's name while the cursor is over it, and clear it
+// on leave. `data-i` on each element gives the feats index to name.
+function addHover(sel: D3Selection): void {
+  sel
+    .on("mouseenter.hover", function (this: Element) {
+      flashCountryLabel(+(this.getAttribute("data-i") ?? -1), "");
+    })
+    .on("mouseleave.hover", clearFlashLabel);
+}
+
+// Project a feature's capital and remember its screen position (capitals mode),
+// using whichever projection drew the feature (main map or an inset panel).
+function storeCapitalPos(f: Zone, i: number, proj: GeoProjection): void {
+  const cap = capitalFor(f);
+  if (!cap) return;
+  const p = proj([cap.lon, cap.lat]);
+  if (p && !isNaN(p[0])) ctx.capPos[i] = [p[0], p[1]];
+}
+
+// Drop a capital pin + its name at the true coordinates, in a persistent layer
+// (capitals accumulate as the game is played).
+export function placeCapital(i: number): void {
+  const s = ctx.state;
+  const p = ctx.capPos[i];
+  if (!s || !p) return;
+  const cap = capitalFor(s.feats[i]!);
+  if (!cap) return;
+  let layer: D3Selection = svg.select("#cap-layer");
+  if (layer.empty()) layer = svg.append("g").attr("id", "cap-layer");
+  const mark = layer.append("g").attr("class", "cap-mark");
+  mark.append("circle").attr("class", "cap-pin").attr("cx", p[0]).attr("cy", p[1]).attr("r", 4);
+  mark
+    .append("text")
+    .attr("class", "cap-label")
+    .attr("x", p[0])
+    .attr("y", p[1] - 9)
+    .text(cap.name);
+}
+
 // Create a clickable marker for a country too small to hit precisely.
-function makeDot(group: D3Selection, f: Zone, i: number, proj: GeoProjection, baseR: number): void {
+function makeDot(
+  group: D3Selection,
+  f: Zone,
+  i: number,
+  proj: GeoProjection,
+  baseR: number,
+  capMode = false,
+): void {
   const c = proj(geoCentroid(f));
   if (!c || isNaN(c[0])) return;
-  group
+  const dot = group
     .append("circle")
     .attr("class", "country dot")
     .attr("data-i", i)
@@ -144,6 +201,7 @@ function makeDot(group: D3Selection, f: Zone, i: number, proj: GeoProjection, ba
       e.preventDefault();
       handleClick(i);
     });
+  if (capMode) addHover(dot);
 }
 
 // Grow the marker nearest the cursor (and its hit area) so micro-states are easy to click.
@@ -241,6 +299,7 @@ function drawInset(
   defs: D3Selection,
   mainProj: GeoProjection,
   total = 1,
+  capMode = false,
 ): void {
   const { PX, PY, PW, PH } = insetLayout(W, H, idx, ins.corner, total);
 
@@ -357,7 +416,7 @@ function drawInset(
     .attr("d", ipath);
 
   // playable islands + markers (share data-i / click with the main map)
-  content
+  const ipaths = content
     .selectAll("path.country")
     .data(members)
     .enter()
@@ -369,11 +428,14 @@ function drawInset(
       e.preventDefault();
       handleClick(feats.indexOf(d));
     });
+  if (capMode) addHover(ipaths);
   members.forEach((f) => {
+    const i = feats.indexOf(f);
     const c = centroidPx(f, ipath, proj);
-    if (c) ctx.labelPos[feats.indexOf(f)] = c;
+    if (c) ctx.labelPos[i] = c;
+    if (capMode) storeCapitalPos(f, i, proj);
     if (ipath.area(f) >= 50) return;
-    makeDot(content, f, feats.indexOf(f), proj, DOT_R - 1);
+    makeDot(content, f, i, proj, DOT_R - 1, capMode);
   });
 
   // border + title

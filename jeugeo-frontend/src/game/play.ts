@@ -3,6 +3,7 @@
 // place.ts; both share the HUD, the end screen and the persisted records.
 import { apiRecords } from "./api.ts";
 import { playBeep } from "./audio.ts";
+import { capitalFor } from "./capitals.ts";
 import { ctx } from "./context.ts";
 import { $ } from "./dom.ts";
 import { computePoints, shuffle } from "./geo.ts";
@@ -19,7 +20,7 @@ import {
   updateStats,
 } from "./hud.ts";
 import { clearFlashLabel, flashCountryLabel } from "./labels.ts";
-import { drawMap, marks } from "./map.ts";
+import { drawMap, marks, placeCapital } from "./map.ts";
 import { getModeFeatures, MODES, modeCache, nameFnFor } from "./modes.ts";
 import { nextPlace, setupPlaceGame } from "./place.ts";
 import { showEndScreen } from "./screens/end.ts";
@@ -54,9 +55,12 @@ export function startGame(modeKey: string): void {
     // Records captured before this game, to detect a new best at the end.
     const rec = await apiRecords(modeKey).catch(() => ({ best: 0, bestAll: 0 }));
     if (my !== ctx.runToken) return; // player left during the fetch
+    const capital = MODES[modeKey]?.kind === "capital";
     const order = shuffle(feats.map((_f, i) => i)); // indices into feats
     ctx.state = {
       continent: modeKey,
+      kind: capital ? "capital" : undefined,
+      placedCaps: capital ? [] : undefined,
       feats,
       order,
       nameFn: nameFnFor(modeKey),
@@ -130,6 +134,10 @@ function beginPlay(): void {
     $("#prompt-label").textContent = "Placez sur la carte";
     setProgressLabel("Villes");
     nextPlace();
+  } else if (s.kind === "capital") {
+    $("#prompt-label").textContent = "Quel pays a pour capitale";
+    setProgressLabel("Capitales");
+    nextCountry(); // sets first capital and starts the clock
   } else {
     $("#prompt-label").textContent = "Cliquez sur";
     setProgressLabel("Pays");
@@ -150,7 +158,8 @@ export function nextCountry(): void {
   s.locked = false;
   const featIndex = s.order[s.idx]!;
   const f = s.feats[featIndex]!;
-  $("#target-name").textContent = s.nameFn(f);
+  // Capitals mode asks for the capital; every other mode names the zone itself.
+  $("#target-name").textContent = s.kind === "capital" ? (capitalFor(f)?.name ?? "") : s.nameFn(f);
   $("#prompt").classList.remove("flash-good", "flash-bad");
   clearFlashLabel();
   setFeedback("", "");
@@ -179,6 +188,15 @@ function recordRound(i: number, found: boolean, timeMs: number, points: number):
   });
 }
 
+// Capitals mode: reveal the asked capital at its true coordinates and remember it
+// so a resize can re-draw the ones already placed.
+function dropCapital(i: number): void {
+  const s = ctx.state!;
+  if (s.kind !== "capital") return;
+  s.placedCaps!.push(i);
+  placeCapital(i);
+}
+
 export function handleClick(clickedFeatIndex: number): void {
   const s = ctx.state;
   if (!s || s.locked) return;
@@ -196,6 +214,7 @@ export function handleClick(clickedFeatIndex: number): void {
     if (s.attempts === 0) s.perfect++;
     recordRound(targetFeatIndex, true, Math.round(elapsed), pts);
     marks(clickedFeatIndex).classed("correct", true).classed("locked", true);
+    dropCapital(targetFeatIndex);
     setFeedback(`Bravo ! +${pts} points`, "good");
     flashPrompt("good");
     updateStats();
@@ -223,6 +242,7 @@ export function handleClick(clickedFeatIndex: number): void {
       setFeedback(`Raté ! C'était : ${name}`, "bad");
       flashPrompt("bad");
       flashCountryLabel(targetFeatIndex, "good-lbl"); // name the correct country where it flashes
+      dropCapital(targetFeatIndex);
       marks(targetFeatIndex).classed("reveal", true);
       setTimeout(() => {
         if (s.lockSolved)

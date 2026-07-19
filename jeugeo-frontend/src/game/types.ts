@@ -19,6 +19,7 @@ export interface ZoneProps {
   NAME?: string;
   NAME_FR?: string;
   ISO_A3?: string;
+  ADM0_A3?: string; // Natural Earth admin-0 code — the join key to capitals (populated places)
   // france-geojson regions/departments
   nom?: string;
   code?: string;
@@ -39,6 +40,13 @@ export interface City {
   lon: number;
 }
 
+/** A capital city (name + coordinates), joined to a country by its admin-0 code. */
+export interface Capital {
+  name: string;
+  lat: number;
+  lon: number;
+}
+
 /** A detached inset panel pulled out of the main map at a larger scale. */
 export interface Inset {
   title: string;
@@ -47,23 +55,26 @@ export interface Inset {
   corner?: "top-right";
 }
 
-/** A non-continent game mode (French regions/departments/cities, US states). */
+/** A non-continent game mode (French regions/departments/cities, US states, capitals). */
 export interface Mode {
   label: string;
   group: string;
   count: number;
-  bbox: BBox;
+  /** Framing box. Omitted for capital modes, which reuse their continent's framing. */
+  bbox?: BBox;
   url?: string;
   name?: (f: Zone) => string;
   /** Draw these grouping borders on top to help orient (e.g. regions over departments). */
   overlay?: string;
-  /** "place" = locate-by-click; absent = click-the-shape. */
-  kind?: "place";
+  /** "place" = locate-by-click; "capital" = click-the-country-of-a-capital; absent = click-the-shape. */
+  kind?: "place" | "capital";
   cities?: City[];
   dmax?: number;
   /** Country whose blob to hide because the sub-national features cover it. */
   cover?: string;
   filter?: (f: Zone) => boolean;
+  /** Source continent for capital modes: which continent's countries to quiz/frame. */
+  continent?: string;
 }
 
 /** Raw outcome of one round, stored so any stat can be recomputed later. */
@@ -150,10 +161,12 @@ export interface GameState {
   bestBefore: number;
   bestAllBefore: number;
   // place-mode only
-  kind?: "place";
+  kind?: "place" | "capital";
   cities?: City[];
   basemap?: Zone[];
   dmax?: number;
   projection?: GeoProjection | null;
   distances?: number[];
+  // capital-mode only: feat indices whose capital has been dropped on the map
+  placedCaps?: number[];
 }

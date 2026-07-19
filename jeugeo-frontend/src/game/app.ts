@@ -10,7 +10,7 @@ import { ctx } from "./context.ts";
 import { $ } from "./dom.ts";
 import { fxResize, launchFireworks } from "./fx.ts";
 import { renderPlayerChip } from "./hud.ts";
-import { drawMap } from "./map.ts";
+import { drawMap, placeCapital } from "./map.ts";
 import { drawPlaceMap } from "./place.ts";
 import { runCountdown } from "./play.ts";
 import { navigate, paths, reloadRoute } from "./router.ts";
@@ -67,7 +67,11 @@ window.addEventListener("resize", () => {
   const s = ctx.state;
   if (!s || !ctx.inGame) return;
   if (s.kind === "place") drawPlaceMap(s.basemap!);
-  else drawMap(s.feats, s.continent);
+  else {
+    drawMap(s.feats, s.continent);
+    // Capitals mode: the redraw wiped the placed capitals — restore them.
+    if (s.kind === "capital") s.placedCaps?.forEach(placeCapital);
+  }
 });
 
 // Press "F" to fire the grand finale fireworks at any time (skips when typing).

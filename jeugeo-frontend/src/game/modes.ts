@@ -1,12 +1,35 @@
 // Game modes beyond the six continents: French regions, departments and cities,
-// and US states. Their GeoJSON is lazy-loaded and cached on first use.
+// US states, and the per-continent capitals modes. Their data is lazy-loaded and
+// cached on first use.
+import { capitalFor, loadCapitals } from "./capitals.ts";
 import { CITIES_JUNIOR, CITIES_NORMAL } from "./cities.ts";
 import { FR_BBOX, FR_URL, US_BBOX, US_STATES_URL } from "./constants.ts";
 import { ctx } from "./context.ts";
 import { isSovereign } from "./continents.ts";
 import type { Mode, Zone } from "./types.ts";
 
+// One "capitals" mode per continent: click the country whose capital is asked.
+// Same click-the-shape map as the country modes (framing reused via `continent`),
+// but the prompt names a capital and countries are labelled throughout. `count`
+// is the number of quizzable countries (sovereign states with a known capital).
+const CAPITAL_MODES: Record<string, Mode> = Object.fromEntries(
+  (
+    [
+      ["Europe", "Europe", 45],
+      ["Asia", "Asie", 47],
+      ["Africa", "Afrique", 54],
+      ["North America", "Amérique du Nord", 23],
+      ["South America", "Amérique du Sud", 12],
+      ["Oceania", "Océanie", 13],
+    ] as [string, string, number][]
+  ).map(([continent, label, count]) => [
+    "cap-" + continent,
+    { label: "Capitales — " + label, group: "Capitales", kind: "capital", continent, count },
+  ]),
+);
+
 export const MODES: Record<string, Mode> = {
+  ...CAPITAL_MODES,
   "fr-regions": {
     label: "Régions de France",
     group: "France",
@@ -77,6 +100,19 @@ export function getModeFeatures(key: string, cb: (feats: Zone[]) => void): void 
   }
   const cached = modeCache[key];
   if (cached) return cb(cached);
+  // Capitals mode: the continent's sovereign countries that have a known capital.
+  if (mode.kind === "capital") {
+    loadCapitals()
+      .then(() => {
+        const feats = (ctx.allFeatures ?? []).filter(
+          (f) => f.properties.CONTINENT === mode.continent && isSovereign(f) && capitalFor(f),
+        );
+        modeCache[key] = feats;
+        cb(feats);
+      })
+      .catch((err: unknown) => alert("Erreur de chargement des capitales : " + errMsg(err)));
+    return;
+  }
   fetch(mode.url as string)
     .then((r) => {
       if (!r.ok) throw new Error(String(r.status));
