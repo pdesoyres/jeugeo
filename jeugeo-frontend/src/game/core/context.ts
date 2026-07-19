@@ -4,6 +4,7 @@
 // generic, so we use one permissive alias rather than threading four type
 // parameters everywhere.
 import { select, type Selection } from "d3";
+import { $game, setGame } from "./stores.ts";
 import type { GameState, Zone } from "./types.ts";
 
 // oxlint-disable-next-line typescript/no-explicit-any
@@ -26,14 +27,24 @@ export interface Ctx {
   inGame: boolean;
 }
 
+// The rendering/runtime plumbing lives here; the game *domain* lives in the
+// {@link $game} store. `state` is a thin accessor onto that store so the turn
+// loop can keep reading/mutating `ctx.state` while the store stays the source of
+// truth. Mutating its fields is in-place (call `notifyGame()` after); assigning
+// `ctx.state` swaps the game (a fresh one, or null to clear).
 export const ctx: Ctx = {
   allFeatures: null,
   g: null,
-  state: null,
   labelPos: {},
   capPos: {},
   runToken: 0,
   inGame: false,
+  get state(): GameState | null {
+    return $game.get();
+  },
+  set state(value: GameState | null) {
+    setGame(value);
+  },
 };
 
 /** The map's root <svg> selection (the element exists in the static HTML). */

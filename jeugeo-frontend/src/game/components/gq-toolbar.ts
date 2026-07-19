@@ -1,12 +1,14 @@
-// The in-game action bar (bottom-left): a single "Quitter" button. Hidden unless
-// its `open` property is set. Emits a bubbling `gq-quit` event when pressed.
+// The in-game action bar (bottom-left): a single "Quitter" button. Shown only
+// while the $toolbar store is set (i.e. during a game). Emits a bubbling
+// `gq-quit` event when pressed.
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement } from "lit/decorators.js";
+import { StoreController } from "@nanostores/lit";
+import { $toolbar } from "../core/stores.ts";
 
 @customElement("gq-toolbar")
 export class GqToolbar extends LitElement {
-  /** Whether the toolbar is shown (only during a game). */
-  @property({ type: Boolean }) open = false;
+  private toolbar = new StoreController(this, $toolbar);
 
   static override styles = css`
     .toolbar {
@@ -33,7 +35,7 @@ export class GqToolbar extends LitElement {
   `;
 
   override render() {
-    if (!this.open) return html``;
+    if (!this.toolbar.value) return html``;
     return html`
       <div class="toolbar">
         <button

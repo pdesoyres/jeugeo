@@ -135,6 +135,40 @@ export interface LeaderboardEntry {
   games: number;
 }
 
+/** Which primary-nav tab is the current page (the underlined one), or null. */
+export type ActiveNav = "menu" | "rank" | "stats" | "options";
+
+/** One row of the account switcher: a login and its index in the session (for switch/remove). */
+export interface AccountEntry {
+  login: string;
+  index: number;
+}
+
+/** Feedback tone on the question card: colours the message (empty = neutral/hidden). */
+export type FeedbackKind = "good" | "bad" | "warn" | "";
+
+/** A new record beaten by a game, if any: world (global) or personal (perso). */
+export type RecapRecord = "global" | "perso" | null;
+
+/** Everything the end-of-game recap needs about a finished game. */
+export interface RecapData {
+  /** Title line (the mode label), also reused as the leaderboard heading. */
+  heading: string;
+  score: number;
+  /** Primary stat lines (one `.rc-line` each). */
+  lines: string[];
+  /** The muted sub-line under the stats. */
+  sub: string;
+  /** Which record, if any, this game just beat. */
+  record: RecapRecord;
+  /** The mode leaderboard rows (pre-sorted by the API). */
+  board: LeaderboardEntry[];
+  /** The current player's login, to highlight their row. */
+  me: string;
+  /** The mode key, carried in the replay/stats events so the app can route. */
+  continent: string;
+}
+
 /** Personal + world best score on a mode, for the header readouts. */
 export interface Records {
   best: number;

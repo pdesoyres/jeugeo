@@ -1,48 +1,20 @@
 // The end-of-game recap as a Lit component, shown inside the question cartouche:
 // the final score, per-mode stat lines, records, the mode leaderboard and the
-// replay/menu/stats actions. The game flow (engine/end.ts) computes the numbers
-// and drives this through its reactive properties; the action buttons emit
+// replay/menu/stats actions. It subscribes to the $recap store (filled by the
+// game flow in engine/end.ts) and re-renders itself; the action buttons emit
 // bubbling events the app wires to the router.
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
-import type { LeaderboardEntry } from "../core/types.ts";
+import { customElement } from "lit/decorators.js";
+import { MultiStoreController } from "@nanostores/lit";
+import { $cards, $recap } from "../core/stores.ts";
+import type { RecapData } from "../core/types.ts";
 import { cartouche } from "./cartouche.ts";
-
-/** A new record beaten by this game, if any: world (global) or personal (perso). */
-export type RecapRecord = "global" | "perso" | null;
-
-/** Everything the recap needs about a finished game; filled in one go via `setRecap`. */
-export interface RecapData {
-  /** Title line (the mode label), also reused as the leaderboard heading. */
-  heading: string;
-  score: number;
-  /** Primary stat lines (one `.rc-line` each). */
-  lines: string[];
-  /** The muted sub-line under the stats. */
-  sub: string;
-  /** Which record, if any, this game just beat. */
-  record: RecapRecord;
-  /** The mode leaderboard rows (pre-sorted by the API). */
-  board: LeaderboardEntry[];
-  /** The current player's login, to highlight their row. */
-  me: string;
-  /** The mode key, carried in the replay/stats events so the app can route. */
-  continent: string;
-}
 
 const MEDALS = ["🥇", "🥈", "🥉"];
 
 @customElement("gq-recap")
-export class GqRecap extends LitElement implements RecapData {
-  // See RecapData above for what each of these holds.
-  @property() heading = "";
-  @property({ type: Number }) score = 0;
-  @property({ attribute: false }) lines: string[] = [];
-  @property() sub = "";
-  @property() record: RecapRecord = null;
-  @property({ attribute: false }) board: LeaderboardEntry[] = [];
-  @property() me = "";
-  @property() continent = "";
+export class GqRecap extends LitElement {
+  private stores = new MultiStoreController(this, [$recap, $cards]);
 
   static override styles = [
     cartouche,
@@ -162,27 +134,35 @@ export class GqRecap extends LitElement implements RecapData {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
 
-  private renderRecord() {
-    if (this.record === "global")
+  private renderRecord(record: RecapData["record"]) {
+    if (record === "global")
       return html`<div class="rc-record global">🏆 Nouveau record du monde !</div>`;
-    if (this.record === "perso")
+    if (record === "perso")
       return html`<div class="rc-record perso">🥇 Nouveau record personnel !</div>`;
     return nothing;
   }
 
+  // Shown only while the recap is the active cartouche card.
+  protected override willUpdate(): void {
+    this.hidden = $cards.get() !== "recap";
+  }
+
   override render() {
+    const [data] = this.stores.values;
+    if (!data) return nothing;
+    const { heading, score, lines, sub, record, board, me, continent } = data;
     return html`
-      <div class="rc-title">Partie terminée — ${this.heading}</div>
-      <div class="rc-score">${this.score} pts</div>
-      ${this.lines.map((line) => html`<div class="rc-line">${line}</div>`)}
-      <div class="rc-sub">${this.sub}</div>
-      ${this.renderRecord()}
+      <div class="rc-title">Partie terminée — ${heading}</div>
+      <div class="rc-score">${score} pts</div>
+      ${lines.map((line) => html`<div class="rc-line">${line}</div>`)}
+      <div class="rc-sub">${sub}</div>
+      ${this.renderRecord(record)}
       <div class="rc-board">
-        <div class="rc-board-title">Classement — ${this.heading}</div>
+        <div class="rc-board-title">Classement — ${heading}</div>
         <ol>
-          ${this.board.map(
+          ${board.map(
             (o, i) => html`
-              <li class=${o.login === this.me ? "me" : ""}>
+              <li class=${o.login === me ? "me" : ""}>
                 <span class="rk">${i < 3 ? MEDALS[i] : i + 1}</span>
                 <span class="nm">${o.login}</span>
                 <span class="sc">${o.value}</span>
@@ -192,10 +172,10 @@ export class GqRecap extends LitElement implements RecapData {
         </ol>
       </div>
       <div class="rc-actions">
-        <button class="go" @click=${() => this.emit("gq-replay", this.continent)}>↻ Rejouer</button>
+        <button class="go" @click=${() => this.emit("gq-replay", continent)}>↻ Rejouer</button>
         <!-- "≡ Continent" leaves the game back to the menu: reuse the toolbar's gq-quit. -->
         <button @click=${() => this.emit("gq-quit")}>≡ Continent</button>
-        <button @click=${() => this.emit("gq-recap-stats", this.continent)}>📊 Stats</button>
+        <button @click=${() => this.emit("gq-recap-stats", continent)}>📊 Stats</button>
       </div>
     `;
   }

@@ -1,38 +1,23 @@
 // The top HUD as a Lit component: the title, the player/nav chips, and the live
-// stat readouts. Game modules drive it through reactive properties (see engine/ui.ts);
-// the nav chips emit a bubbling `gq-nav` event the app listens for.
+// stat readouts. It subscribes to the game/HUD/session stores (see core/stores.ts)
+// and re-renders itself; the nav chips emit a bubbling `gq-nav` event the app
+// listens for. The two record readouts pulse via `pulse()` (a purely visual
+// effect the game flow calls directly through engine/ui.ts).
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators.js";
+import { customElement, query, state } from "lit/decorators.js";
+import { MultiStoreController } from "@nanostores/lit";
+import { $game, $gameTick, $hud, $session } from "../core/stores.ts";
 
 /** Where a nav chip points; carried in the `gq-nav` event detail. */
 export type NavTarget = "player" | "rank" | "stats" | "options";
 
-/** Which primary-nav tab is the current page (the underlined one), or null. */
-export type ActiveNav = "menu" | "rank" | "stats" | "options";
-
-/** One row of the account switcher: a login and its index in the session (for switch/remove). */
-export interface AccountEntry {
-  login: string;
-  index: number;
-}
-
 @customElement("gq-hud")
 export class GqHud extends LitElement {
-  /** Current user's login, or null when logged out (HUD shows only the title). */
-  @property() login: string | null = null;
-  /** Accounts logged in on this device (for the switcher), pre-sorted for display. */
-  @property({ attribute: false }) accounts: AccountEntry[] = [];
-  /** Index of the active account (matches an {@link AccountEntry.index}). */
-  @property({ type: Number }) current = -1;
-  /** Which primary-nav tab is highlighted (the open page), or null. */
-  @property() activeNav: ActiveNav | null = null;
+  // Re-render whenever the game (score/progress), the HUD readouts (records,
+  // timer, label, active tab) or the account switcher change. $gameTick fires on
+  // the turn loop's in-place mutations to the game (score, idx…).
+  private stores = new MultiStoreController(this, [$game, $gameTick, $hud, $session]);
   @state() private menuOpen = false;
-  @property() progress = "0/0";
-  @property() progressLabel = "Pays";
-  @property() score = "0";
-  @property() timer = "0s";
-  @property() best = "—";
-  @property() bestAll = "—";
 
   @query("#stat-best") private bestEl!: HTMLElement | null;
   @query("#stat-bestall") private bestAllEl!: HTMLElement | null;
@@ -293,7 +278,7 @@ export class GqHud extends LitElement {
 
   private pickAccount(index: number): void {
     this.menuOpen = false;
-    if (index !== this.current) this.emit("gq-switch", index);
+    if (index !== $session.get().current) this.emit("gq-switch", index);
   }
   private removeAccount(e: Event, index: number): void {
     e.stopPropagation();
@@ -317,14 +302,15 @@ export class GqHud extends LitElement {
   }
 
   private renderAccountMenu() {
+    const { accounts, current } = $session.get();
     return html`
       <div class="account-menu" role="menu">
-        ${this.accounts.map(
+        ${accounts.map(
           ({ login, index }) => html`
             <div class="account-row">
               <button class="account-pick" role="menuitem" @click=${() => this.pickAccount(index)}>
                 <span class="avatar">👤</span><span>${login}</span>
-                ${index === this.current ? html`<span class="tick">✓</span>` : nothing}
+                ${index === current ? html`<span class="tick">✓</span>` : nothing}
               </button>
               <button
                 class="account-remove"
@@ -361,12 +347,18 @@ export class GqHud extends LitElement {
   }
 
   override render() {
+    const [game, , hud, session] = this.stores.values;
     // Logged out (login screen): show only the title.
-    if (!this.login) {
+    if (!session.login) {
       return html`<header>
         <h1>Géo<span>Quizz</span></h1>
       </header>`;
     }
+    const progress = game
+      ? `${Math.min(game.idx + 1, game.order.length)}/${game.order.length}`
+      : "0/0";
+    const score = game ? String(game.score) : "0";
+    const { progressLabel, timer, best, bestAll, activeNav } = hud;
     return html`
       <header>
         <h1
@@ -381,36 +373,36 @@ export class GqHud extends LitElement {
         </h1>
         <nav class="nav-tabs" role="tablist">
           <button
-            class="tab ${this.activeNav === "menu" ? "active" : ""}"
+            class="tab ${activeNav === "menu" ? "active" : ""}"
             role="tab"
-            aria-selected=${this.activeNav === "menu"}
+            aria-selected=${activeNav === "menu"}
             title="Choisir un mode de jeu"
             @click=${() => this.emit("gq-home")}
           >
             🎮 Jouer
           </button>
           <button
-            class="tab ${this.activeNav === "rank" ? "active" : ""}"
+            class="tab ${activeNav === "rank" ? "active" : ""}"
             role="tab"
-            aria-selected=${this.activeNav === "rank"}
+            aria-selected=${activeNav === "rank"}
             title="Scores et classements des joueurs"
             @click=${() => this.nav("rank")}
           >
             🏆 Classement
           </button>
           <button
-            class="tab ${this.activeNav === "stats" ? "active" : ""}"
+            class="tab ${activeNav === "stats" ? "active" : ""}"
             role="tab"
-            aria-selected=${this.activeNav === "stats"}
+            aria-selected=${activeNav === "stats"}
             title="Voir les statistiques"
             @click=${() => this.nav("stats")}
           >
             📊 Stats
           </button>
           <button
-            class="tab ${this.activeNav === "options" ? "active" : ""}"
+            class="tab ${activeNav === "options" ? "active" : ""}"
             role="tab"
-            aria-selected=${this.activeNav === "options"}
+            aria-selected=${activeNav === "options"}
             title="Options de jeu"
             @click=${() => this.nav("options")}
           >
@@ -418,12 +410,12 @@ export class GqHud extends LitElement {
           </button>
         </nav>
         <div class="stats">
-          <div class="stat"><b>${this.progress}</b><small>${this.progressLabel}</small></div>
-          <div class="stat"><b>${this.score}</b><small>Score</small></div>
-          <div class="stat"><b>${this.timer}</b><small>Temps</small></div>
-          <div class="stat"><b id="stat-best">${this.best}</b><small>🥇 Record perso</small></div>
+          <div class="stat"><b>${progress}</b><small>${progressLabel}</small></div>
+          <div class="stat"><b>${score}</b><small>Score</small></div>
+          <div class="stat"><b>${timer}</b><small>Temps</small></div>
+          <div class="stat"><b id="stat-best">${best || "—"}</b><small>🥇 Record perso</small></div>
           <div class="stat">
-            <b id="stat-bestall">${this.bestAll}</b><small>🏆 Record global</small>
+            <b id="stat-bestall">${bestAll || "—"}</b><small>🏆 Record global</small>
           </div>
         </div>
         <div class="account">
@@ -434,7 +426,7 @@ export class GqHud extends LitElement {
             aria-expanded=${this.menuOpen}
             @click=${() => (this.menuOpen = !this.menuOpen)}
           >
-            <span class="avatar">👤</span><span>${this.login}</span><span class="caret">▾</span>
+            <span class="avatar">👤</span><span>${session.login}</span><span class="caret">▾</span>
           </button>
           ${this.menuOpen ? this.renderAccountMenu() : nothing}
         </div>

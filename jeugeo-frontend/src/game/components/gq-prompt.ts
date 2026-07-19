@@ -1,28 +1,18 @@
 // The live question card as a Lit component: the "Cliquez sur…" label, the
 // target (a country/city name, or a flag image in flags mode), the remaining
-// lives, and the per-turn feedback line. The turn loop drives it through its
-// reactive properties (see engine/ui.ts); `flash()` pulses the card border on a
-// correct/wrong answer. Sits in the same spot as <gq-recap>; only one shows.
+// lives, and the per-turn feedback line. It subscribes to the prompt/game stores
+// (see core/stores.ts) and re-renders itself; `flash()` pulses the card border on
+// a correct/wrong answer. Sits in the same spot as <gq-recap>; the $cards store
+// decides which one shows (via the `hidden` attribute).
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement } from "lit/decorators.js";
+import { MultiStoreController } from "@nanostores/lit";
+import { $cards, $game, $gameTick, $prompt } from "../core/stores.ts";
 import { cartouche } from "./cartouche.ts";
-
-/** Feedback tone: colours the message (empty = neutral/hidden). */
-export type FeedbackKind = "good" | "bad" | "warn" | "";
 
 @customElement("gq-prompt")
 export class GqPrompt extends LitElement {
-  /** The instruction line above the target ("Cliquez sur", "Placez sur la carte"…). */
-  @property() label = "";
-  /** The target's name; shown unless {@link flagUrl} is set (flags mode). */
-  @property() targetName = "";
-  /** Flag image URL for flags mode; when set it replaces the name. */
-  @property() flagUrl = "";
-  /** Remaining lives (dots lit); 0 with {@link maxLives} 0 hides the row (place mode). */
-  @property({ type: Number }) lives = 0;
-  @property({ type: Number }) maxLives = 0;
-  @property() feedback = "";
-  @property() feedbackKind: FeedbackKind = "";
+  private stores = new MultiStoreController(this, [$prompt, $game, $gameTick, $cards]);
 
   static override styles = [
     cartouche,
@@ -134,21 +124,29 @@ export class GqPrompt extends LitElement {
     this.classList.remove("flash-good", "flash-bad");
   }
 
+  // Shown only while the live prompt is the active cartouche card.
+  protected override willUpdate(): void {
+    this.hidden = $cards.get() !== "prompt";
+  }
+
   override render() {
+    const [{ label, targetName, flagUrl, feedback, feedbackKind }, game] = this.stores.values;
+    const lives = game?.lives ?? 0;
+    const maxLives = game?.maxLives ?? 0;
     return html`
-      <div class="label">${this.label}</div>
-      ${this.flagUrl
-        ? html`<img class="flag" src=${this.flagUrl} alt="Drapeau à trouver" />`
-        : html`<div class="country-name">${this.targetName}</div>`}
-      ${this.maxLives > 0
+      <div class="label">${label}</div>
+      ${flagUrl
+        ? html`<img class="flag" src=${flagUrl} alt="Drapeau à trouver" />`
+        : html`<div class="country-name">${targetName}</div>`}
+      ${maxLives > 0
         ? html`<div class="lives">
             ${Array.from(
-              { length: this.maxLives },
-              (_v, i) => html`<div class="life ${i < this.lives ? "" : "lost"}"></div>`,
+              { length: maxLives },
+              (_v, i) => html`<div class="life ${i < lives ? "" : "lost"}"></div>`,
             )}
           </div>`
         : nothing}
-      <div class="feedback ${this.feedbackKind}">${this.feedback}</div>
+      <div class="feedback ${feedbackKind}">${feedback}</div>
     `;
   }
 }

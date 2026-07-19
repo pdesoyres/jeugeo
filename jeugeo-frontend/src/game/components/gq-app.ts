@@ -12,7 +12,7 @@ import { startGame } from "../engine/play.ts";
 import { paths, navigate, setRouter } from "../core/router.ts";
 import { isAuthed, loadSession } from "../core/session.ts";
 import { enterMenuSurface, enterOverlaySurface } from "../engine/surface.ts";
-import type { ActiveNav } from "./gq-hud.ts";
+import type { ActiveNav } from "../core/types.ts";
 import { GqScreen } from "./gq-screen.ts";
 // Screen components (registered as a side effect of importing them).
 import "./gq-menu.ts";

@@ -3,7 +3,7 @@
 import { geoMercator, geoPath, pointer } from "d3";
 import { apiRecords } from "../core/api.ts";
 import { FR_BBOX, PAD, PAD_TOP } from "../core/constants.ts";
-import type { FeedbackKind } from "../components/gq-prompt.ts";
+import type { FeedbackKind } from "../core/types.ts";
 import { ctx, svg } from "../core/context.ts";
 import { $ } from "../lib/dom.ts";
 import { bboxPoints, computePlaceScore, fmtDist, haversine, shuffle } from "../lib/geo.ts";

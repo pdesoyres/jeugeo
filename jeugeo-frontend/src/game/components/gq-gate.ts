@@ -1,16 +1,18 @@
 // The start gate as a Lit component: a full-surface overlay showing the
-// "Commencer" button, then the 3…2…1 countdown. The turn loop (engine/play.ts) owns the
-// countdown timing and drives the number through the `count` property; pressing
-// the button emits a bubbling `gq-start` event. Each new count value is a fresh
-// element (via keyed), so the pop animation restarts on its own.
+// "Commencer" button, then the 3…2…1 countdown. The turn loop (engine/play.ts)
+// owns the countdown timing and drives it through the $gate store (open + count);
+// this component subscribes and re-renders. Pressing the button emits a bubbling
+// `gq-start` event. Each new count value is a fresh element (via keyed), so the
+// pop animation restarts on its own.
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
+import { StoreController } from "@nanostores/lit";
+import { $gate } from "../core/stores.ts";
 
 @customElement("gq-gate")
 export class GqGate extends LitElement {
-  /** The countdown text ("3", "2", "1", "Partez !"); empty shows the start button. */
-  @property() count = "";
+  private gate = new StoreController(this, $gate);
 
   static override styles = css`
     :host {
@@ -82,9 +84,15 @@ export class GqGate extends LitElement {
     }
   `;
 
+  // Shown only while the gate is open (start button, then countdown).
+  protected override willUpdate(): void {
+    this.hidden = !this.gate.value.open;
+  }
+
   override render() {
+    const count = this.gate.value.count;
     // A fresh keyed element per count value replays the pop animation.
-    if (this.count) return keyed(this.count, html`<div class="gate-count">${this.count}</div>`);
+    if (count) return keyed(count, html`<div class="gate-count">${count}</div>`);
     return html`<button
       class="gate-btn"
       @click=${() =>
