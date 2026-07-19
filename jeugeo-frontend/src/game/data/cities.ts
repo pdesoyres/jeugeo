@@ -1,5 +1,5 @@
 // City lists for the "place the city" modes.
-import type { City } from "./types.ts";
+import type { City } from "../core/types.ts";
 
 // Junior = large, instantly-recognisable cities, spread out so a rough guess scores.
 export const CITIES_JUNIOR: City[] = [

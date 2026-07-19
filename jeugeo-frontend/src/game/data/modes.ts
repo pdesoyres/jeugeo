@@ -3,11 +3,11 @@
 // lazy-loaded and cached on first use.
 import { capitalFor, loadCapitals } from "./capitals.ts";
 import { CITIES_JUNIOR, CITIES_NORMAL } from "./cities.ts";
-import { FR_BBOX, FR_URL, US_BBOX, US_STATES_URL } from "./constants.ts";
-import { ctx } from "./context.ts";
+import { FR_BBOX, FR_URL, US_BBOX, US_STATES_URL } from "../core/constants.ts";
+import { ctx } from "../core/context.ts";
 import { isSovereign } from "./continents.ts";
 import { flagCode } from "./flags.ts";
-import type { Mode, Zone } from "./types.ts";
+import type { Mode, Zone } from "../core/types.ts";
 
 // One "capitals" mode per continent: click the country whose capital is asked.
 // Same click-the-shape map as the country modes (framing reused via `continent`),

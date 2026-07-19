@@ -2,15 +2,23 @@
 // clickable markers for micro-zones, and detached inset panels. This is a d3
 // boundary module (selections/projections are heavily generic).
 import { geoCentroid, geoMercator, geoPath, pointer, type GeoPath, type GeoProjection } from "d3";
-import { capitalFor } from "./capitals.ts";
-import { CONTINENT_BBOX, DOT_NEAR, DOT_R, DOT_R_MAX, INSETS, PAD, PAD_TOP } from "./constants.ts";
-import { ctx, type D3Selection, svg } from "./context.ts";
-import { $ } from "./dom.ts";
-import { bboxPoints, centroidPx, inBox } from "./geo.ts";
+import { capitalFor } from "../data/capitals.ts";
+import {
+  CONTINENT_BBOX,
+  DOT_NEAR,
+  DOT_R,
+  DOT_R_MAX,
+  INSETS,
+  PAD,
+  PAD_TOP,
+} from "../core/constants.ts";
+import { ctx, type D3Selection, svg } from "../core/context.ts";
+import { $ } from "../lib/dom.ts";
+import { bboxPoints, centroidPx, inBox } from "../lib/geo.ts";
 import { clearFlashLabel, flashCountryLabel } from "./labels.ts";
-import { MODES, modeCache } from "./modes.ts";
+import { MODES, modeCache } from "../data/modes.ts";
 import { handleClick } from "./play.ts";
-import type { Inset, Zone } from "./types.ts";
+import type { Inset, Zone } from "../core/types.ts";
 
 // path + dot for a feature, wherever it lives (main map or an inset panel)
 export function marks(i: number): D3Selection {

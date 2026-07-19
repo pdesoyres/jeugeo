@@ -4,8 +4,8 @@
 // ISO_A2 (France, Norway, Kosovo…) but fills them in the "EH" variant. Countries
 // with no valid code (partially recognised states like Somaliland or Northern
 // Cyprus) have no flag and are therefore never quizzed.
-import { FLAG_BASE } from "./constants.ts";
-import type { Zone } from "./types.ts";
+import { FLAG_BASE } from "../core/constants.ts";
+import type { Zone } from "../core/types.ts";
 
 /** The lowercase ISO alpha-2 code usable as a flag key, or undefined if none. */
 export function flagCode(f: Zone): string | undefined {

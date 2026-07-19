@@ -3,14 +3,14 @@
 // (<gq-gate>) and the action bar (<gq-toolbar>) are Lit components; game modules
 // never touch them directly, they call the setters here, which just assign
 // reactive properties. Also owns the rAF loop behind the header's timer.
-import type { GqGate } from "./components/gq-gate.ts";
-import type { ActiveNav, GqHud } from "./components/gq-hud.ts";
-import type { FeedbackKind, GqPrompt } from "./components/gq-prompt.ts";
-import type { GqRecap, RecapData } from "./components/gq-recap.ts";
-import type { GqToolbar } from "./components/gq-toolbar.ts";
-import { ctx, type D3Selection } from "./context.ts";
-import { $ } from "./dom.ts";
-import { accountList, currentIndex, currentLogin } from "./session.ts";
+import type { GqGate } from "../components/gq-gate.ts";
+import type { ActiveNav, GqHud } from "../components/gq-hud.ts";
+import type { FeedbackKind, GqPrompt } from "../components/gq-prompt.ts";
+import type { GqRecap, RecapData } from "../components/gq-recap.ts";
+import type { GqToolbar } from "../components/gq-toolbar.ts";
+import { ctx, type D3Selection } from "../core/context.ts";
+import { $ } from "../lib/dom.ts";
+import { accountList, currentIndex, currentLogin } from "../core/session.ts";
 
 /** The header component (present in the static HTML, registered by app.ts). */
 function hud(): GqHud {

@@ -1,6 +1,6 @@
 // The six playable continents, plus helpers to classify and label zones.
 import { MODES } from "./modes.ts";
-import type { Zone } from "./types.ts";
+import type { Zone } from "../core/types.ts";
 
 export interface Continent {
   key: string;

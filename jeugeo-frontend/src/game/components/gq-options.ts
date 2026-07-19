@@ -2,7 +2,7 @@
 // to the current user's account via the API.
 import { html } from "lit";
 import { customElement } from "lit/decorators.js";
-import { getOptions, setOptions } from "../session.ts";
+import { getOptions, setOptions } from "../core/session.ts";
 import { GqScreen } from "./gq-screen.ts";
 
 @customElement("gq-options")

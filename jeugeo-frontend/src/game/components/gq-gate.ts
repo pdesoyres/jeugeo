@@ -1,5 +1,5 @@
 // The start gate as a Lit component: a full-surface overlay showing the
-// "Commencer" button, then the 3…2…1 countdown. The turn loop (play.ts) owns the
+// "Commencer" button, then the 3…2…1 countdown. The turn loop (engine/play.ts) owns the
 // countdown timing and drives the number through the `count` property; pressing
 // the button emits a bubbling `gq-start` event. Each new count value is a fresh
 // element (via keyed), so the pop animation restarts on its own.

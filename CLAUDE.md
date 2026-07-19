@@ -32,6 +32,20 @@ The game requires an account: players register / log in, and their games,
 records and the cross-user leaderboard are stored in Postgres. Sessions use a
 signed cookie; passwords are hashed with scrypt.
 
+The game's frontend modules (`jeugeo-frontend/src/game`) are layered:
+
+- `app.ts` — bootstrap: registers the components and wires the global events.
+- `core/` — the runtime everything sits on: shared types and tunables, the
+  mutable game `context`, the session, the router, the `/api` client.
+- `data/` — what content exists: the world data, continents, modes, and the
+  capitals / cities / flags datasets (lazy-loaded and cached).
+- `lib/` — helpers that touch no game state: `dom`, `geo` (pure scoring +
+  distance), `audio`, `fx`. Nothing here imports `context`, `session` or `api`.
+- `engine/` — the game itself: the turn loops (`play`, `place`), the end flow,
+  the d3 map + labels, and `ui.ts`, the only bridge from game logic to the
+  components (game modules never touch the DOM directly).
+- `components/` — the Lit components (`<gq-*>`), driven through `engine/ui.ts`.
+
 ## Common commands
 
 ```sh

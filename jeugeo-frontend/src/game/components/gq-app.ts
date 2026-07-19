@@ -6,12 +6,12 @@
 import { Router } from "@lit-labs/router";
 import { html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import { loadWorldData } from "../data.ts";
-import { renderPlayerChip, setActiveNav } from "../ui.ts";
-import { startGame } from "../play.ts";
-import { paths, navigate, setRouter } from "../router.ts";
-import { isAuthed, loadSession } from "../session.ts";
-import { enterMenuSurface, enterOverlaySurface } from "../surface.ts";
+import { loadWorldData } from "../data/data.ts";
+import { renderPlayerChip, setActiveNav } from "../engine/ui.ts";
+import { startGame } from "../engine/play.ts";
+import { paths, navigate, setRouter } from "../core/router.ts";
+import { isAuthed, loadSession } from "../core/session.ts";
+import { enterMenuSurface, enterOverlaySurface } from "../engine/surface.ts";
 import type { ActiveNav } from "./gq-hud.ts";
 import { GqScreen } from "./gq-screen.ts";
 // Screen components (registered as a side effect of importing them).

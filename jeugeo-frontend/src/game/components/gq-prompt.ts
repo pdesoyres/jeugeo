@@ -1,7 +1,7 @@
 // The live question card as a Lit component: the "Cliquez sur…" label, the
 // target (a country/city name, or a flag image in flags mode), the remaining
 // lives, and the per-turn feedback line. The turn loop drives it through its
-// reactive properties (see ui.ts); `flash()` pulses the card border on a
+// reactive properties (see engine/ui.ts); `flash()` pulses the card border on a
 // correct/wrong answer. Sits in the same spot as <gq-recap>; only one shows.
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";

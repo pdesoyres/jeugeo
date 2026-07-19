@@ -1,7 +1,7 @@
 // Pure geographic + scoring helpers (no DOM). d3 is used only for centroids.
 import { geoCentroid, type GeoPath, type GeoProjection } from "d3";
-import { BASE_POINTS } from "./constants.ts";
-import type { BBox, Zone } from "./types.ts";
+import { BASE_POINTS } from "../core/constants.ts";
+import type { BBox, Zone } from "../core/types.ts";
 
 // MultiPoint of the box corners + edge midpoints. (A Polygon would be read as a
 // spherical region with winding ambiguity and blow up the fit; points are unambiguous.)

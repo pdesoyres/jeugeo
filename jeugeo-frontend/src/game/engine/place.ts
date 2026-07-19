@@ -1,12 +1,12 @@
 // "Place the city" mode: a France backdrop and a locate-by-click turn loop that
 // scores each guess by distance and speed. Its own map + result rendering (d3).
 import { geoMercator, geoPath, pointer } from "d3";
-import { apiRecords } from "./api.ts";
-import { FR_BBOX, PAD, PAD_TOP } from "./constants.ts";
-import type { FeedbackKind } from "./components/gq-prompt.ts";
-import { ctx, svg } from "./context.ts";
-import { $ } from "./dom.ts";
-import { bboxPoints, computePlaceScore, fmtDist, haversine, shuffle } from "./geo.ts";
+import { apiRecords } from "../core/api.ts";
+import { FR_BBOX, PAD, PAD_TOP } from "../core/constants.ts";
+import type { FeedbackKind } from "../components/gq-prompt.ts";
+import { ctx, svg } from "../core/context.ts";
+import { $ } from "../lib/dom.ts";
+import { bboxPoints, computePlaceScore, fmtDist, haversine, shuffle } from "../lib/geo.ts";
 import {
   flashPrompt,
   hideCards,
@@ -20,9 +20,9 @@ import {
   stopTimer,
   updateStats,
 } from "./ui.ts";
-import { MODES } from "./modes.ts";
+import { MODES } from "../data/modes.ts";
 import { showEndScreen } from "./end.ts";
-import type { City, Zone } from "./types.ts";
+import type { City, Zone } from "../core/types.ts";
 
 export async function setupPlaceGame(modeKey: string, basemap: Zone[]): Promise<void> {
   const my = ctx.runToken;

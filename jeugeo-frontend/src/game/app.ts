@@ -8,15 +8,15 @@ import "./components/gq-recap.ts"; // registers <gq-recap> (end-of-game recap)
 import "./components/gq-gate.ts"; // registers <gq-gate> (start gate + countdown)
 import "./components/gq-app.ts"; // registers <gq-app> (+ the screen components)
 import type { NavTarget } from "./components/gq-hud.ts";
-import { playFanfare } from "./audio.ts";
-import { ctx } from "./context.ts";
-import { fxResize, launchFireworks } from "./fx.ts";
-import { renderPlayerChip } from "./ui.ts";
-import { drawMap, placeCapital } from "./map.ts";
-import { drawPlaceMap } from "./place.ts";
-import { runCountdown, startGame } from "./play.ts";
-import { navigate, paths, reloadRoute } from "./router.ts";
-import { isAuthed, removeAccount, switchAccount } from "./session.ts";
+import { playFanfare } from "./lib/audio.ts";
+import { ctx } from "./core/context.ts";
+import { fxResize, launchFireworks } from "./lib/fx.ts";
+import { renderPlayerChip } from "./engine/ui.ts";
+import { drawMap, placeCapital } from "./engine/map.ts";
+import { drawPlaceMap } from "./engine/place.ts";
+import { runCountdown, startGame } from "./engine/play.ts";
+import { navigate, paths, reloadRoute } from "./core/router.ts";
+import { isAuthed, removeAccount, switchAccount } from "./core/session.ts";
 
 // ---------- header nav (gq-hud → routes) ----------
 const NAV: Record<NavTarget, string> = {

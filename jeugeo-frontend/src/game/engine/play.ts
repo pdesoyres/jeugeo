@@ -1,12 +1,12 @@
 // The click-the-shape turn loop: start a game, run the start gate + countdown,
 // then serve zones one at a time and score each click. Place modes branch out to
 // place.ts; both share the HUD, the end screen and the persisted records.
-import { apiRecords } from "./api.ts";
-import { playBeep } from "./audio.ts";
-import { capitalFor } from "./capitals.ts";
-import { ctx } from "./context.ts";
-import { flagUrlFor } from "./flags.ts";
-import { computePoints, shuffle } from "./geo.ts";
+import { apiRecords } from "../core/api.ts";
+import { playBeep } from "../lib/audio.ts";
+import { capitalFor } from "../data/capitals.ts";
+import { ctx } from "../core/context.ts";
+import { flagUrlFor } from "../data/flags.ts";
+import { computePoints, shuffle } from "../lib/geo.ts";
 import {
   flash,
   flashPrompt,
@@ -28,11 +28,11 @@ import {
 } from "./ui.ts";
 import { clearFlashLabel, flashCountryLabel } from "./labels.ts";
 import { drawMap, marks, placeCapital } from "./map.ts";
-import { getModeFeatures, MODES, modeCache, nameFnFor } from "./modes.ts";
+import { getModeFeatures, MODES, modeCache, nameFnFor } from "../data/modes.ts";
 import { nextPlace, setupPlaceGame } from "./place.ts";
 import { showEndScreen } from "./end.ts";
-import { getOptions } from "./session.ts";
-import type { Zone } from "./types.ts";
+import { getOptions } from "../core/session.ts";
+import type { Zone } from "../core/types.ts";
 
 export function startGame(modeKey: string): void {
   ctx.runToken++;

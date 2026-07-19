@@ -3,13 +3,13 @@
 // filter deep-links to a new URL.
 import { html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { apiListGames } from "../api.ts";
-import { BASE_POINTS } from "../constants.ts";
-import { CONTINENTS, continentLabel } from "../continents.ts";
-import { MODES } from "../modes.ts";
-import { navigate, paths } from "../router.ts";
-import { currentLogin } from "../session.ts";
-import type { Game } from "../types.ts";
+import { apiListGames } from "../core/api.ts";
+import { BASE_POINTS } from "../core/constants.ts";
+import { CONTINENTS, continentLabel } from "../data/continents.ts";
+import { MODES } from "../data/modes.ts";
+import { navigate, paths } from "../core/router.ts";
+import { currentLogin } from "../core/session.ts";
+import type { Game } from "../core/types.ts";
 import { GqScreen } from "./gq-screen.ts";
 
 @customElement("gq-stats")

@@ -1,8 +1,8 @@
 // Loads the world-country data once at startup.
-import { DATA_URL } from "./constants.ts";
+import { DATA_URL } from "../core/constants.ts";
 import { CONTINENTS } from "./continents.ts";
-import { ctx } from "./context.ts";
-import type { Zone } from "./types.ts";
+import { ctx } from "../core/context.ts";
+import type { Zone } from "../core/types.ts";
 
 /**
  * Fetch the Natural Earth countries and keep the six playable continents.

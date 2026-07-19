@@ -2,10 +2,10 @@
 // the HUD and routes to the menu.
 import { html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { ApiError } from "../api.ts";
-import { renderPlayerChip } from "../ui.ts";
-import { navigate, paths } from "../router.ts";
-import { login as doLogin, register as doRegister } from "../session.ts";
+import { ApiError } from "../core/api.ts";
+import { renderPlayerChip } from "../engine/ui.ts";
+import { navigate, paths } from "../core/router.ts";
+import { login as doLogin, register as doRegister } from "../core/session.ts";
 import { GqScreen } from "./gq-screen.ts";
 
 @customElement("gq-auth")

@@ -1,8 +1,8 @@
 // On-map country labels: a transient single label for a click, and the
 // end-of-game naming of every unfound zone (nudged apart to avoid overlap).
-import { PAD_TOP } from "./constants.ts";
-import { ctx, type D3Selection, svg } from "./context.ts";
-import { $ } from "./dom.ts";
+import { PAD_TOP } from "../core/constants.ts";
+import { ctx, type D3Selection, svg } from "../core/context.ts";
+import { $ } from "../lib/dom.ts";
 
 // Show a country's name on the map (transient, replaces any previous one).
 export function flashCountryLabel(i: number, cls: string): void {

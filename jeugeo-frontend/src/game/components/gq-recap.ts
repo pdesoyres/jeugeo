@@ -1,11 +1,11 @@
 // The end-of-game recap as a Lit component, shown inside the question cartouche:
 // the final score, per-mode stat lines, records, the mode leaderboard and the
-// replay/menu/stats actions. The game flow (end.ts) computes the numbers
+// replay/menu/stats actions. The game flow (engine/end.ts) computes the numbers
 // and drives this through its reactive properties; the action buttons emit
 // bubbling events the app wires to the router.
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { LeaderboardEntry } from "../types.ts";
+import type { LeaderboardEntry } from "../core/types.ts";
 import { cartouche } from "./cartouche.ts";
 
 /** A new record beaten by this game, if any: world (global) or personal (perso). */

@@ -2,8 +2,8 @@
 // dataset is fetched once and its "Admin-0 capital" points are indexed by
 // country code (ADM0_A3), so any world-country feature can be mapped to its
 // capital's French name and coordinates.
-import { CAPITALS_URL } from "./constants.ts";
-import type { Capital, Zone } from "./types.ts";
+import { CAPITALS_URL } from "../core/constants.ts";
+import type { Capital, Zone } from "../core/types.ts";
 
 // Populated-places properties we read (a tiny slice of a very wide schema).
 interface PlaceProps {

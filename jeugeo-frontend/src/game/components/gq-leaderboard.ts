@@ -3,12 +3,12 @@
 // deep-links.
 import { html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { apiLeaderboard } from "../api.ts";
-import { CONTINENTS, continentLabel } from "../continents.ts";
-import { MODES } from "../modes.ts";
-import { navigate, paths } from "../router.ts";
-import { currentLogin } from "../session.ts";
-import type { LeaderboardEntry } from "../types.ts";
+import { apiLeaderboard } from "../core/api.ts";
+import { CONTINENTS, continentLabel } from "../data/continents.ts";
+import { MODES } from "../data/modes.ts";
+import { navigate, paths } from "../core/router.ts";
+import { currentLogin } from "../core/session.ts";
+import type { LeaderboardEntry } from "../core/types.ts";
 import { GqScreen } from "./gq-screen.ts";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
