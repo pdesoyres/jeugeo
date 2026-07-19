@@ -1,7 +1,7 @@
 // Cross-user leaderboard for a mode (or "all" — cross-mode efficiency), fetched
 // from the API. The mode comes from the URL (/leaderboard/:mode); the filter
 // deep-links.
-import { html } from "lit";
+import { html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { apiLeaderboard } from "../api.ts";
 import { CONTINENTS, continentLabel } from "../continents.ts";
@@ -18,12 +18,14 @@ export class GqLeaderboard extends GqScreen {
   @property() mode = "all";
   @state() private board: LeaderboardEntry[] | null = null; // null while loading
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    void this.load();
+  override willUpdate(changed: PropertyValues<this>): void {
+    // The router reuses this element across /leaderboard/:mode navigations and
+    // only updates `mode`, so reload whenever it changes (including first render).
+    if (changed.has("mode")) void this.load();
   }
 
   private async load(): Promise<void> {
+    this.board = null; // show the loading state while the new mode fetches
     this.board = await apiLeaderboard(this.mode).catch(() => []);
   }
 
