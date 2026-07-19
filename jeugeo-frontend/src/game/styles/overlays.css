@@ -149,6 +149,43 @@ button.primary {
   margin: 16px auto 0;
 }
 
+/* Full-page overlay screens (leaderboard / stats / options). Unlike the centered
+   dialog cards, these fill the overlay with their own solid background and a tab
+   strip on top — they read as standalone pages, not modals. */
+.page {
+  position: absolute;
+  inset: 0;
+  background: var(--panel);
+  overflow-y: auto;
+}
+.page-inner {
+  width: min(860px, 94vw);
+  margin: 0 auto;
+  padding: 24px 24px 48px;
+  text-align: left;
+}
+.page-title {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 26px;
+  margin: 0 0 4px;
+}
+.page-sub {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 0 0 16px;
+}
+.page-sub b {
+  color: var(--text);
+}
+/* On a full page the lists grow with the page (which scrolls) rather than
+   scrolling inside a fixed-height box. */
+.page .rank-list,
+.page .player-list {
+  max-height: none;
+  overflow: visible;
+}
+
 /* wide card variant, shared by the player / stats / options / leaderboard dialogs */
 .card.wide {
   width: min(620px, 94vw);

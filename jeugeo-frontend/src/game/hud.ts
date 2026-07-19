@@ -1,7 +1,7 @@
 // Header + prompt UI helpers. The header is a <gq-hud> Lit component driven
 // through its reactive properties; the prompt (lives, feedback, timer, flashes)
 // is still imperative light DOM tied to the turn loop.
-import type { GqHud } from "./components/gq-hud.ts";
+import type { ActiveNav, GqHud } from "./components/gq-hud.ts";
 import type { GqToolbar } from "./components/gq-toolbar.ts";
 import { ctx, type D3Selection } from "./context.ts";
 import { $ } from "./dom.ts";
@@ -25,6 +25,11 @@ export function resetHeader(): void {
   h.best = "—";
   h.bestAll = "—";
   h.clearPulses();
+}
+
+/** Highlight the primary-nav tab for the current page (or clear it). */
+export function setActiveNav(target: ActiveNav | null): void {
+  hud().activeNav = target;
 }
 
 /** Reflect the device's accounts + the active one in the header (the switcher). */

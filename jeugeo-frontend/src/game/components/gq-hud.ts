@@ -7,6 +7,9 @@ import { customElement, property, query, state } from "lit/decorators.js";
 /** Where a nav chip points; carried in the `gq-nav` event detail. */
 export type NavTarget = "player" | "rank" | "stats" | "options";
 
+/** Which primary-nav tab is the current page (the underlined one), or null. */
+export type ActiveNav = "menu" | "rank" | "stats" | "options";
+
 /** One row of the account switcher: a login and its index in the session (for switch/remove). */
 export interface AccountEntry {
   login: string;
@@ -21,6 +24,8 @@ export class GqHud extends LitElement {
   @property({ attribute: false }) accounts: AccountEntry[] = [];
   /** Index of the active account (matches an {@link AccountEntry.index}). */
   @property({ type: Number }) current = -1;
+  /** Which primary-nav tab is highlighted (the open page), or null. */
+  @property() activeNav: ActiveNav | null = null;
   @state() private menuOpen = false;
   @property() progress = "0/0";
   @property() progressLabel = "Pays";
@@ -62,9 +67,16 @@ export class GqHud extends LitElement {
     h1 span {
       color: var(--accent);
     }
-    .player-bar {
-      display: flex;
-      gap: 8px;
+    h1.home {
+      cursor: pointer;
+    }
+    h1.home:hover span {
+      color: var(--accent-soft);
+    }
+    h1.home:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+      border-radius: 4px;
     }
     .account {
       position: relative;
@@ -72,7 +84,7 @@ export class GqHud extends LitElement {
     .account-menu {
       position: absolute;
       top: calc(100% + 6px);
-      left: 0;
+      right: 0;
       z-index: 30;
       min-width: 220px;
       display: flex;
@@ -157,6 +169,42 @@ export class GqHud extends LitElement {
       border-color: var(--accent);
       background: var(--line);
     }
+    /* Primary navigation as tabs: Menu / Classement / Stats / Options. The open
+       page's tab is underlined in accent. */
+    .nav-tabs {
+      display: flex;
+      align-items: stretch;
+      gap: 4px;
+    }
+    .tab {
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      padding: 8px 6px;
+      border-bottom: 2px solid transparent;
+      transition:
+        color 0.15s,
+        border-color 0.15s;
+    }
+    .tab:hover {
+      color: var(--text);
+    }
+    .tab.active {
+      color: var(--text);
+      border-bottom-color: var(--accent);
+    }
+    .tab:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
     .chip .avatar {
       font-size: 14px;
     }
@@ -234,6 +282,14 @@ export class GqHud extends LitElement {
   private nav(target: NavTarget): void {
     this.emit("gq-nav", target);
   }
+
+  // Activate the "home" title with the keyboard (it's a role=link, not a button).
+  private onHomeKey = (e: KeyboardEvent): void => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      this.emit("gq-home");
+    }
+  };
 
   private pickAccount(index: number): void {
     this.menuOpen = false;
@@ -313,34 +369,54 @@ export class GqHud extends LitElement {
     }
     return html`
       <header>
-        <h1>Géo<span>Quizz</span></h1>
-        <div class="player-bar">
-          <div class="account">
-            <button
-              class="chip"
-              title="Changer de compte"
-              aria-haspopup="menu"
-              aria-expanded=${this.menuOpen}
-              @click=${() => (this.menuOpen = !this.menuOpen)}
-            >
-              <span class="avatar">👤</span><span>${this.login}</span><span class="caret">▾</span>
-            </button>
-            ${this.menuOpen ? this.renderAccountMenu() : nothing}
-          </div>
+        <h1
+          class="home"
+          role="link"
+          tabindex="0"
+          title="Retour au menu"
+          @click=${() => this.emit("gq-home")}
+          @keydown=${this.onHomeKey}
+        >
+          Géo<span>Quizz</span>
+        </h1>
+        <nav class="nav-tabs" role="tablist">
           <button
-            class="chip"
+            class="tab ${this.activeNav === "menu" ? "active" : ""}"
+            role="tab"
+            aria-selected=${this.activeNav === "menu"}
+            title="Choisir un mode de jeu"
+            @click=${() => this.emit("gq-home")}
+          >
+            🎮 Jouer
+          </button>
+          <button
+            class="tab ${this.activeNav === "rank" ? "active" : ""}"
+            role="tab"
+            aria-selected=${this.activeNav === "rank"}
             title="Scores et classements des joueurs"
             @click=${() => this.nav("rank")}
           >
             🏆 Classement
           </button>
-          <button class="chip" title="Voir les statistiques" @click=${() => this.nav("stats")}>
+          <button
+            class="tab ${this.activeNav === "stats" ? "active" : ""}"
+            role="tab"
+            aria-selected=${this.activeNav === "stats"}
+            title="Voir les statistiques"
+            @click=${() => this.nav("stats")}
+          >
             📊 Stats
           </button>
-          <button class="chip" title="Options de jeu" @click=${() => this.nav("options")}>
+          <button
+            class="tab ${this.activeNav === "options" ? "active" : ""}"
+            role="tab"
+            aria-selected=${this.activeNav === "options"}
+            title="Options de jeu"
+            @click=${() => this.nav("options")}
+          >
             ⚙️ Options
           </button>
-        </div>
+        </nav>
         <div class="stats">
           <div class="stat"><b>${this.progress}</b><small>${this.progressLabel}</small></div>
           <div class="stat"><b>${this.score}</b><small>Score</small></div>
@@ -349,6 +425,18 @@ export class GqHud extends LitElement {
           <div class="stat">
             <b id="stat-bestall">${this.bestAll}</b><small>🏆 Record global</small>
           </div>
+        </div>
+        <div class="account">
+          <button
+            class="chip"
+            title="Changer de compte"
+            aria-haspopup="menu"
+            aria-expanded=${this.menuOpen}
+            @click=${() => (this.menuOpen = !this.menuOpen)}
+          >
+            <span class="avatar">👤</span><span>${this.login}</span><span class="caret">▾</span>
+          </button>
+          ${this.menuOpen ? this.renderAccountMenu() : nothing}
         </div>
       </header>
     `;

@@ -30,10 +30,8 @@ export class GqStats extends GqScreen {
     const filter = this.mode;
     const filterKeys = [...CONTINENTS.map((c) => c.key), ...Object.keys(MODES)];
     const header = html`
-      <div class="card-head">
-        <h2>Stats · ${currentLogin() ?? ""}</h2>
-        <button class="link-btn" @click=${() => navigate(paths.menu)}>✕ Fermer</button>
-      </div>
+      <h2 class="page-title">📊 Stats</h2>
+      <p class="page-sub">Statistiques de <b>${currentLogin() ?? ""}</b></p>
       <div class="filter-row">
         <label for="st-filter">Mode :</label>
         <select
@@ -50,9 +48,11 @@ export class GqStats extends GqScreen {
     `;
 
     if (this.games === null)
-      return html`<div class="card wide">
-        ${header}
-        <div class="empty">Chargement…</div>
+      return html`<div class="page">
+        <div class="page-inner">
+          ${header}
+          <div class="empty">Chargement…</div>
+        </div>
       </div>`;
 
     const games = this.games.filter((gm) => filter === "all" || gm.continent === filter);
@@ -119,7 +119,7 @@ export class GqStats extends GqScreen {
             </div>
           `;
 
-    return html`<div class="card wide">${header}${body}</div>`;
+    return html`<div class="page"><div class="page-inner">${header}${body}</div></div>`;
   }
 }
 

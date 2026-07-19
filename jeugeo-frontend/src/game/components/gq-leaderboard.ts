@@ -57,32 +57,31 @@ export class GqLeaderboard extends GqScreen {
       </div>`;
 
     return html`
-      <div class="card wide">
-        <div class="card-head">
-          <h2>🏆 Classement</h2>
-          <button class="link-btn" @click=${() => navigate(paths.menu)}>✕ Fermer</button>
+      <div class="page">
+        <div class="page-inner">
+          <h2 class="page-title">🏆 Classement</h2>
+          <div class="filter-row">
+            <label for="rk-filter">Mode :</label>
+            <select
+              class="filter"
+              id="rk-filter"
+              @change=${(e: Event) =>
+                navigate(paths.leaderboard((e.target as HTMLSelectElement).value))}
+            >
+              <option value="all" ?selected=${cross}>Tous les modes</option>
+              ${filterKeys.map(
+                (k) =>
+                  html`<option value=${k} ?selected=${k === filter}>${continentLabel(k)}</option>`,
+              )}
+            </select>
+          </div>
+          <p class="rank-note">
+            ${cross
+              ? "Meilleure efficacité (% du score max) par joueur, tous modes confondus."
+              : "Meilleur score par joueur sur ce mode."}
+          </p>
+          ${body}
         </div>
-        <div class="filter-row">
-          <label for="rk-filter">Mode :</label>
-          <select
-            class="filter"
-            id="rk-filter"
-            @change=${(e: Event) =>
-              navigate(paths.leaderboard((e.target as HTMLSelectElement).value))}
-          >
-            <option value="all" ?selected=${cross}>Tous les modes</option>
-            ${filterKeys.map(
-              (k) =>
-                html`<option value=${k} ?selected=${k === filter}>${continentLabel(k)}</option>`,
-            )}
-          </select>
-        </div>
-        <p class="rank-note">
-          ${cross
-            ? "Meilleure efficacité (% du score max) par joueur, tous modes confondus."
-            : "Meilleur score par joueur sur ce mode."}
-        </p>
-        ${body}
       </div>
     `;
   }

@@ -25,6 +25,9 @@ const NAV: Record<NavTarget, string> = {
 };
 document.addEventListener("gq-nav", (e) => navigate(NAV[(e as CustomEvent<NavTarget>).detail]));
 
+// Clicking the HUD title returns to the menu (home).
+document.addEventListener("gq-home", () => navigate(paths.menu));
+
 // ---------- account switcher (gq-hud dropdown) ----------
 // Re-resolve the menu so its options-dependent copy reflects the active account.
 function refreshMenu(): void {
@@ -53,9 +56,11 @@ $("#gate-start").addEventListener("click", () => runCountdown());
 // ---------- toolbar (gq-toolbar) ----------
 document.addEventListener("gq-quit", () => navigate(paths.menu));
 
-// Escape returns to the menu (closes a dialog or quits the current game).
+// Escape quits an in-progress game back to the menu. The overlay screens
+// (classement / stats / options) are full pages, not dialogs, so Escape does not
+// dismiss them — you navigate away via their tabs or the HUD.
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") navigate(paths.menu);
+  if (e.key === "Escape" && ctx.inGame) navigate(paths.menu);
 });
 
 window.addEventListener("resize", () => {

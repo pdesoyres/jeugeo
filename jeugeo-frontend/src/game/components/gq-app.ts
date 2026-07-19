@@ -7,11 +7,12 @@ import { Router } from "@lit-labs/router";
 import { html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { loadWorldData } from "../data.ts";
-import { renderPlayerChip } from "../hud.ts";
+import { renderPlayerChip, setActiveNav } from "../hud.ts";
 import { startGame } from "../play.ts";
 import { paths, navigate, setRouter } from "../router.ts";
 import { isAuthed, loadSession } from "../session.ts";
 import { enterMenuSurface, enterOverlaySurface } from "../surface.ts";
+import type { ActiveNav } from "./gq-hud.ts";
 import { GqScreen } from "./gq-screen.ts";
 // Screen components (registered as a side effect of importing them).
 import "./gq-menu.ts";
@@ -42,14 +43,21 @@ export class GqApp extends GqScreen {
     if (!this.ready || !this.ensureAuthed()) return false;
     enterMenuSurface();
     this.inGame = false;
+    setActiveNav("menu");
     return true;
   };
-  private overlayEnter = (): boolean => {
-    if (!this.ready || !this.ensureAuthed()) return false;
-    enterOverlaySurface();
-    this.inGame = false;
-    return true;
-  };
+  // The primary-nav tabs (Menu / Classement / Stats / Options) reflect the current
+  // page: entering one of those overlay pages underlines its tab; other overlays
+  // (account, login) clear the highlight.
+  private overlayEnter =
+    (section: ActiveNav | null = null) =>
+    (): boolean => {
+      if (!this.ready || !this.ensureAuthed()) return false;
+      enterOverlaySurface();
+      this.inGame = false;
+      setActiveNav(section);
+      return true;
+    };
   private loginEnter = (): boolean => {
     if (!this.ready) return false;
     if (isAuthed()) {
@@ -58,6 +66,7 @@ export class GqApp extends GqScreen {
     }
     enterOverlaySurface();
     this.inGame = false;
+    setActiveNav(null);
     return true;
   };
 
@@ -67,37 +76,37 @@ export class GqApp extends GqScreen {
     {
       // Add another account while already logged in (requires an active session).
       path: paths.addAccount,
-      enter: this.overlayEnter,
+      enter: this.overlayEnter(),
       render: () => html`<gq-auth add></gq-auth>`,
     },
     {
       path: paths.account,
-      enter: this.overlayEnter,
+      enter: this.overlayEnter(),
       render: () => html`<gq-account></gq-account>`,
     },
     {
       path: paths.options,
-      enter: this.overlayEnter,
+      enter: this.overlayEnter("options"),
       render: () => html`<gq-options></gq-options>`,
     },
     {
       path: "/stats",
-      enter: this.overlayEnter,
+      enter: this.overlayEnter("stats"),
       render: () => html`<gq-stats mode="all"></gq-stats>`,
     },
     {
       path: "/stats/:mode",
-      enter: this.overlayEnter,
+      enter: this.overlayEnter("stats"),
       render: ({ mode }) => html`<gq-stats .mode=${decodeURIComponent(mode ?? "all")}></gq-stats>`,
     },
     {
       path: "/leaderboard",
-      enter: this.overlayEnter,
+      enter: this.overlayEnter("rank"),
       render: () => html`<gq-leaderboard mode="all"></gq-leaderboard>`,
     },
     {
       path: "/leaderboard/:mode",
-      enter: this.overlayEnter,
+      enter: this.overlayEnter("rank"),
       render: ({ mode }) =>
         html`<gq-leaderboard .mode=${decodeURIComponent(mode ?? "all")}></gq-leaderboard>`,
     },
@@ -106,6 +115,7 @@ export class GqApp extends GqScreen {
       enter: ({ mode }) => {
         if (!this.ready || !this.ensureAuthed()) return false;
         this.inGame = true;
+        setActiveNav(null);
         startGame(decodeURIComponent(mode ?? ""));
         return true;
       },
