@@ -25,12 +25,13 @@ export class GqMenu extends GqScreen {
     const counts = this.counts();
     const play = (key: string) => () => navigate(paths.play(key));
     return html`
-      <div class="card">
+      <div class="card menu-card">
         <h2>Choisissez un mode</h2>
         <p>
           Une zone vous est demandée : cliquez dessus. ${getOptions().attempts} essais par zone.<br />
           Plus vous êtes rapide et précis, plus vous marquez de points.
         </p>
+        <div class="mode-group">Continents — cliquez sur le pays</div>
         <div class="continents">
           ${CONTINENTS.map(
             (c) => html`
@@ -40,13 +41,16 @@ export class GqMenu extends GqScreen {
             `,
           )}
         </div>
-        <div class="mode-group">France — Frontières</div>
+        <div class="mode-group">Frontières — cliquez sur la zone</div>
         <div class="continents">
           <button class="cont" @click=${play("fr-regions")}>
             Régions de France<small>${MODES["fr-regions"]!.count} régions</small>
           </button>
           <button class="cont" @click=${play("fr-departements")}>
-            Départements<small>${MODES["fr-departements"]!.count} départements</small>
+            Départements de France<small>${MODES["fr-departements"]!.count} départements</small>
+          </button>
+          <button class="cont" @click=${play("us-etats")}>
+            États des États-Unis<small>${MODES["us-etats"]!.count} états</small>
           </button>
         </div>
         <div class="mode-group">France — Villes (placez la ville)</div>
@@ -58,18 +62,22 @@ export class GqMenu extends GqScreen {
             Villes — Confirmé<small>${MODES["fr-villes"]!.count} villes</small>
           </button>
         </div>
-        <div class="mode-group">États-Unis — Frontières</div>
-        <div class="continents">
-          <button class="cont" @click=${play("us-etats")}>
-            États des États-Unis<small>${MODES["us-etats"]!.count} états</small>
-          </button>
-        </div>
         <div class="mode-group">Capitales — cliquez sur le pays</div>
         <div class="continents">
           ${CONTINENTS.map(
             (c) => html`
               <button class="cont" @click=${play("cap-" + c.key)}>
                 ${c.label}<small>${MODES["cap-" + c.key]!.count} capitales</small>
+              </button>
+            `,
+          )}
+        </div>
+        <div class="mode-group">Drapeaux — cliquez sur le pays</div>
+        <div class="continents">
+          ${CONTINENTS.map(
+            (c) => html`
+              <button class="cont" @click=${play("flag-" + c.key)}>
+                ${c.label}<small>${MODES["flag-" + c.key]!.count} drapeaux</small>
               </button>
             `,
           )}

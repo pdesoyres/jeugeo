@@ -20,6 +20,8 @@ export interface ZoneProps {
   NAME_FR?: string;
   ISO_A3?: string;
   ADM0_A3?: string; // Natural Earth admin-0 code — the join key to capitals (populated places)
+  ISO_A2?: string;
+  ISO_A2_EH?: string; // alpha-2 code, "EH" variant fixes the entries left as "-99" (France, Norway, Kosovo) — the flag key
   // france-geojson regions/departments
   nom?: string;
   code?: string;
@@ -55,7 +57,7 @@ export interface Inset {
   corner?: "top-right";
 }
 
-/** A non-continent game mode (French regions/departments/cities, US states, capitals). */
+/** A non-continent game mode (French regions/departments/cities, US states, capitals, flags). */
 export interface Mode {
   label: string;
   group: string;
@@ -66,14 +68,17 @@ export interface Mode {
   name?: (f: Zone) => string;
   /** Draw these grouping borders on top to help orient (e.g. regions over departments). */
   overlay?: string;
-  /** "place" = locate-by-click; "capital" = click-the-country-of-a-capital; absent = click-the-shape. */
-  kind?: "place" | "capital";
+  /**
+   * "place" = locate-by-click; "capital" = click-the-country-of-a-capital;
+   * "flag" = click-the-country-of-a-flag; absent = click-the-shape.
+   */
+  kind?: "place" | "capital" | "flag";
   cities?: City[];
   dmax?: number;
   /** Country whose blob to hide because the sub-national features cover it. */
   cover?: string;
   filter?: (f: Zone) => boolean;
-  /** Source continent for capital modes: which continent's countries to quiz/frame. */
+  /** Source continent for capital/flag modes: which continent's countries to quiz/frame. */
   continent?: string;
 }
 
@@ -161,7 +166,7 @@ export interface GameState {
   bestBefore: number;
   bestAllBefore: number;
   // place-mode only
-  kind?: "place" | "capital";
+  kind?: "place" | "capital" | "flag";
   cities?: City[];
   basemap?: Zone[];
   dmax?: number;

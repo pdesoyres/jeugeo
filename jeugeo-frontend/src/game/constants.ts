@@ -33,6 +33,12 @@ export const US_STATES_URL =
  */
 export const CAPITALS_URL =
   "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_populated_places.geojson";
+
+/**
+ * Country flags by ISO 3166-1 alpha-2 code (flagcdn.com): the flags mode shows
+ * `FLAG_BASE + <iso2> + ".png"` and asks the player to click the matching country.
+ */
+export const FLAG_BASE = "https://flagcdn.com/w320/";
 export const US_BBOX: BBox = [
   [-125, 24.5],
   [-66.5, 49.5],

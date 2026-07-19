@@ -31,9 +31,12 @@ export function drawMap(feats: Zone[], continentKey: string): void {
   ctx.g = g;
 
   const mode = MODES[continentKey];
-  // Capitals modes reuse their continent's framing (bbox, insets, no country cover).
+  // Capitals & flags modes reuse their continent's framing (bbox, insets, no country cover).
   const frameKey = mode?.continent ?? continentKey;
   const capMode = mode?.kind === "capital";
+  // Both capitals and flags quiz whole countries: name them on hover, and never
+  // hide a country blob. Only capitals additionally drop pins on the map.
+  const labelled = capMode || mode?.kind === "flag";
 
   // Partition out dense clusters (e.g. the Caribbean) into separate panels.
   const insets: Inset[] = INSETS[frameKey] || [];
@@ -71,14 +74,14 @@ export function drawMap(feats: Zone[], continentKey: string): void {
         e.preventDefault();
         handleClick(feats.indexOf(d));
       });
-    if (capMode) addHover(paths); // capitals mode names the country only while hovered
+    if (labelled) addHover(paths); // capitals/flags name the country only while hovered
     list.forEach((f) => {
       const i = feats.indexOf(f);
       const c = centroidPx(f, pathGen, proj);
       if (c) ctx.labelPos[i] = c;
       if (capMode) storeCapitalPos(f, i, proj);
       if (pathGen.area(f) >= 50) return;
-      makeDot(group, f, i, proj, DOT_R, capMode);
+      makeDot(group, f, i, proj, DOT_R, labelled);
     });
   };
 
@@ -111,7 +114,7 @@ export function drawMap(feats: Zone[], continentKey: string): void {
   const playSet = new Set(feats); // sovereign continent countries
   // Main-map context = everything not playable AND not pulled into an inset region.
   let outside = (ctx.allFeatures ?? []).filter((f) => !playSet.has(f) && !insetOf(f));
-  if (mode && !capMode) {
+  if (mode && !labelled) {
     const cover = mode.cover || "France";
     outside = outside.filter((f) => f.properties.NAME !== cover); // sub-national modes: the regions/states cover the country blob
   }
@@ -133,14 +136,14 @@ export function drawMap(feats: Zone[], continentKey: string): void {
   // --- inset panels (drawn last, on top of the main map) ---
   insets.forEach((ins, idx) => {
     const members = feats.filter((f) => insetOf(f) === ins);
-    drawInset(ins, idx, members, feats, W, H, defs, projection, insets.length, capMode);
+    drawInset(ins, idx, members, feats, W, H, defs, projection, insets.length, capMode, labelled);
   });
 
   enableDotMagnet();
 }
 
-// Capitals mode: reveal a zone's name while the cursor is over it, and clear it
-// on leave. `data-i` on each element gives the feats index to name.
+// Capitals/flags modes: reveal a zone's name while the cursor is over it, and
+// clear it on leave. `data-i` on each element gives the feats index to name.
 function addHover(sel: D3Selection): void {
   sel
     .on("mouseenter.hover", function (this: Element) {
@@ -185,7 +188,7 @@ function makeDot(
   i: number,
   proj: GeoProjection,
   baseR: number,
-  capMode = false,
+  hover = false,
 ): void {
   const c = proj(geoCentroid(f));
   if (!c || isNaN(c[0])) return;
@@ -201,7 +204,7 @@ function makeDot(
       e.preventDefault();
       handleClick(i);
     });
-  if (capMode) addHover(dot);
+  if (hover) addHover(dot);
 }
 
 // Grow the marker nearest the cursor (and its hit area) so micro-states are easy to click.
@@ -300,6 +303,7 @@ function drawInset(
   mainProj: GeoProjection,
   total = 1,
   capMode = false,
+  labelled = false,
 ): void {
   const { PX, PY, PW, PH } = insetLayout(W, H, idx, ins.corner, total);
 
@@ -428,14 +432,14 @@ function drawInset(
       e.preventDefault();
       handleClick(feats.indexOf(d));
     });
-  if (capMode) addHover(ipaths);
+  if (labelled) addHover(ipaths);
   members.forEach((f) => {
     const i = feats.indexOf(f);
     const c = centroidPx(f, ipath, proj);
     if (c) ctx.labelPos[i] = c;
     if (capMode) storeCapitalPos(f, i, proj);
     if (ipath.area(f) >= 50) return;
-    makeDot(content, f, i, proj, DOT_R - 1, capMode);
+    makeDot(content, f, i, proj, DOT_R - 1, labelled);
   });
 
   // border + title

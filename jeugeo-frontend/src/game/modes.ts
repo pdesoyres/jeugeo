@@ -1,11 +1,12 @@
 // Game modes beyond the six continents: French regions, departments and cities,
-// US states, and the per-continent capitals modes. Their data is lazy-loaded and
-// cached on first use.
+// US states, and the per-continent capitals and flags modes. Their data is
+// lazy-loaded and cached on first use.
 import { capitalFor, loadCapitals } from "./capitals.ts";
 import { CITIES_JUNIOR, CITIES_NORMAL } from "./cities.ts";
 import { FR_BBOX, FR_URL, US_BBOX, US_STATES_URL } from "./constants.ts";
 import { ctx } from "./context.ts";
 import { isSovereign } from "./continents.ts";
+import { flagCode } from "./flags.ts";
 import type { Mode, Zone } from "./types.ts";
 
 // One "capitals" mode per continent: click the country whose capital is asked.
@@ -28,8 +29,29 @@ const CAPITAL_MODES: Record<string, Mode> = Object.fromEntries(
   ]),
 );
 
+// One "flags" mode per continent: click the country whose flag is shown. Same
+// click-the-shape map as the country modes (framing reused via `continent`), but
+// the prompt shows a flag image and countries are labelled on hover. `count` is
+// the number of quizzable countries (sovereign states with a known ISO flag code).
+const FLAG_MODES: Record<string, Mode> = Object.fromEntries(
+  (
+    [
+      ["Europe", "Europe", 45],
+      ["Asia", "Asie", 47],
+      ["Africa", "Afrique", 53],
+      ["North America", "Amérique du Nord", 23],
+      ["South America", "Amérique du Sud", 12],
+      ["Oceania", "Océanie", 14],
+    ] as [string, string, number][]
+  ).map(([continent, label, count]) => [
+    "flag-" + continent,
+    { label: "Drapeaux — " + label, group: "Drapeaux", kind: "flag", continent, count },
+  ]),
+);
+
 export const MODES: Record<string, Mode> = {
   ...CAPITAL_MODES,
+  ...FLAG_MODES,
   "fr-regions": {
     label: "Régions de France",
     group: "France",
@@ -112,6 +134,14 @@ export function getModeFeatures(key: string, cb: (feats: Zone[]) => void): void 
       })
       .catch((err: unknown) => alert("Erreur de chargement des capitales : " + errMsg(err)));
     return;
+  }
+  // Flags mode: the continent's sovereign countries that have a flag (ISO code).
+  if (mode.kind === "flag") {
+    const feats = (ctx.allFeatures ?? []).filter(
+      (f) => f.properties.CONTINENT === mode.continent && isSovereign(f) && flagCode(f),
+    );
+    modeCache[key] = feats;
+    return cb(feats);
   }
   fetch(mode.url as string)
     .then((r) => {

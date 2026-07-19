@@ -67,6 +67,16 @@
   line-height: 1.1;
   margin-top: 3px;
 }
+/* flags mode: the flag to identify, shown in place of the country name */
+.prompt #target-flag {
+  width: 190px;
+  max-width: 100%;
+  height: auto;
+  margin: 8px auto 2px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 244, 214, 0.5);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5);
+}
 .lives {
   margin-top: 9px;
   display: flex;

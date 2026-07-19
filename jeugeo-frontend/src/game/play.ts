@@ -6,6 +6,7 @@ import { playBeep } from "./audio.ts";
 import { capitalFor } from "./capitals.ts";
 import { ctx } from "./context.ts";
 import { $ } from "./dom.ts";
+import { flagUrlFor } from "./flags.ts";
 import { computePoints, shuffle } from "./geo.ts";
 import {
   flash,
@@ -55,12 +56,12 @@ export function startGame(modeKey: string): void {
     // Records captured before this game, to detect a new best at the end.
     const rec = await apiRecords(modeKey).catch(() => ({ best: 0, bestAll: 0 }));
     if (my !== ctx.runToken) return; // player left during the fetch
-    const capital = MODES[modeKey]?.kind === "capital";
+    const mk = MODES[modeKey]?.kind; // "capital" | "flag" (place branched out earlier)
     const order = shuffle(feats.map((_f, i) => i)); // indices into feats
     ctx.state = {
       continent: modeKey,
-      kind: capital ? "capital" : undefined,
-      placedCaps: capital ? [] : undefined,
+      kind: mk === "capital" || mk === "flag" ? mk : undefined,
+      placedCaps: mk === "capital" ? [] : undefined,
       feats,
       order,
       nameFn: nameFnFor(modeKey),
@@ -138,6 +139,10 @@ function beginPlay(): void {
     $("#prompt-label").textContent = "Quel pays a pour capitale";
     setProgressLabel("Capitales");
     nextCountry(); // sets first capital and starts the clock
+  } else if (s.kind === "flag") {
+    $("#prompt-label").textContent = "Cliquez sur le pays de ce drapeau";
+    setProgressLabel("Drapeaux");
+    nextCountry(); // sets first flag and starts the clock
   } else {
     $("#prompt-label").textContent = "Cliquez sur";
     setProgressLabel("Pays");
@@ -158,8 +163,20 @@ export function nextCountry(): void {
   s.locked = false;
   const featIndex = s.order[s.idx]!;
   const f = s.feats[featIndex]!;
-  // Capitals mode asks for the capital; every other mode names the zone itself.
-  $("#target-name").textContent = s.kind === "capital" ? (capitalFor(f)?.name ?? "") : s.nameFn(f);
+  // Flags mode shows a flag image (no name); capitals asks for the capital;
+  // every other mode names the zone itself.
+  const nameEl = $("#target-name");
+  const flagEl = $<HTMLImageElement>("#target-flag");
+  if (s.kind === "flag") {
+    const url = flagUrlFor(f) ?? "";
+    flagEl.src = url;
+    flagEl.style.display = url ? "block" : "none";
+    nameEl.style.display = "none";
+  } else {
+    flagEl.style.display = "none";
+    nameEl.style.display = "";
+    nameEl.textContent = s.kind === "capital" ? (capitalFor(f)?.name ?? "") : s.nameFn(f);
+  }
   $("#prompt").classList.remove("flash-good", "flash-bad");
   clearFlashLabel();
   setFeedback("", "");

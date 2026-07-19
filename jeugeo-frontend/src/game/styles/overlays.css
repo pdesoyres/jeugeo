@@ -9,6 +9,17 @@
   background: rgba(7, 26, 32, 0.84);
   backdrop-filter: blur(4px);
   z-index: 10;
+  /* Scroll the overlay when a screen (e.g. the full mode menu) is taller than the
+     available area. The HUD top bar lives outside <main>, so it stays fixed.
+     (No padding here: the full-page screens position with inset:0 against this box.) */
+  overflow-y: auto;
+}
+/* auto margins keep short screens centered yet let tall ones (the full mode menu)
+   scroll fully into view — plain align-items:center would clip the overflowing top
+   out of scroll reach. The direct child is the screen's custom element (gq-menu,
+   gq-auth…); full-page screens collapse here and fill the box via their own inset:0. */
+.overlay > * {
+  margin: auto;
 }
 .card {
   background: var(--panel);
@@ -32,9 +43,19 @@
   margin: 0 0 20px;
   font-size: 14px;
 }
+/* The menu lists every mode; widen it so the groups spread into several columns
+   (the grid below wraps to fit), keeping the card short. The overlay scrolls if it
+   still overflows. */
+.card.menu-card {
+  width: min(760px, 94vw);
+}
+.card.menu-card > .mode-group:first-of-type {
+  margin-top: 8px;
+}
 .continents {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* Fit as many ~150px columns as the width allows, wrapping down on narrow cards. */
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
   margin-bottom: 8px;
 }
