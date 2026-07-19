@@ -11,24 +11,37 @@ import { cartouche } from "./cartouche.ts";
 /** A new record beaten by this game, if any: world (global) or personal (perso). */
 export type RecapRecord = "global" | "perso" | null;
 
+/** Everything the recap needs about a finished game; filled in one go via `setRecap`. */
+export interface RecapData {
+  /** Title line (the mode label), also reused as the leaderboard heading. */
+  heading: string;
+  score: number;
+  /** Primary stat lines (one `.rc-line` each). */
+  lines: string[];
+  /** The muted sub-line under the stats. */
+  sub: string;
+  /** Which record, if any, this game just beat. */
+  record: RecapRecord;
+  /** The mode leaderboard rows (pre-sorted by the API). */
+  board: LeaderboardEntry[];
+  /** The current player's login, to highlight their row. */
+  me: string;
+  /** The mode key, carried in the replay/stats events so the app can route. */
+  continent: string;
+}
+
 const MEDALS = ["🥇", "🥈", "🥉"];
 
 @customElement("gq-recap")
-export class GqRecap extends LitElement {
-  /** Title line (the mode label), also reused as the leaderboard heading. */
+export class GqRecap extends LitElement implements RecapData {
+  // See RecapData above for what each of these holds.
   @property() heading = "";
   @property({ type: Number }) score = 0;
-  /** Primary stat lines (one `.rc-line` each). */
   @property({ attribute: false }) lines: string[] = [];
-  /** The muted sub-line under the stats. */
   @property() sub = "";
-  /** Which record, if any, this game just beat. */
   @property() record: RecapRecord = null;
-  /** The mode leaderboard rows (pre-sorted by the API). */
   @property({ attribute: false }) board: LeaderboardEntry[] = [];
-  /** The current player's login, to highlight their row. */
   @property() me = "";
-  /** The mode key, carried in the replay/stats events so the app can route. */
   @property() continent = "";
 
   static override styles = [

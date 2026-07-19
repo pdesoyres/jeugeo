@@ -7,7 +7,7 @@ import type { RecapRecord } from "./components/gq-recap.ts";
 import { continentLabel } from "./continents.ts";
 import { ctx } from "./context.ts";
 import { launchConfetti, launchFireworks } from "./fx.ts";
-import { pulseRecord, recapCard, setRecords, showRecapCard } from "./ui.ts";
+import { pulseRecord, setRecap, setRecords } from "./ui.ts";
 import { labelMissed } from "./labels.ts";
 import { currentLogin } from "./session.ts";
 import type { Game, GameState } from "./types.ts";
@@ -86,16 +86,16 @@ export async function showEndScreen(): Promise<void> {
 
   // The recap card replaces the live prompt; keep the map visible and name the
   // unfound zones on it.
-  const recap = recapCard();
-  recap.heading = continentLabel(continent);
-  recap.score = s.score;
-  recap.lines = lines;
-  recap.sub = sub;
-  recap.record = record;
-  recap.board = board;
-  recap.me = currentLogin() ?? "";
-  recap.continent = continent;
-  showRecapCard();
+  setRecap({
+    heading: continentLabel(continent),
+    score: s.score,
+    lines,
+    sub,
+    record,
+    board,
+    me: currentLogin() ?? "",
+    continent,
+  });
   labelMissed();
   setRecords(rec.best, rec.bestAll); // header now reflects the new best
   if (beatAll) pulseRecord("bestAll");

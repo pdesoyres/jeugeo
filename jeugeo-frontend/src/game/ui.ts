@@ -6,7 +6,7 @@
 import type { GqGate } from "./components/gq-gate.ts";
 import type { ActiveNav, GqHud } from "./components/gq-hud.ts";
 import type { FeedbackKind, GqPrompt } from "./components/gq-prompt.ts";
-import type { GqRecap } from "./components/gq-recap.ts";
+import type { GqRecap, RecapData } from "./components/gq-recap.ts";
 import type { GqToolbar } from "./components/gq-toolbar.ts";
 import { ctx, type D3Selection } from "./context.ts";
 import { $ } from "./dom.ts";
@@ -23,7 +23,7 @@ function prompt(): GqPrompt {
 }
 
 /** The end-of-game recap card. */
-export function recapCard(): GqRecap {
+function recapCard(): GqRecap {
   return $<GqRecap>("gq-recap");
 }
 
@@ -33,8 +33,9 @@ export function showPromptCard(): void {
   recapCard().hidden = true;
 }
 
-/** Show the end recap (and hide the live prompt). */
-export function showRecapCard(): void {
+/** Fill the end recap with a finished game's numbers, and show it in place of the prompt. */
+export function setRecap(data: RecapData): void {
+  Object.assign(recapCard(), data);
   prompt().hidden = true;
   recapCard().hidden = false;
 }
