@@ -5,49 +5,49 @@ import { capitalFor, loadCapitals } from "./capitals.ts";
 import { CITIES_JUNIOR, CITIES_NORMAL } from "./cities.ts";
 import { FR_BBOX, FR_URL, US_BBOX, US_STATES_URL } from "../core/constants.ts";
 import { ctx } from "../core/context.ts";
-import { isSovereign } from "./continents.ts";
+import { CONTINENTS, isSovereign } from "./continents.ts";
 import { flagCode } from "./flags.ts";
 import type { Mode, Zone } from "../core/types.ts";
 
-// One "capitals" mode per continent: click the country whose capital is asked.
-// Same click-the-shape map as the country modes (framing reused via `continent`),
-// but the prompt names a capital and countries are labelled throughout. `count`
-// is the number of quizzable countries (sovereign states with a known capital).
-const CAPITAL_MODES: Record<string, Mode> = Object.fromEntries(
-  (
-    [
-      ["Europe", "Europe", 45],
-      ["Asia", "Asie", 47],
-      ["Africa", "Afrique", 54],
-      ["North America", "Amérique du Nord", 23],
-      ["South America", "Amérique du Sud", 12],
-      ["Oceania", "Océanie", 13],
-    ] as [string, string, number][]
-  ).map(([continent, label, count]) => [
-    "cap-" + continent,
-    { label: "Capitales — " + label, group: "Capitales", kind: "capital", continent, count },
-  ]),
-);
+// Number of quizzable countries per continent: sovereign states that also have a
+// known capital / a known ISO flag code. The two differ slightly — a handful of
+// states have one but not the other (Africa 54 vs 53, Oceania 13 vs 14).
+const CAPITAL_COUNTS: Record<string, number> = {
+  Europe: 45,
+  Asia: 47,
+  Africa: 54,
+  "North America": 23,
+  "South America": 12,
+  Oceania: 13,
+};
+const FLAG_COUNTS: Record<string, number> = {
+  Europe: 45,
+  Asia: 47,
+  Africa: 53,
+  "North America": 23,
+  "South America": 12,
+  Oceania: 14,
+};
 
-// One "flags" mode per continent: click the country whose flag is shown. Same
-// click-the-shape map as the country modes (framing reused via `continent`), but
-// the prompt shows a flag image and countries are labelled on hover. `count` is
-// the number of quizzable countries (sovereign states with a known ISO flag code).
-const FLAG_MODES: Record<string, Mode> = Object.fromEntries(
-  (
-    [
-      ["Europe", "Europe", 45],
-      ["Asia", "Asie", 47],
-      ["Africa", "Afrique", 53],
-      ["North America", "Amérique du Nord", 23],
-      ["South America", "Amérique du Sud", 12],
-      ["Oceania", "Océanie", 14],
-    ] as [string, string, number][]
-  ).map(([continent, label, count]) => [
-    "flag-" + continent,
-    { label: "Drapeaux — " + label, group: "Drapeaux", kind: "flag", continent, count },
-  ]),
-);
+// One mode per continent, keyed `<prefix>-<continent key>`. These reuse the
+// click-the-shape map and framing of the country modes (via `continent`); only
+// the prompt differs — a capital to name, or a flag to recognise.
+function perContinent(
+  prefix: string,
+  group: string,
+  kind: Mode["kind"],
+  counts: Record<string, number>,
+): Record<string, Mode> {
+  return Object.fromEntries(
+    CONTINENTS.map((c) => [
+      `${prefix}-${c.key}`,
+      { label: `${group} — ${c.label}`, group, kind, continent: c.key, count: counts[c.key] ?? 0 },
+    ]),
+  );
+}
+
+const CAPITAL_MODES = perContinent("cap", "Capitales", "capital", CAPITAL_COUNTS);
+const FLAG_MODES = perContinent("flag", "Drapeaux", "flag", FLAG_COUNTS);
 
 export const MODES: Record<string, Mode> = {
   ...CAPITAL_MODES,
@@ -100,6 +100,12 @@ export const MODES: Record<string, Mode> = {
     name: (f) => f.properties.name_fr || f.properties.name || "",
   },
 };
+
+/** Human label for a continent key or a mode key. */
+export function continentLabel(key: string): string {
+  const cont = CONTINENTS.find((c) => c.key === key);
+  return cont ? cont.label : (MODES[key]?.label ?? key);
+}
 
 /** The name accessor for a mode (or the default world-country accessor). */
 export function nameFnFor(key: string): (f: Zone) => string {

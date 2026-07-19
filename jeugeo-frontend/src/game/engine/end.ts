@@ -4,7 +4,7 @@
 import { apiLeaderboard, apiRecords, apiSaveGame } from "../core/api.ts";
 import { playFanfare } from "../lib/audio.ts";
 import type { RecapRecord } from "../components/gq-recap.ts";
-import { continentLabel } from "../data/continents.ts";
+import { continentLabel } from "../data/modes.ts";
 import { ctx } from "../core/context.ts";
 import { launchConfetti, launchFireworks } from "../lib/fx.ts";
 import { pulseRecord, setRecap, setRecords } from "./ui.ts";

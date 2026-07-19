@@ -4,8 +4,8 @@
 import { html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { apiLeaderboard } from "../core/api.ts";
-import { CONTINENTS, continentLabel } from "../data/continents.ts";
-import { MODES } from "../data/modes.ts";
+import { CONTINENTS } from "../data/continents.ts";
+import { continentLabel, MODES } from "../data/modes.ts";
 import { navigate, paths } from "../core/router.ts";
 import { currentLogin } from "../core/session.ts";
 import type { LeaderboardEntry } from "../core/types.ts";

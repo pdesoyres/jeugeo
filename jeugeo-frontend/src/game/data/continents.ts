@@ -1,5 +1,7 @@
-// The six playable continents, plus helpers to classify and label zones.
-import { MODES } from "./modes.ts";
+// The six playable continents, plus the sovereignty test used to pick quiz
+// targets. Deliberately a leaf module: modes.ts builds on it (one mode per
+// continent), so it must not import back from there. The label helper that needs
+// both lives in modes.ts as `continentLabel`.
 import type { Zone } from "../core/types.ts";
 
 export interface Continent {
@@ -20,9 +22,3 @@ export const CONTINENTS: Continent[] = [
 // different SOVEREIGNT, e.g. Anguilla → United Kingdom). Non-sovereign territories are
 // kept as greyed, non-clickable context but are never quiz targets.
 export const isSovereign = (f: Zone): boolean => f.properties.SOVEREIGNT === f.properties.ADMIN;
-
-/** Human label for a continent key or a mode key. */
-export function continentLabel(key: string): string {
-  const cont = CONTINENTS.find((c) => c.key === key);
-  return cont ? cont.label : MODES[key] ? MODES[key].label : key;
-}
