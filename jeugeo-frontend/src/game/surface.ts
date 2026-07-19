@@ -2,16 +2,15 @@
 // and is toggled here as routes change. Overlay routes hide it behind their
 // dialog; the menu route additionally resets the header.
 import { ctx, svg } from "./context.ts";
-import { $ } from "./dom.ts";
-import { resetHeader, setToolbar, stopTimer } from "./hud.ts";
+import { hideCards, hideGate, resetHeader, setToolbar, stopTimer } from "./hud.ts";
 
 /** Hide the game surface so an overlay dialog can take over. */
 export function enterOverlaySurface(): void {
   stopTimer();
   ctx.inGame = false;
-  $("#prompt").style.display = "none";
+  hideCards();
+  hideGate();
   setToolbar(false);
-  $("#gate").style.display = "none";
   svg.style("display", "none");
 }
 

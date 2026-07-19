@@ -3,16 +3,18 @@
 // loading and screen routing are owned by <gq-app>; imported once from main.ts.
 import "./components/gq-hud.ts"; // registers <gq-hud>
 import "./components/gq-toolbar.ts"; // registers <gq-toolbar>
+import "./components/gq-prompt.ts"; // registers <gq-prompt> (live question card)
+import "./components/gq-recap.ts"; // registers <gq-recap> (end-of-game recap)
+import "./components/gq-gate.ts"; // registers <gq-gate> (start gate + countdown)
 import "./components/gq-app.ts"; // registers <gq-app> (+ the screen components)
 import type { NavTarget } from "./components/gq-hud.ts";
 import { playFanfare } from "./audio.ts";
 import { ctx } from "./context.ts";
-import { $ } from "./dom.ts";
 import { fxResize, launchFireworks } from "./fx.ts";
 import { renderPlayerChip } from "./hud.ts";
 import { drawMap, placeCapital } from "./map.ts";
 import { drawPlaceMap } from "./place.ts";
-import { runCountdown } from "./play.ts";
+import { runCountdown, startGame } from "./play.ts";
 import { navigate, paths, reloadRoute } from "./router.ts";
 import { isAuthed, removeAccount, switchAccount } from "./session.ts";
 
@@ -51,10 +53,17 @@ document.addEventListener("gq-remove", (e) => {
 });
 document.addEventListener("gq-add-account", () => navigate(paths.addAccount));
 
-$("#gate-start").addEventListener("click", () => runCountdown());
+// The start gate's "Commencer" button (gq-gate) kicks off the countdown.
+document.addEventListener("gq-start", () => runCountdown());
 
-// ---------- toolbar (gq-toolbar) ----------
+// ---------- toolbar (gq-toolbar) + end-of-game recap (gq-recap) ----------
+// gq-quit (toolbar "Quitter" and the recap's "Continent") returns to the menu.
 document.addEventListener("gq-quit", () => navigate(paths.menu));
+// The recap's replay/stats buttons carry the mode key so the app can route them.
+document.addEventListener("gq-replay", (e) => startGame((e as CustomEvent<string>).detail));
+document.addEventListener("gq-recap-stats", (e) =>
+  navigate(paths.stats((e as CustomEvent<string>).detail)),
+);
 
 // Escape quits an in-progress game back to the menu. The overlay screens
 // (classement / stats / options) are full pages, not dialogs, so Escape does not

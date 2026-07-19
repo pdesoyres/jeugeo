@@ -3,20 +3,25 @@
 import { geoMercator, geoPath, pointer } from "d3";
 import { apiRecords } from "./api.ts";
 import { FR_BBOX, PAD, PAD_TOP } from "./constants.ts";
+import type { FeedbackKind } from "./components/gq-prompt.ts";
 import { ctx, svg } from "./context.ts";
 import { $ } from "./dom.ts";
 import { bboxPoints, computePlaceScore, fmtDist, haversine, shuffle } from "./geo.ts";
 import {
   flashPrompt,
+  hideCards,
+  renderLives,
   setFeedback,
+  setPromptTarget,
   setRecords,
   setToolbar,
+  showGate,
   startTimer,
   stopTimer,
   updateStats,
 } from "./hud.ts";
 import { MODES } from "./modes.ts";
-import { showEndScreen } from "./screens/end.ts";
+import { showEndScreen } from "./end.ts";
 import type { City, Zone } from "./types.ts";
 
 export async function setupPlaceGame(modeKey: string, basemap: Zone[]): Promise<void> {
@@ -60,14 +65,11 @@ export async function setupPlaceGame(modeKey: string, basemap: Zone[]): Promise<
   };
   drawPlaceMap(basemap);
 
-  $("#prompt").style.display = "none";
-  $("#prompt-recap").style.display = "none";
+  hideCards();
   setToolbar(true);
   updateStats();
   setRecords(rec.best, rec.bestAll);
-  $("#gate-start").style.display = "";
-  $("#gate-count").style.display = "none";
-  $("#gate").style.display = "flex";
+  showGate();
 }
 
 export function drawPlaceMap(basemap: Zone[]): void {
@@ -128,9 +130,8 @@ export function nextPlace(): void {
   s.locked = false;
   svg.select("#place-layer").selectAll("*").remove();
   const city = s.cities![s.order[s.idx]!]!;
-  $("#target-name").textContent = city.name;
-  $("#prompt").classList.remove("flash-good", "flash-bad");
-  $("#lives").innerHTML = ""; // no lives in place mode
+  setPromptTarget(city.name); // also clears the flash
+  renderLives(); // place mode has 0 lives → clears the row
   setFeedback("", "");
   updateStats();
   s.startedAt = performance.now();
@@ -167,7 +168,7 @@ function handlePlaceClick(e: Event): void {
   });
 
   drawPlaceResult([mx, my], city, dist);
-  let msg: string, kind: string;
+  let msg: string, kind: FeedbackKind;
   if (dist <= 15) {
     msg = `🎯 Dans le mille ! +${pts} pts`;
     kind = "good";

@@ -22,24 +22,15 @@
     <main>
       <svg id="map" style="display: none"></svg>
 
-      <div class="prompt" id="prompt" style="display: none">
-        <div id="prompt-play">
-          <div class="label" id="prompt-label">Cliquez sur</div>
-          <div class="country-name" id="target-name">—</div>
-          <img id="target-flag" alt="Drapeau à trouver" style="display: none" />
-          <div class="lives" id="lives"></div>
-          <div class="feedback" id="feedback"></div>
-        </div>
-        <div id="prompt-recap" style="display: none"></div>
-      </div>
+      <!-- The question cartouche: the live prompt during play, the recap at the
+           end. Both sit at the same spot; only one is shown at a time. -->
+      <gq-prompt hidden></gq-prompt>
+      <gq-recap hidden></gq-recap>
 
       <gq-toolbar></gq-toolbar>
 
       <!-- start gate: "Commencer" button then 3…2…1 countdown -->
-      <div id="gate" style="display: none">
-        <button id="gate-start" class="gate-btn">▶ Commencer</button>
-        <div id="gate-count" class="gate-count"></div>
-      </div>
+      <gq-gate hidden></gq-gate>
 
       <!-- Overlay screens (menu / players / stats / options / leaderboard),
            routed by <gq-app>. Hidden while a game is in progress. -->

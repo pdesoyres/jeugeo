@@ -3,7 +3,7 @@
 // the markup stays identical to the original screens.
 import { LitElement } from "lit";
 
-export class GqScreen extends LitElement {
+export abstract class GqScreen extends LitElement {
   protected override createRenderRoot(): HTMLElement {
     return this;
   }

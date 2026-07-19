@@ -1,7 +1,10 @@
-// Header + prompt UI helpers. The header is a <gq-hud> Lit component driven
-// through its reactive properties; the prompt (lives, feedback, timer, flashes)
-// is still imperative light DOM tied to the turn loop.
+// Header + prompt UI helpers. The header (<gq-hud>), the question card
+// (<gq-prompt>) and the end recap (<gq-recap>) are Lit components; game modules
+// drive them through these setters, which just assign reactive properties.
+import type { GqGate } from "./components/gq-gate.ts";
 import type { ActiveNav, GqHud } from "./components/gq-hud.ts";
+import type { FeedbackKind, GqPrompt } from "./components/gq-prompt.ts";
+import type { GqRecap } from "./components/gq-recap.ts";
 import type { GqToolbar } from "./components/gq-toolbar.ts";
 import { ctx, type D3Selection } from "./context.ts";
 import { $ } from "./dom.ts";
@@ -10,6 +13,69 @@ import { accountList, currentIndex, currentLogin } from "./session.ts";
 /** The header component (present in the static HTML, registered by app.ts). */
 function hud(): GqHud {
   return $<GqHud>("gq-hud");
+}
+
+/** The live question card. */
+function prompt(): GqPrompt {
+  return $<GqPrompt>("gq-prompt");
+}
+
+/** The end-of-game recap card. */
+export function recapCard(): GqRecap {
+  return $<GqRecap>("gq-recap");
+}
+
+/** Show the live prompt (and hide the recap). */
+export function showPromptCard(): void {
+  prompt().hidden = false;
+  recapCard().hidden = true;
+}
+
+/** Show the end recap (and hide the live prompt). */
+export function showRecapCard(): void {
+  prompt().hidden = true;
+  recapCard().hidden = false;
+}
+
+/** Hide both cards (pre-game gate, or leaving to an overlay). */
+export function hideCards(): void {
+  prompt().hidden = true;
+  recapCard().hidden = true;
+}
+
+/** Set the instruction line ("Cliquez sur"…). */
+export function setPromptLabel(label: string): void {
+  prompt().label = label;
+}
+
+/** Set the current target (a name, or a flag image URL for flags mode); resets the flash. */
+export function setPromptTarget(name: string, flagUrl = ""): void {
+  const p = prompt();
+  p.targetName = name;
+  p.flagUrl = flagUrl;
+  p.clearFlash();
+}
+
+/** The start gate overlay (button + countdown). */
+function gate(): GqGate {
+  return $<GqGate>("gq-gate");
+}
+
+/** Show the start gate with its "Commencer" button (countdown reset). */
+export function showGate(): void {
+  const g = gate();
+  g.count = "";
+  g.hidden = false;
+}
+
+/** Hide the start gate. */
+export function hideGate(): void {
+  gate().hidden = true;
+}
+
+/** Set the countdown number shown in the gate ("3", "2", "1", "Partez !"). */
+export function setGateCount(text: string): void {
+  gate().count = text;
 }
 
 /** Show or hide the in-game action bar (the "Quitter" button). */
@@ -71,24 +137,20 @@ export function pulseRecord(which: "best" | "bestAll"): void {
 export function renderLives(): void {
   const s = ctx.state;
   if (!s) return;
-  let html = "";
-  for (let i = 0; i < s.maxLives; i++)
-    html += `<div class="life ${i < s.lives ? "" : "lost"}"></div>`;
-  $("#lives").innerHTML = html;
+  const p = prompt();
+  p.lives = s.lives;
+  p.maxLives = s.maxLives; // 0 in place mode → the card hides the lives row
 }
 
-export function setFeedback(text: string, kind: string): void {
-  const el = $("#feedback");
-  el.textContent = text;
-  el.className = "feedback " + (kind || "");
+export function setFeedback(text: string, kind: FeedbackKind): void {
+  const p = prompt();
+  p.feedback = text;
+  p.feedbackKind = kind;
 }
 
 // Flash the question card border: green on success, red on a miss.
 export function flashPrompt(kind: string): void {
-  const el = $("#prompt");
-  el.classList.remove("flash-good", "flash-bad");
-  void el.offsetWidth; // reflow so the animation restarts
-  el.classList.add(kind === "good" ? "flash-good" : "flash-bad");
+  prompt().flash(kind === "good" ? "good" : "bad");
 }
 
 // Toggle a class on a d3 selection for `ms`, then remove it.

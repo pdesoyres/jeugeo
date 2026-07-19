@@ -5,17 +5,23 @@ import { apiRecords } from "./api.ts";
 import { playBeep } from "./audio.ts";
 import { capitalFor } from "./capitals.ts";
 import { ctx } from "./context.ts";
-import { $ } from "./dom.ts";
 import { flagUrlFor } from "./flags.ts";
 import { computePoints, shuffle } from "./geo.ts";
 import {
   flash,
   flashPrompt,
+  hideCards,
+  hideGate,
   renderLives,
   setFeedback,
+  setGateCount,
   setProgressLabel,
+  setPromptLabel,
+  setPromptTarget,
   setRecords,
   setToolbar,
+  showGate,
+  showPromptCard,
   startTimer,
   stopTimer,
   updateStats,
@@ -24,7 +30,7 @@ import { clearFlashLabel, flashCountryLabel } from "./labels.ts";
 import { drawMap, marks, placeCapital } from "./map.ts";
 import { getModeFeatures, MODES, modeCache, nameFnFor } from "./modes.ts";
 import { nextPlace, setupPlaceGame } from "./place.ts";
-import { showEndScreen } from "./screens/end.ts";
+import { showEndScreen } from "./end.ts";
 import { getOptions } from "./session.ts";
 import type { Zone } from "./types.ts";
 
@@ -85,31 +91,22 @@ export function startGame(modeKey: string): void {
       bestAllBefore: rec.bestAll,
     };
 
-    $("#prompt").style.display = "none";
-    $("#prompt-recap").style.display = "none";
+    hideCards();
     setToolbar(true);
     updateStats();
     setRecords(rec.best, rec.bestAll);
     // Wait for the player: show "Commencer", then a 3…2…1 countdown before the clock starts.
-    $("#gate-start").style.display = "";
-    $("#gate-count").style.display = "none";
-    $("#gate").style.display = "flex";
+    showGate();
   });
 }
 
 export function runCountdown(): void {
   const my = ctx.runToken; // cancels if the player leaves/restarts
-  $("#gate-start").style.display = "none";
-  const num = $("#gate-count");
-  num.style.display = "flex";
   const seq = ["3", "2", "1", "Partez !"];
   let i = 0;
   const tick = (): void => {
     if (my !== ctx.runToken) return;
-    num.textContent = seq[i]!;
-    num.classList.remove("tick");
-    void num.offsetWidth;
-    num.classList.add("tick");
+    setGateCount(seq[i]!); // each value pops fresh (gq-gate restarts the animation)
     playBeep(i === seq.length - 1);
     if (i < seq.length - 1) {
       i++;
@@ -117,8 +114,7 @@ export function runCountdown(): void {
     } else
       setTimeout(() => {
         if (my !== ctx.runToken) return;
-        $("#gate").style.display = "none";
-        num.style.display = "none";
+        hideGate();
         beginPlay();
       }, 550);
   };
@@ -127,24 +123,22 @@ export function runCountdown(): void {
 
 function beginPlay(): void {
   const s = ctx.state!;
-  $("#prompt").style.display = "block";
-  $("#prompt-play").style.display = "";
-  $("#prompt-recap").style.display = "none";
+  showPromptCard();
   s.gameStartedAt = performance.now(); // measure duration from the actual start
   if (s.kind === "place") {
-    $("#prompt-label").textContent = "Placez sur la carte";
+    setPromptLabel("Placez sur la carte");
     setProgressLabel("Villes");
     nextPlace();
   } else if (s.kind === "capital") {
-    $("#prompt-label").textContent = "Quel pays a pour capitale";
+    setPromptLabel("Quel pays a pour capitale");
     setProgressLabel("Capitales");
     nextCountry(); // sets first capital and starts the clock
   } else if (s.kind === "flag") {
-    $("#prompt-label").textContent = "Cliquez sur le pays de ce drapeau";
+    setPromptLabel("Cliquez sur le pays de ce drapeau");
     setProgressLabel("Drapeaux");
     nextCountry(); // sets first flag and starts the clock
   } else {
-    $("#prompt-label").textContent = "Cliquez sur";
+    setPromptLabel("Cliquez sur");
     setProgressLabel("Pays");
     nextCountry(); // sets first country and starts the clock
   }
@@ -164,20 +158,9 @@ export function nextCountry(): void {
   const featIndex = s.order[s.idx]!;
   const f = s.feats[featIndex]!;
   // Flags mode shows a flag image (no name); capitals asks for the capital;
-  // every other mode names the zone itself.
-  const nameEl = $("#target-name");
-  const flagEl = $<HTMLImageElement>("#target-flag");
-  if (s.kind === "flag") {
-    const url = flagUrlFor(f) ?? "";
-    flagEl.src = url;
-    flagEl.style.display = url ? "block" : "none";
-    nameEl.style.display = "none";
-  } else {
-    flagEl.style.display = "none";
-    nameEl.style.display = "";
-    nameEl.textContent = s.kind === "capital" ? (capitalFor(f)?.name ?? "") : s.nameFn(f);
-  }
-  $("#prompt").classList.remove("flash-good", "flash-bad");
+  // every other mode names the zone itself. setPromptTarget also clears the flash.
+  if (s.kind === "flag") setPromptTarget("", flagUrlFor(f) ?? "");
+  else setPromptTarget(s.kind === "capital" ? (capitalFor(f)?.name ?? "") : s.nameFn(f));
   clearFlashLabel();
   setFeedback("", "");
   renderLives();
