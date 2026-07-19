@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="GéoQuizz">
+  <defs>
+    <linearGradient id="pin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f3bf63"/>
+      <stop offset="100%" stop-color="#e3a23b"/>
+    </linearGradient>
+    <clipPath id="win">
+      <circle cx="256" cy="196" r="96"/>
+    </clipPath>
+  </defs>
+
+  <!-- pin silhouette: one bold shape that reads at any size -->
+  <path d="M256 492
+           C 176 356 120 300 120 196
+           a 136 136 0 1 1 272 0
+           C 392 300 336 356 256 492 Z"
+        fill="url(#pin)" stroke="#0a2129" stroke-width="16" stroke-linejoin="round"/>
+
+  <!-- globe window in the pin's head -->
+  <circle cx="256" cy="196" r="96" fill="#0e2e38"/>
+  <g clip-path="url(#win)" fill="none" stroke="#f3bf63" stroke-width="11" stroke-linecap="round">
+    <line x1="256" y1="100" x2="256" y2="292"/>
+    <line x1="160" y1="196" x2="352" y2="196"/>
+    <ellipse cx="256" cy="196" rx="46" ry="96"/>
+  </g>
+  <circle cx="256" cy="196" r="96" fill="none" stroke="#0a2129" stroke-width="14"/>
+</svg>

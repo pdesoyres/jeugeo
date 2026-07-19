@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 200" role="img" aria-label="GéoQuizz — jeu de géographie">
+  <defs>
+    <linearGradient id="l-pin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f3bf63"/>
+      <stop offset="100%" stop-color="#e3a23b"/>
+    </linearGradient>
+    <clipPath id="l-win">
+      <circle cx="256" cy="196" r="96"/>
+    </clipPath>
+  </defs>
+
+  <!-- mark -->
+  <g transform="translate(-6,12) scale(0.34)">
+    <path d="M256 492
+             C 176 356 120 300 120 196
+             a 136 136 0 1 1 272 0
+             C 392 300 336 356 256 492 Z"
+          fill="url(#l-pin)" stroke="#0a2129" stroke-width="16" stroke-linejoin="round"/>
+    <circle cx="256" cy="196" r="96" fill="#0e2e38"/>
+    <g clip-path="url(#l-win)" fill="none" stroke="#f3bf63" stroke-width="11" stroke-linecap="round">
+      <line x1="256" y1="100" x2="256" y2="292"/>
+      <line x1="160" y1="196" x2="352" y2="196"/>
+      <ellipse cx="256" cy="196" rx="46" ry="96"/>
+    </g>
+    <circle cx="256" cy="196" r="96" fill="none" stroke="#0a2129" stroke-width="14"/>
+  </g>
+
+  <!-- wordmark -->
+  <g font-family="Fraunces, Georgia, 'Times New Roman', serif">
+    <text x="176" y="108" font-size="82" font-weight="600" fill="#f3e9d6" letter-spacing="-1">
+      Géo<tspan fill="#e3a23b">Quizz</tspan>
+    </text>
+    <text x="178" y="148" font-family="'Spline Sans', system-ui, sans-serif"
+          font-size="22" font-weight="500" letter-spacing="4" fill="#a2b2ad">
+      JEU DE GÉOGRAPHIE
+    </text>
+  </g>
+</svg>

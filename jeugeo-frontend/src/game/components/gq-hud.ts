@@ -43,11 +43,11 @@ export class GqHud extends LitElement {
       align-items: center;
       gap: 9px;
     }
-    h1::before {
-      content: "✦";
-      font-style: normal;
-      color: var(--accent);
-      font-size: 18px;
+    h1 .logo {
+      width: 34px;
+      height: 34px;
+      display: block;
+      flex: none;
     }
     h1 span {
       color: var(--accent);
@@ -351,7 +351,10 @@ export class GqHud extends LitElement {
     // Logged out (login screen): show only the title.
     if (!session.login) {
       return html`<header>
-        <h1>Géo<span>Quizz</span></h1>
+        <h1>
+          <img class="logo" src="/logo-mark.svg" alt="" aria-hidden="true" />
+          Géo<span>Quizz</span>
+        </h1>
       </header>`;
     }
     const progress = game
@@ -369,6 +372,7 @@ export class GqHud extends LitElement {
           @click=${() => this.emit("gq-home")}
           @keydown=${this.onHomeKey}
         >
+          <img class="logo" src="/logo-mark.svg" alt="" aria-hidden="true" />
           Géo<span>Quizz</span>
         </h1>
         <nav class="nav-tabs" role="tablist">
