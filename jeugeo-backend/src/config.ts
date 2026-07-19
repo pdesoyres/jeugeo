@@ -28,12 +28,25 @@ const configSchema = {
     documentation: 'Minimum severity the logger emits. Set to "debug" for per-request tracing.',
     tags: ["log"],
   },
-  DATABASE_URL: {
-    schema: z.string().min(1),
+  // Clever Cloud injects the linked PostgreSQL add-on's URI as
+  // POSTGRESQL_ADDON_URI. It takes precedence over DATABASE_URL: the runtime
+  // loads the committed .env via Node's --env-file, so a DATABASE_URL set there
+  // for local dev would otherwise shadow the add-on in production. This var is
+  // absent from .env, so it only appears when the add-on is linked (production).
+  POSTGRESQL_ADDON_URI: {
+    schema: z.string().min(1).optional(),
     secret: true,
     documentation:
-      "PostgreSQL connection string. Local dev uses the docker-compose service; " +
-      "production uses the Clever Cloud PostgreSQL add-on URI.",
+      "PostgreSQL connection string injected by the Clever Cloud add-on. When " +
+      "present it takes precedence over DATABASE_URL. Unset in local dev.",
+    tags: ["db"],
+  },
+  DATABASE_URL: {
+    schema: z.string().min(1).optional(),
+    secret: true,
+    documentation:
+      "PostgreSQL connection string. Local dev uses the docker-compose service. " +
+      "In production POSTGRESQL_ADDON_URI (the add-on URI) takes precedence.",
     tags: ["db"],
   },
   SESSION_SECRET: {
@@ -72,12 +85,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   builder.addSource("env", env);
   const resolved = builder.buildConfig();
 
+  // The add-on URI (production) wins over DATABASE_URL (local dev). At least one
+  // must be set, or the app has no database to talk to.
+  const dbUrl = resolved.get("POSTGRESQL_ADDON_URI") ?? resolved.get("DATABASE_URL");
+  if (!dbUrl) {
+    throw new Error("No database URL configured: set POSTGRESQL_ADDON_URI or DATABASE_URL.");
+  }
+
   return {
     log: {
       level: resolved.get("LOG_LEVEL"),
     },
     db: {
-      url: resolved.get("DATABASE_URL"),
+      url: dbUrl,
     },
     auth: {
       sessionSecret: resolved.get("SESSION_SECRET"),
