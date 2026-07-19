@@ -19,7 +19,7 @@ import {
   startTimer,
   stopTimer,
   updateStats,
-} from "./hud.ts";
+} from "./ui.ts";
 import { MODES } from "./modes.ts";
 import { showEndScreen } from "./end.ts";
 import type { City, Zone } from "./types.ts";

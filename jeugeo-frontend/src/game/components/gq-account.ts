@@ -2,7 +2,7 @@
 // account (which cascades their games). Both return to the login screen.
 import { html } from "lit";
 import { customElement } from "lit/decorators.js";
-import { renderPlayerChip } from "../hud.ts";
+import { renderPlayerChip } from "../ui.ts";
 import { navigate, paths } from "../router.ts";
 import { currentLogin, deleteAccount, isAuthed, logout } from "../session.ts";
 import { GqScreen } from "./gq-screen.ts";

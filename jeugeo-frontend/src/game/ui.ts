@@ -1,6 +1,8 @@
-// Header + prompt UI helpers. The header (<gq-hud>), the question card
-// (<gq-prompt>) and the end recap (<gq-recap>) are Lit components; game modules
-// drive them through these setters, which just assign reactive properties.
+// The bridge from game logic to the UI components. The header (<gq-hud>), the
+// question card (<gq-prompt>), the end recap (<gq-recap>), the start gate
+// (<gq-gate>) and the action bar (<gq-toolbar>) are Lit components; game modules
+// never touch them directly, they call the setters here, which just assign
+// reactive properties. Also owns the rAF loop behind the header's timer.
 import type { GqGate } from "./components/gq-gate.ts";
 import type { ActiveNav, GqHud } from "./components/gq-hud.ts";
 import type { FeedbackKind, GqPrompt } from "./components/gq-prompt.ts";

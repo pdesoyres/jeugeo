@@ -7,7 +7,7 @@ import { Router } from "@lit-labs/router";
 import { html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { loadWorldData } from "../data.ts";
-import { renderPlayerChip, setActiveNav } from "../hud.ts";
+import { renderPlayerChip, setActiveNav } from "../ui.ts";
 import { startGame } from "../play.ts";
 import { paths, navigate, setRouter } from "../router.ts";
 import { isAuthed, loadSession } from "../session.ts";

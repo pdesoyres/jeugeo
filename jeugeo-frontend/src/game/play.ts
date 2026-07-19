@@ -25,7 +25,7 @@ import {
   startTimer,
   stopTimer,
   updateStats,
-} from "./hud.ts";
+} from "./ui.ts";
 import { clearFlashLabel, flashCountryLabel } from "./labels.ts";
 import { drawMap, marks, placeCapital } from "./map.ts";
 import { getModeFeatures, MODES, modeCache, nameFnFor } from "./modes.ts";

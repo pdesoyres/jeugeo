@@ -1,5 +1,5 @@
 // The top HUD as a Lit component: the title, the player/nav chips, and the live
-// stat readouts. Game modules drive it through reactive properties (see hud.ts);
+// stat readouts. Game modules drive it through reactive properties (see ui.ts);
 // the nav chips emit a bubbling `gq-nav` event the app listens for.
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";

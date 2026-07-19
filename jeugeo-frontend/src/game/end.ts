@@ -7,7 +7,7 @@ import type { RecapRecord } from "./components/gq-recap.ts";
 import { continentLabel } from "./continents.ts";
 import { ctx } from "./context.ts";
 import { launchConfetti, launchFireworks } from "./fx.ts";
-import { pulseRecord, recapCard, setRecords, showRecapCard } from "./hud.ts";
+import { pulseRecord, recapCard, setRecords, showRecapCard } from "./ui.ts";
 import { labelMissed } from "./labels.ts";
 import { currentLogin } from "./session.ts";
 import type { Game, GameState } from "./types.ts";

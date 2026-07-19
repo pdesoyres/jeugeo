@@ -11,7 +11,7 @@ import type { NavTarget } from "./components/gq-hud.ts";
 import { playFanfare } from "./audio.ts";
 import { ctx } from "./context.ts";
 import { fxResize, launchFireworks } from "./fx.ts";
-import { renderPlayerChip } from "./hud.ts";
+import { renderPlayerChip } from "./ui.ts";
 import { drawMap, placeCapital } from "./map.ts";
 import { drawPlaceMap } from "./place.ts";
 import { runCountdown, startGame } from "./play.ts";
