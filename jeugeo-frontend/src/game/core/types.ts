@@ -32,6 +32,19 @@ export interface ZoneProps {
   name_fr?: string;
   // Natural Earth marine areas (seas modes), normalised in data/seas.ts
   MARINE?: string; // "ocean" | "sea" | "gulf" | "bay" | "strait" | "channel"
+  // Rivers modes: set on the zones built in data/rivers.ts
+  RIVER?: string;
+}
+
+/**
+ * A curated river as the generated modules store it: a French name, the continent
+ * it is quizzed on (absent in the France dataset) and its course as lon/lat lines.
+ * Built into a zone by `data/rivers.ts`.
+ */
+export interface RawRiver {
+  name: string;
+  continent?: string;
+  lines: GeoJSON.Position[][];
 }
 
 /** A playable/context map feature (country, region, department or US state). */
@@ -73,9 +86,10 @@ export interface Mode {
   /**
    * "place" = locate-by-click; "capital" = click-the-country-of-a-capital;
    * "flag" = click-the-country-of-a-flag; "sea" = click-the-shape, on water
-   * instead of land; absent = click-the-shape.
+   * instead of land; "river" = click-the-line, on a course drawn over the land;
+   * absent = click-the-shape.
    */
-  kind?: "place" | "capital" | "flag" | "sea";
+  kind?: "place" | "capital" | "flag" | "sea" | "river";
   /**
    * Projection for the map. Mercator (the default) blows up near the poles, so
    * the modes reaching the Arctic / Antarctic ask for "equirectangular".
@@ -84,6 +98,13 @@ export interface Mode {
   cities?: City[];
   /** Seas mode: quiz only these zones (by NAME) instead of every water body. */
   seas?: ReadonlySet<string>;
+  /**
+   * Rivers mode: which dataset to load — "france", or a continent key to pull
+   * that continent's slice out of the world dataset.
+   */
+  rivers?: string;
+  /** Rivers mode: quiz only these rivers (by name) and draw the rest as context. */
+  riverSubset?: ReadonlySet<string>;
   dmax?: number;
   /** Country whose blob to hide because the sub-national features cover it. */
   cover?: string;

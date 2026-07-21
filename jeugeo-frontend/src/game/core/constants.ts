@@ -5,6 +5,8 @@ export const BASE_POINTS = 1000; // points halve with each wrong attempt (1, ½,
 export const DOT_R = 5; // on-screen radius (px) of micro-country markers
 export const DOT_NEAR = 30; // proximity range within which the cursor magnetizes a dot
 export const DOT_R_MAX = 12; // max radius a magnetized dot grows to
+export const RIVER_NEAR = 34; // proximity range (px) within which the cursor magnetizes a river
+export const RIVER_STEP = 6; // spacing (px) of the samples the river magnet searches
 export const PAD = 12; // map fit padding
 export const PAD_TOP = 64; // extra top room for the prompt bar
 

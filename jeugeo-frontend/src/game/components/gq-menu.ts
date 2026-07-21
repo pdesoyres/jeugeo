@@ -73,6 +73,22 @@ export class GqMenu extends GqScreen {
             <small>${MODES["mers"]!.count} mers, océans et golfes</small>
           </button>
         </div>
+        <div class="mode-group">Fleuves & rivières — cliquez sur le cours d'eau</div>
+        <div class="continents">
+          <button class="cont" @click=${play("riv-fr-junior")}>
+            France — Junior<small>${MODES["riv-fr-junior"]!.count} fleuves à connaître</small>
+          </button>
+          <button class="cont" @click=${play("riv-fr")}>
+            France — Confirmé<small>${MODES["riv-fr"]!.count} fleuves et rivières</small>
+          </button>
+          ${CONTINENTS.map(
+            (c) => html`
+              <button class="cont" @click=${play("riv-" + c.key)}>
+                ${c.label}<small>${MODES["riv-" + c.key]!.count} cours d'eau</small>
+              </button>
+            `,
+          )}
+        </div>
         <div class="mode-group">Capitales — cliquez sur le pays</div>
         <div class="continents">
           ${CONTINENTS.map(

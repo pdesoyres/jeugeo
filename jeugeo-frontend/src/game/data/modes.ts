@@ -8,7 +8,22 @@ import { ctx } from "../core/context.ts";
 import { CONTINENTS, isSovereign } from "./continents.ts";
 import { flagCode } from "./flags.ts";
 import { JUNIOR_SEAS, loadSeas } from "./seas.ts";
+import { JUNIOR_RIVERS, loadRivers } from "./rivers.ts";
 import type { Mode, Zone } from "../core/types.ts";
+
+/**
+ * Rivers quizzed per continent, as curated in `scripts/build-rivers.mjs`. Hard-coded
+ * because the world dataset is only pulled in when a rivers mode is actually
+ * played, and the menu has to size the modes before that.
+ */
+const RIVER_COUNTS: Record<string, number> = {
+  Europe: 27,
+  Asia: 30,
+  Africa: 23,
+  "North America": 24,
+  "South America": 20,
+  Oceania: 12,
+};
 
 // Number of quizzable countries per continent: sovereign states that also have a
 // known capital / a known ISO flag code. The two differ slightly — a handful of
@@ -38,21 +53,59 @@ function perContinent(
   group: string,
   kind: Mode["kind"],
   counts: Record<string, number>,
+  extra: (key: string) => Partial<Mode> = () => ({}),
 ): Record<string, Mode> {
   return Object.fromEntries(
     CONTINENTS.map((c) => [
       `${prefix}-${c.key}`,
-      { label: `${group} — ${c.label}`, group, kind, continent: c.key, count: counts[c.key] ?? 0 },
+      {
+        label: `${group} — ${c.label}`,
+        group,
+        kind,
+        continent: c.key,
+        count: counts[c.key] ?? 0,
+        ...extra(c.key),
+      },
     ]),
   );
 }
 
 const CAPITAL_MODES = perContinent("cap", "Capitales", "capital", CAPITAL_COUNTS);
 const FLAG_MODES = perContinent("flag", "Drapeaux", "flag", FLAG_COUNTS);
+// The playable shapes are the rivers, so every country stays on the map as the
+// reference the player reads them against — hence `cover: ""`.
+const RIVER_MODES = perContinent("riv", "Fleuves & rivières", "river", RIVER_COUNTS, (key) => ({
+  rivers: key,
+  cover: "",
+}));
 
 export const MODES: Record<string, Mode> = {
   ...CAPITAL_MODES,
   ...FLAG_MODES,
+  ...RIVER_MODES,
+  // The two France flavours. Both frame metropolitan France and draw the whole
+  // river network; the junior one only quizzes the shortlist, and the rest of the
+  // network stays on the map as context — the same treatment the junior seas mode
+  // gives the water it leaves out.
+  "riv-fr-junior": {
+    label: "Fleuves & rivières — France — Junior",
+    group: "Fleuves & rivières",
+    kind: "river",
+    cover: "",
+    rivers: "france",
+    riverSubset: JUNIOR_RIVERS,
+    count: JUNIOR_RIVERS.size,
+    bbox: FR_BBOX,
+  },
+  "riv-fr": {
+    label: "Fleuves & rivières — France",
+    group: "Fleuves & rivières",
+    kind: "river",
+    cover: "",
+    rivers: "france",
+    count: 33,
+    bbox: FR_BBOX,
+  },
   // Played on the familiar planisphere. `cover: ""` keeps every country on the
   // map: here the land is the reference the player reads the water from.
   // Mercator would blow the polar seas up past any usable scale, hence
@@ -176,6 +229,19 @@ export function getModeFeatures(key: string, cb: (feats: Zone[]) => void): void 
         cb(feats);
       })
       .catch((err: unknown) => alert("Erreur de chargement des mers : " + errMsg(err)));
+    return;
+  }
+  // Rivers mode: the curated courses for France or for one continent, narrowed to
+  // the mode's own shortlist when it has one (junior).
+  if (mode.kind === "river") {
+    loadRivers(mode.rivers ?? "france")
+      .then((all) => {
+        const sub = mode.riverSubset;
+        const feats = sub ? all.filter((f) => sub.has(f.properties.NAME ?? "")) : all;
+        modeCache[key] = feats;
+        cb(feats);
+      })
+      .catch((err: unknown) => alert("Erreur de chargement des fleuves : " + errMsg(err)));
     return;
   }
   // Flags mode: the continent's sovereign countries that have a flag (ISO code).

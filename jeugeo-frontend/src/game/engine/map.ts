@@ -19,12 +19,15 @@ import {
   INSETS,
   PAD,
   PAD_TOP,
+  RIVER_NEAR,
+  RIVER_STEP,
 } from "../core/constants.ts";
 import { ctx, type D3Selection, svg } from "../core/context.ts";
 import { $ } from "../lib/dom.ts";
 import { bboxPoints, centroidPx, inBox } from "../lib/geo.ts";
 import { clearFlashLabel, flashCountryLabel } from "./labels.ts";
 import { MODES, modeCache } from "../data/modes.ts";
+import { loadedRivers } from "../data/rivers.ts";
 import { loadedSeas } from "../data/seas.ts";
 import { handleClick } from "./play.ts";
 import type { Inset, Mode, Zone } from "../core/types.ts";
@@ -58,9 +61,18 @@ export function drawMap(feats: Zone[], continentKey: string): void {
   // player reads them from — so it is drawn on top, as a coastline mask.
   const seaMode = mode?.kind === "sea";
   svg.classed("sea-mode", seaMode);
+  // Rivers mode: the playable shapes are lines drawn over the land, which stays
+  // fully visible underneath as the reference the player reads them against.
+  const riverMode = mode?.kind === "river";
+  svg.classed("river-mode", riverMode);
+  svg.on(".rivers", null); // shed any magnet left by a previous mode
+  const riverPoints: RiverSamples[] = [];
 
   // Partition out dense clusters (e.g. the Caribbean) into separate panels.
-  const insets: Inset[] = INSETS[frameKey] || [];
+  // Rivers borrow a continent's framing but not its insets: those select members
+  // by centroid, and a river's centroid says nothing about where its course runs,
+  // so every panel would come out empty.
+  const insets: Inset[] = riverMode ? [] : INSETS[frameKey] || [];
   const insetOf = (f: Zone): Inset | undefined =>
     insets.find((ins) => inBox(geoCentroid(f) as [number, number], ins.region));
   const mainFeats = feats.filter((f) => !insetOf(f));
@@ -118,6 +130,48 @@ export function drawMap(feats: Zone[], continentKey: string): void {
       const c = centroidPx(f, pathGen, proj);
       if (c) ctx.labelPos[i] = c;
       if (pathGen.area(f) < 50) makeDot(zone, f, i, proj, DOT_R);
+    });
+  };
+  // Rivers mode. A course is a line, so unlike every other mode the zone has no
+  // interior to aim at: at the width it is legible at it is a three-pixel target.
+  // Widening an invisible hit band under each course does not really solve it
+  // either — in a network as dense as the French one the bands of neighbouring
+  // rivers overlap, and whichever was drawn last quietly steals the clicks meant
+  // for the other. So the rivers are magnetized instead, the same answer this map
+  // already gives micro-states: the course nearest the cursor is the one selected,
+  // and the player only has to be near the right river rather than on it.
+  // `riverPoints` collects the screen-space samples that search runs on.
+  //
+  // `playable: false` draws the same courses as inert context: the junior mode
+  // quizzes a shortlist, and the rest of the network still has to be on the map —
+  // in its own muted tone, so "not asked about" reads as different from "not found
+  // yet" rather than as a river the player simply has not clicked.
+  const addRivers = (
+    group: D3Selection,
+    list: Zone[],
+    pathGen: GeoPath,
+    proj: GeoProjection,
+    playable = true,
+  ): void => {
+    list.forEach((f) => {
+      const d = pathGen(f) ?? "";
+      if (!d) return; // entirely outside the framing
+      if (!playable) {
+        group.append("path").attr("class", "river-out").attr("d", d);
+        return;
+      }
+      const i = feats.indexOf(f);
+      // `pointer-events: none` in the stylesheet: the magnet reads the pointer off
+      // the svg root, so the courses themselves never need to take a hit.
+      const node = group
+        .append("path")
+        .attr("class", "country river")
+        .attr("d", d)
+        .attr("data-i", i)
+        .node() as SVGPathElement | null;
+      if (node) riverPoints.push({ i, pts: samplePath(node) });
+      const c = centroidPx(f, pathGen, proj);
+      if (c) ctx.labelPos[i] = c;
     });
   };
   // Draw the playable countries (interactive) + markers for the ones too small to hit.
@@ -212,6 +266,13 @@ export function drawMap(feats: Zone[], continentKey: string): void {
     addSeaZones(water, outOfPlayWater(feats, mode), path, projection, false);
     addSeaZones(water, mainFeats, path, projection);
     addContext(water, outside, path);
+  } else if (riverMode) {
+    // Land first as the backdrop, then the network on top: the courses are what
+    // is played, and they have to stay readable over whatever they cross.
+    addContext(g, outside, path);
+    addRivers(g, outOfPlayRivers(feats, mode), path, projection, false);
+    addRivers(g, mainFeats, path, projection);
+    enableRiverMagnet(riverPoints);
   } else {
     addContext(g, outside, path); // other continents + non-sovereign territories, greyed
     addPlayable(g, mainFeats, path, projection); // continent countries minus inset clusters
@@ -244,6 +305,84 @@ function outOfPlayWater(feats: Zone[], mode: Mode | undefined): Zone[] {
   if (!mode?.seas) return [];
   const playing = new Set(feats);
   return loadedSeas().filter((f) => !playing.has(f));
+}
+
+/** A playable river reduced to screen-space points, for the magnet's search. */
+interface RiverSamples {
+  i: number;
+  pts: [number, number][];
+}
+
+/**
+ * Walk a rendered course and return a point every `RIVER_STEP` pixels along it.
+ * Measuring the true distance from the cursor to a path is not something SVG will
+ * do for us, so the magnet works on these samples instead — close enough at a
+ * step this fine, and a flat array of a few thousand points is far cheaper to scan
+ * on every pointer move than any exact solution would be.
+ */
+function samplePath(node: SVGPathElement): [number, number][] {
+  const len = node.getTotalLength();
+  const pts: [number, number][] = [];
+  for (let at = 0; at <= len; at += RIVER_STEP) {
+    const p = node.getPointAtLength(at);
+    pts.push([p.x, p.y]);
+  }
+  const end = node.getPointAtLength(len); // always include the mouth
+  pts.push([end.x, end.y]);
+  return pts;
+}
+
+/**
+ * Magnetize the course nearest the cursor: highlight it, and route any click to
+ * it. This is what makes a line as easy to hit as a country — the player aims at
+ * a river rather than tracing it. Locked courses are skipped so a river already
+ * played cannot be picked again, and nothing is selected past `RIVER_NEAR`, which
+ * leaves an empty stretch of map genuinely empty.
+ */
+function enableRiverMagnet(rivers: RiverSamples[]): void {
+  let active: number | null = null;
+  const setActive = (i: number | null): void => {
+    if (i === active) return;
+    if (active !== null) marks(active).classed("near", false);
+    active = i;
+    if (active !== null) marks(active).classed("near", true);
+  };
+  svg.on("pointermove.rivers", (e: PointerEvent) => {
+    const [mx, my] = pointer(e);
+    let best: number | null = null;
+    let bestD = RIVER_NEAR;
+    for (const r of rivers) {
+      // A river the player has already answered is out of play.
+      if (svg.select(`path.river[data-i='${r.i}'].locked`).size()) continue;
+      for (const [x, y] of r.pts) {
+        const d = Math.hypot(mx - x, my - y);
+        if (d < bestD) {
+          bestD = d;
+          best = r.i;
+        }
+      }
+    }
+    setActive(best);
+  });
+  svg.on("pointerleave.rivers", () => setActive(null));
+  // Any button validates a pick, matching the marker magnet; block the context
+  // menu and the middle-click autoscroll that would otherwise fire with it.
+  svg.on("click.rivers auxclick.rivers", (e: Event) => {
+    e.preventDefault();
+    if (active === null) return;
+    const picked = active;
+    setActive(null); // hand the course over to whatever state the answer puts it in
+    handleClick(picked);
+  });
+  svg.on("contextmenu.rivers", (e: Event) => e.preventDefault());
+}
+
+// The rivers a mode leaves out of play — everything loaded but not quizzed.
+// Empty unless the mode carries a shortlist, so the full modes draw as before.
+function outOfPlayRivers(feats: Zone[], mode: Mode | undefined): Zone[] {
+  if (!mode?.riverSubset) return [];
+  const playing = new Set(feats);
+  return loadedRivers(mode.rivers ?? "france").filter((f) => !playing.has(f));
 }
 
 // Capitals/flags modes: reveal a zone's name while the cursor is over it, and

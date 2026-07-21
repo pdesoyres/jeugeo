@@ -38,7 +38,12 @@ The game's frontend modules (`jeugeo-frontend/src/game`) are layered:
 - `core/` — the runtime everything sits on: shared types and tunables, the
   mutable game `context`, the session, the router, the `/api` client.
 - `data/` — what content exists: the world data, continents, modes, and the
-  capitals / cities / flags datasets (lazy-loaded and cached).
+  capitals / cities / flags datasets (lazy-loaded and cached). The rivers are the
+  exception: `rivers-world.ts` / `rivers-france.ts` are **generated** by
+  `node scripts/build-rivers.mjs` and committed, because Natural Earth's river
+  files carry no French names, split one river across several segments, and only
+  cover France at 1:10m (~10 MB). Edit the curated lists in that script, re-run
+  it, then `pnpm format` — never edit the generated modules by hand.
 - `lib/` — helpers that touch no game state: `dom`, `geo` (pure scoring +
   distance), `audio`, `fx`. Nothing here imports `context`, `session` or `api`.
 - `engine/` — the game itself: the turn loops (`play`, `place`), the end flow,

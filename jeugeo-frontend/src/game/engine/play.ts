@@ -141,6 +141,10 @@ function beginPlay(): void {
     setPromptLabel("Cliquez sur");
     setProgressLabel("Mers");
     nextCountry(); // sets first sea and starts the clock
+  } else if (MODES[s.continent]?.kind === "river") {
+    setPromptLabel("Cliquez sur");
+    setProgressLabel("Cours d'eau");
+    nextCountry(); // sets first river and starts the clock
   } else {
     setPromptLabel("Cliquez sur");
     setProgressLabel("Pays");
