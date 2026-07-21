@@ -44,6 +44,119 @@ main {
   pointer-events: none;
   vector-effect: non-scaling-stroke;
 }
+/* ---- "seas" mode: the playable shapes are water, the land is the reference ---- */
+#map.sea-mode {
+  --sea-play: #2f6f86;
+  /* Water outside the quiz: the same blue pulled towards grey, so it sits back
+     without reading as a different kind of thing. */
+  --sea-idle: #4a626c;
+  /* Beyond the map's own extent — the letterbox bands a full-world view leaves
+     above and below — nothing is clickable, so it is hatched rather than painted
+     as water. The map itself is covered by the `.sea-bg` rect below. */
+  background: repeating-linear-gradient(45deg, var(--sea-deep) 0 5px, #1d3f4d 5px 10px);
+}
+/* The map's own rectangle, in the same tone as the playable water: the 1:50m
+   marine shapes stop short of the coastline, so a darker backdrop would show
+   through as dark fringes all along the coasts. */
+.sea-bg {
+  fill: var(--sea-play);
+  pointer-events: none;
+}
+/* Approximated frontiers. Both layers below carry a fat stroke, which swells the
+   zone outwards until the slivers the source data leaves along the coasts fall
+   inside it. The rim is the wider of the two, so what shows past the water is a
+   thin outline at the swollen edge — the frontier drawn is the approximate one. */
+.sea-mode .sea-rim {
+  fill: #7fc7dd;
+  stroke: #7fc7dd;
+  stroke-width: 15.6;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+/* Playable water, told apart by its outline rather than by its fill. */
+.sea-mode .country {
+  fill: var(--sea-play);
+  stroke: var(--sea-play);
+  stroke-width: 14;
+  stroke-linejoin: round;
+  /* The base rule only transitions `fill`. Here the stroke carries as much of the
+     zone as the fill does, so it has to fade on the same clock — otherwise the
+     colour lands on the border first and the middle catches up after. */
+  transition:
+    fill 0.15s ease,
+    stroke 0.15s ease;
+}
+/* The zone is its stroke as much as its fill, so every state has to colour both.
+   Hover has to restate `fill` too: `.country:hover` has the same specificity as
+   `.sea-mode .country` above and loses to it on order alone. */
+.sea-mode .country:hover,
+.sea-mode .country.reveal {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+/* `pop` animates `fill`, and an animation suppresses the transition on the
+   property it drives — so the fill lands at once while the stroke would still be
+   fading. Drop the transition here so both snap together. */
+.sea-mode .country.correct {
+  stroke: var(--good) !important;
+  transition: none;
+}
+/* Same reasoning for the reveal pulse, except it has to keep pulsing: give it
+   keyframes that carry the stroke along with the fill. */
+.sea-mode .country.reveal {
+  animation: reveal-sea 1.1s ease;
+}
+@keyframes reveal-sea {
+  0%,
+  100% {
+    fill: var(--accent);
+    stroke: var(--accent);
+  }
+  50% {
+    fill: #fff4d6;
+    stroke: #fff4d6;
+  }
+}
+.sea-mode .country.wrong {
+  stroke: var(--bad) !important;
+}
+.sea-mode .country.solved {
+  stroke: #3c7a64 !important;
+}
+.sea-mode .country.missed {
+  stroke: #a85540 !important;
+}
+/* Water that is not part of the quiz (junior mode). Same swelling trick as the
+   playable zones, but muted and desaturated — the greyed-out treatment the
+   context countries get in the land modes — and inert: no hover, no hit target,
+   nothing that suggests there is an answer to find here. */
+.sea-mode .sea-out {
+  fill: var(--sea-idle);
+  stroke: var(--sea-idle);
+  stroke-width: 14;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.sea-mode .sea-out-rim {
+  fill: #567a86;
+  stroke: #567a86;
+}
+
+/* Marker for a zone too narrow to hit — Gibraltar. The base `.dot` is land
+   coloured, which here would read as an island; give it the outline colour so it
+   reads as a marked stretch of water. */
+.sea-mode .dot {
+  fill: #7fc7dd;
+  stroke: var(--sea-play);
+  stroke-width: 1.5;
+}
+/* Land keeps its full warmth here: it is what the player navigates by. */
+.sea-mode .outside {
+  fill: var(--land);
+  stroke: #b89b73;
+  stroke-width: 0.7;
+}
+
 /* grouping borders overlaid to help (e.g. regions over departments) */
 .region-border {
   fill: none;

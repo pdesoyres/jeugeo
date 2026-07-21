@@ -3,10 +3,11 @@
 // lazy-loaded and cached on first use.
 import { capitalFor, loadCapitals } from "./capitals.ts";
 import { CITIES_JUNIOR, CITIES_NORMAL } from "./cities.ts";
-import { FR_BBOX, FR_URL, US_BBOX, US_STATES_URL } from "../core/constants.ts";
+import { FR_BBOX, FR_URL, US_BBOX, US_STATES_URL, WORLD_BBOX } from "../core/constants.ts";
 import { ctx } from "../core/context.ts";
 import { CONTINENTS, isSovereign } from "./continents.ts";
 import { flagCode } from "./flags.ts";
+import { JUNIOR_SEAS, loadSeas } from "./seas.ts";
 import type { Mode, Zone } from "../core/types.ts";
 
 // Number of quizzable countries per continent: sovereign states that also have a
@@ -52,6 +53,30 @@ const FLAG_MODES = perContinent("flag", "Drapeaux", "flag", FLAG_COUNTS);
 export const MODES: Record<string, Mode> = {
   ...CAPITAL_MODES,
   ...FLAG_MODES,
+  // Played on the familiar planisphere. `cover: ""` keeps every country on the
+  // map: here the land is the reference the player reads the water from.
+  // Mercator would blow the polar seas up past any usable scale, hence
+  // equirectangular. Bering, Chukchi and Ross straddle the ±180° cut and are
+  // drawn as two halves at opposite edges — still one clickable shape each.
+  "mers-junior": {
+    label: "Mers & océans — Junior",
+    group: "Mers & océans",
+    kind: "sea",
+    cover: "",
+    seas: JUNIOR_SEAS,
+    count: JUNIOR_SEAS.size,
+    bbox: WORLD_BBOX,
+    proj: "equirectangular",
+  },
+  mers: {
+    label: "Mers & océans",
+    group: "Mers & océans",
+    kind: "sea",
+    cover: "",
+    count: 76,
+    bbox: WORLD_BBOX,
+    proj: "equirectangular",
+  },
   "fr-regions": {
     label: "Régions de France",
     group: "France",
@@ -139,6 +164,18 @@ export function getModeFeatures(key: string, cb: (feats: Zone[]) => void): void 
         cb(feats);
       })
       .catch((err: unknown) => alert("Erreur de chargement des capitales : " + errMsg(err)));
+    return;
+  }
+  // Seas mode: the oceans, seas and major gulfs from the marine-areas dataset,
+  // narrowed to the mode's own shortlist when it has one (junior).
+  if (mode.kind === "sea") {
+    loadSeas()
+      .then((all) => {
+        const feats = mode.seas ? all.filter((f) => mode.seas?.has(f.properties.NAME ?? "")) : all;
+        modeCache[key] = feats;
+        cb(feats);
+      })
+      .catch((err: unknown) => alert("Erreur de chargement des mers : " + errMsg(err)));
     return;
   }
   // Flags mode: the continent's sovereign countries that have a flag (ISO code).

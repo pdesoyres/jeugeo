@@ -62,6 +62,17 @@ export class GqMenu extends GqScreen {
             Villes — Confirmé<small>${MODES["fr-villes"]!.count} villes</small>
           </button>
         </div>
+        <div class="mode-group">Mers & océans — cliquez sur l'étendue d'eau</div>
+        <div class="continents">
+          <button class="cont" @click=${play("mers-junior")}>
+            Mers & océans — Junior
+            <small>${MODES["mers-junior"]!.count} mers et océans à connaître</small>
+          </button>
+          <button class="cont" @click=${play("mers")}>
+            Mers & océans — Confirmé
+            <small>${MODES["mers"]!.count} mers, océans et golfes</small>
+          </button>
+        </div>
         <div class="mode-group">Capitales — cliquez sur le pays</div>
         <div class="continents">
           ${CONTINENTS.map(

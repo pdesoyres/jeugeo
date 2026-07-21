@@ -30,6 +30,8 @@ export interface ZoneProps {
   type_en?: string;
   name?: string;
   name_fr?: string;
+  // Natural Earth marine areas (seas modes), normalised in data/seas.ts
+  MARINE?: string; // "ocean" | "sea" | "gulf" | "bay" | "strait" | "channel"
 }
 
 /** A playable/context map feature (country, region, department or US state). */
@@ -70,10 +72,18 @@ export interface Mode {
   overlay?: string;
   /**
    * "place" = locate-by-click; "capital" = click-the-country-of-a-capital;
-   * "flag" = click-the-country-of-a-flag; absent = click-the-shape.
+   * "flag" = click-the-country-of-a-flag; "sea" = click-the-shape, on water
+   * instead of land; absent = click-the-shape.
    */
-  kind?: "place" | "capital" | "flag";
+  kind?: "place" | "capital" | "flag" | "sea";
+  /**
+   * Projection for the map. Mercator (the default) blows up near the poles, so
+   * the modes reaching the Arctic / Antarctic ask for "equirectangular".
+   */
+  proj?: "equirectangular";
   cities?: City[];
+  /** Seas mode: quiz only these zones (by NAME) instead of every water body. */
+  seas?: ReadonlySet<string>;
   dmax?: number;
   /** Country whose blob to hide because the sub-national features cover it. */
   cover?: string;

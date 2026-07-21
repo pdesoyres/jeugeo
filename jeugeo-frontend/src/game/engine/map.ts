@@ -1,7 +1,15 @@
 // D3 rendering of the click-the-shape map: playable zones, greyed context,
 // clickable markers for micro-zones, and detached inset panels. This is a d3
 // boundary module (selections/projections are heavily generic).
-import { geoCentroid, geoMercator, geoPath, pointer, type GeoPath, type GeoProjection } from "d3";
+import {
+  geoCentroid,
+  geoEquirectangular,
+  geoMercator,
+  geoPath,
+  pointer,
+  type GeoPath,
+  type GeoProjection,
+} from "d3";
 import { capitalFor } from "../data/capitals.ts";
 import {
   CONTINENT_BBOX,
@@ -17,8 +25,9 @@ import { $ } from "../lib/dom.ts";
 import { bboxPoints, centroidPx, inBox } from "../lib/geo.ts";
 import { clearFlashLabel, flashCountryLabel } from "./labels.ts";
 import { MODES, modeCache } from "../data/modes.ts";
+import { loadedSeas } from "../data/seas.ts";
 import { handleClick } from "./play.ts";
-import type { Inset, Zone } from "../core/types.ts";
+import type { Inset, Mode, Zone } from "../core/types.ts";
 
 // path + dot for a feature, wherever it lives (main map or an inset panel)
 export function marks(i: number): D3Selection {
@@ -45,6 +54,10 @@ export function drawMap(feats: Zone[], continentKey: string): void {
   // Both capitals and flags quiz whole countries: name them on hover, and never
   // hide a country blob. Only capitals additionally drop pins on the map.
   const labelled = capMode || mode?.kind === "flag";
+  // Seas mode: the playable shapes are water, and the land is the reference the
+  // player reads them from — so it is drawn on top, as a coastline mask.
+  const seaMode = mode?.kind === "sea";
+  svg.classed("sea-mode", seaMode);
 
   // Partition out dense clusters (e.g. the Caribbean) into separate panels.
   const insets: Inset[] = INSETS[frameKey] || [];
@@ -62,6 +75,50 @@ export function drawMap(feats: Zone[], continentKey: string): void {
       .append("path")
       .attr("class", "outside")
       .attr("d", pathGen);
+  };
+  // Seas mode. The 1:50m marine shapes stop short of the coastline and of each
+  // other, leaving slivers of sea that belong to nothing — which the player is
+  // bound to click. Each zone is therefore swollen by a fat same-colour stroke
+  // until those slivers fall inside it, and its outline (a second, slightly
+  // fatter copy underneath) is swollen with it: the frontier that gets drawn is
+  // the approximate one. Deliberately inexact — the land is drawn on top and
+  // hides whatever spills over it. Zones are drawn one group at a time so each
+  // outline sits above the neighbours it overlaps.
+  //
+  // `playable: false` draws the same shapes as inert context: the junior mode
+  // quizzes a shortlist, and the water left out of it still has to be painted —
+  // in its own colour, so that "not asked about" reads as different from "not
+  // found yet" rather than as water the player simply has not clicked.
+  const addSeaZones = (
+    group: D3Selection,
+    list: Zone[],
+    pathGen: GeoPath,
+    proj: GeoProjection,
+    playable = true,
+  ): void => {
+    list.forEach((f) => {
+      const d = pathGen(f) ?? "";
+      const zone = group.append("g");
+      zone
+        .append("path")
+        .attr("class", playable ? "sea-rim" : "sea-rim sea-out-rim")
+        .attr("d", d)
+        .datum(f);
+      const shape = zone
+        .append("path")
+        .attr("class", playable ? "country" : "sea-out")
+        .attr("d", d)
+        .datum(f);
+      if (!playable) return; // no index, no label, no hit target
+      const i = feats.indexOf(f);
+      shape.attr("data-i", i).on("click auxclick", (e: Event) => {
+        e.preventDefault();
+        handleClick(i);
+      });
+      const c = centroidPx(f, pathGen, proj);
+      if (c) ctx.labelPos[i] = c;
+      if (pathGen.area(f) < 50) makeDot(zone, f, i, proj, DOT_R);
+    });
   };
   // Draw the playable countries (interactive) + markers for the ones too small to hit.
   const addPlayable = (
@@ -104,7 +161,9 @@ export function drawMap(feats: Zone[], continentKey: string): void {
     ? bboxPoints(bbox)
     : ({ type: "FeatureCollection", features: mainFeats } as GeoJSON.FeatureCollection);
   const centerLon = bbox ? (bbox[0][0] + bbox[1][0]) / 2 : geoCentroid(fitTarget)[0];
-  const projection = geoMercator()
+  // Mercator stretches the polar seas past any usable scale — those modes ask
+  // for an equirectangular projection instead.
+  const projection = (mode?.proj === "equirectangular" ? geoEquirectangular() : geoMercator())
     .rotate([-centerLon, 0])
     .fitExtent(
       [
@@ -123,11 +182,40 @@ export function drawMap(feats: Zone[], continentKey: string): void {
   // Main-map context = everything not playable AND not pulled into an inset region.
   let outside = (ctx.allFeatures ?? []).filter((f) => !playSet.has(f) && !insetOf(f));
   if (mode && !labelled) {
-    const cover = mode.cover || "France";
+    const cover = mode.cover ?? "France";
     outside = outside.filter((f) => f.properties.NAME !== cover); // sub-national modes: the regions/states cover the country blob
   }
-  addContext(g, outside, path); // other continents + non-sovereign territories, greyed
-  addPlayable(g, mainFeats, path, projection); // continent countries minus inset clusters
+  if (seaMode) {
+    // Paint the map's own rectangle as water, leaving the letterbox bands around
+    // it showing the svg's hatching — nothing out there is clickable.
+    const [[bx0, by0], [bx1, by1]] = path.bounds(fitTarget);
+    g.append("rect")
+      .attr("class", "sea-bg")
+      .attr("x", bx0)
+      .attr("y", by0)
+      .attr("width", bx1 - bx0)
+      .attr("height", by1 - by0);
+    // Clip to that rectangle so the swollen halos cannot bleed into the hatching.
+    defs
+      .append("clipPath")
+      .attr("id", "sea-clip")
+      .append("rect")
+      .attr("x", bx0)
+      .attr("y", by0)
+      .attr("width", bx1 - bx0)
+      .attr("height", by1 - by0);
+    const water = g.append("g").attr("clip-path", "url(#sea-clip)");
+    // Water first, land over it: the coastlines trim the swollen sea shapes.
+    // Land is `pointer-events: none`, so clicks still reach the water beneath.
+    // The water this mode does not quiz goes down first, under the playable
+    // zones, so a shared frontier is drawn by the zone the player can click.
+    addSeaZones(water, outOfPlayWater(feats, mode), path, projection, false);
+    addSeaZones(water, mainFeats, path, projection);
+    addContext(water, outside, path);
+  } else {
+    addContext(g, outside, path); // other continents + non-sovereign territories, greyed
+    addPlayable(g, mainFeats, path, projection); // continent countries minus inset clusters
+  }
 
   // Overlay grouping borders (e.g. region outlines over the departments) to help orient.
   const ov = mode?.overlay;
@@ -148,6 +236,14 @@ export function drawMap(feats: Zone[], continentKey: string): void {
   });
 
   enableDotMagnet();
+}
+
+// The water a seas mode leaves out of play — everything loaded but not quizzed.
+// Empty unless the mode carries a shortlist, so the full mode draws as before.
+function outOfPlayWater(feats: Zone[], mode: Mode | undefined): Zone[] {
+  if (!mode?.seas) return [];
+  const playing = new Set(feats);
+  return loadedSeas().filter((f) => !playing.has(f));
 }
 
 // Capitals/flags modes: reveal a zone's name while the cursor is over it, and

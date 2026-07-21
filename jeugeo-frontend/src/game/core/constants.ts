@@ -39,6 +39,23 @@ export const CAPITALS_URL =
  * `FLAG_BASE + <iso2> + ".png"` and asks the player to click the matching country.
  */
 export const FLAG_BASE = "https://flagcdn.com/w320/";
+
+/**
+ * Marine areas (same Natural Earth provider): oceans, seas, gulfs, straits… The
+ * seas modes keep only the `ocean` and `sea` classes and quiz their French names.
+ */
+export const MARINE_URL =
+  "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_geography_marine_polys.geojson";
+
+/**
+ * Whole-globe framing for the seas mode. Runs pole to pole on purpose: the Arctic
+ * Ocean and Antarctica reach 90°, and cropping short of that would leave part of
+ * a playable zone outside the map. Only safe because that mode is not Mercator.
+ */
+export const WORLD_BBOX: BBox = [
+  [-180, -90],
+  [180, 90],
+];
 export const US_BBOX: BBox = [
   [-125, 24.5],
   [-66.5, 49.5],

@@ -137,6 +137,10 @@ function beginPlay(): void {
     setPromptLabel("Cliquez sur le pays de ce drapeau");
     setProgressLabel("Drapeaux");
     nextCountry(); // sets first flag and starts the clock
+  } else if (MODES[s.continent]?.kind === "sea") {
+    setPromptLabel("Cliquez sur");
+    setProgressLabel("Mers");
+    nextCountry(); // sets first sea and starts the clock
   } else {
     setPromptLabel("Cliquez sur");
     setProgressLabel("Pays");
