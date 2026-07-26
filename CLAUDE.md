@@ -111,10 +111,25 @@ The game's frontend modules (`jeugeo-frontend/src/game`) are layered:
   `engine/ui.ts`, plus `<gq-app>`, the shell that owns the router.
 
 The routed screens live outside it, in `jeugeo-frontend/src/pages` — one file per
-page, and the only components that know the router exists. What several of them
-share sits in `pages/components` (`<gq-card>`, the centred layout for the short
-screens). Anything genuinely low-level and domain-agnostic belongs one floor
-down, in `src/design-system`.
+page, and the only components that know the router exists. Two layouts: `<gq-card>`
+centres a box for the short focused screens, `<gq-page>` fills the overlay for the
+long ones. What several pages share sits in `pages/components` (those two, plus
+`<gq-provider-buttons>` and `<gq-mode-filter>`); what only one page draws stays in
+that page's own `static styles`.
+
+**Every component styles itself.** `src/design-system` holds what is low-level and
+knows nothing of this game: the tokens + reset (a global stylesheet — custom
+properties are what crosses a shadow boundary), `styles/base.ts` and
+`styles/controls.ts` (shared `css` modules, the pattern `cartouche.ts` set), and
+the primitives with behaviour of their own (`<gq-message>`, `<gq-tabs>`,
+`<gq-toggle>`, `<gq-segmented>`). Buttons and form fields stay _native_ elements
+styled from `controls.ts`: an `<input>` slotted into a component leaves its
+`<form>`, so `form.elements.namedItem(...)` — which every form here reads —
+returns null, and a submit button inside a shadow root neither submits the outer
+form nor gives the Enter key anything to press.
+
+What is left global under `game/styles` is the d3 map (d3 owns that DOM) and the
+celebrations canvas.
 
 ## Common commands
 

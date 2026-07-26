@@ -1,11 +1,16 @@
-// Root overlay host: owns the router that maps URLs to overlay screens (deep
-// linking + back/forward) and gates play behind authentication. The map, prompt
-// and gate stay in light DOM outside this component; the overlay is hidden during
-// a game. On connect it loads the world data and the session, then resolves the
-// current URL.
+// Root screen host: owns the router that maps URLs to pages (deep linking +
+// back/forward) and gates play behind authentication. The map, prompt and gate
+// stay in light DOM outside this component; the overlay holding the pages is
+// hidden during a game. On connect it loads the world data and the session, then
+// resolves the current URL.
+//
+// The pages render inside this component's shadow root, so no stylesheet of the
+// document reaches them: each one carries its own styles, and the only thing
+// left here is the box they sit in.
 import { Router } from "@lit-labs/router";
-import { html, nothing } from "lit";
+import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
+import { base } from "../../design-system/styles/base.ts";
 import { loadWorldData } from "../data/data.ts";
 import { renderPlayerChip, setActiveNav } from "../engine/ui.ts";
 import { startGame } from "../engine/play.ts";
@@ -13,7 +18,6 @@ import { paths, navigate, setRouter } from "../core/router.ts";
 import { hasProfile, isAuthed, loadSession, needsEmail } from "../core/session.ts";
 import { enterMenuSurface, enterOverlaySurface } from "../engine/surface.ts";
 import type { ActiveNav } from "../core/types.ts";
-import { GqScreen } from "./gq-screen.ts";
 // The pages (registered as a side effect of importing them). They are the only
 // components tied to the router, and the only reason this file names them.
 import "../../pages/gq-menu.ts";
@@ -34,7 +38,46 @@ import "../../pages/gq-leaderboard.ts";
 type Stage = "login" | "email" | "profile" | "ok";
 
 @customElement("gq-app")
-export class GqApp extends GqScreen {
+export class GqApp extends LitElement {
+  static override styles = [
+    base,
+    css`
+      .overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        /* Left over from when these screens opened on top of the map: the map is
+           now hidden while one shows, so this only deepens the page's own
+           backdrop. */
+        background: rgba(7, 26, 32, 0.84);
+        backdrop-filter: blur(4px);
+        z-index: 10;
+        /* Scroll when a page (e.g. the full mode menu) is taller than the space
+           available. The HUD top bar lives outside <main>, so it stays fixed.
+           (No padding: the full-page screens position with inset:0 against this
+           box.) */
+        overflow-y: auto;
+      }
+      /* auto margins keep short pages centred yet let tall ones (the full mode
+         menu) scroll fully into view — plain align-items:center would clip the
+         overflowing top out of scroll reach. <gq-page> collapses here and fills
+         the box through its own inset:0. */
+      .overlay > * {
+        margin: auto;
+      }
+      .loading {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--muted);
+      }
+    `,
+  ];
+
   @state() private ready = false;
   @state() private error: string | null = null;
   @state() private inGame = false;

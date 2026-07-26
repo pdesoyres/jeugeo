@@ -1,7 +1,9 @@
-/* All GéoQuizz game styles, split by area. Imported once from main.ts, after the
-   design-system stylesheet (tokens + reset + base). The HUD, toolbar and the
-   question cartouche (prompt + recap) styles live inside their Lit components
-   (gq-hud, gq-toolbar, gq-prompt, gq-recap). */
+/* What is left of the game's global styles: the d3 map, which lives in light DOM
+   because d3 owns it, and the celebrations canvas. Imported once from main.ts,
+   after the design-system stylesheet (tokens + reset + base).
+
+   Everything else is inside a component's shadow DOM — the HUD, the toolbar, the
+   question cartouche (prompt + recap), the gate, and every routed page under
+   src/pages. */
 @import "./map.css";
-@import "./overlays.css";
 @import "./fx.css";
