@@ -1,17 +1,18 @@
 // End-of-game recap, rendered inside the question cartouche: score, per-mode
 // stats, records, the mode leaderboard, and the celebration for a new best.
 // The game is saved to the API, then the mode leaderboard + records are fetched.
-import { apiLeaderboard, apiRecords, apiSaveGame } from "../core/api.ts";
+import { apiLeaderboard, apiRecords, apiSaveGame } from "../../core/api.ts";
 import { toast } from "../../design-system/components/gq-toast.ts";
 import { playFanfare } from "../lib/audio.ts";
 import type { RecapRecord } from "../core/types.ts";
 import { continentLabel } from "../data/modes.ts";
 import { ctx } from "../core/context.ts";
 import { launchConfetti, launchFireworks } from "../lib/fx.ts";
-import { pulseRecord, setRecap, setRecords } from "./ui.ts";
+import { pulseRecord, setRecap, setRecords } from "./events.ts";
 import { labelMissed } from "./labels.ts";
-import { currentProfileName } from "../core/session.ts";
-import type { Game, GameState } from "../core/types.ts";
+import { currentProfileName } from "../../core/session.ts";
+import type { GameState } from "../core/types.ts";
+import type { Game } from "../../core/types.ts";
 
 /** Build the game payload (server sets id/date). */
 function toPayload(s: GameState): Omit<Game, "id" | "date"> {

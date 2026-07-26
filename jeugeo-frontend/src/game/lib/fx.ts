@@ -1,7 +1,5 @@
 // Celebration overlay: confetti on a personal best, a fireworks barrage on a
 // world record (or the manual "F" shortcut). Plain canvas particles.
-import { $ } from "./dom.ts";
-
 interface Particle {
   x: number;
   y: number;
@@ -17,7 +15,8 @@ interface Particle {
   shape: "rect" | "star" | "circle";
 }
 
-const fx = $<HTMLCanvasElement>("#fx");
+// The one element outside the shell, and outside anybody's shadow root.
+const fx = document.querySelector("#fx") as HTMLCanvasElement;
 const fxc = fx.getContext("2d") as CanvasRenderingContext2D;
 let fxParticles: Particle[] = [];
 let fxRAF: number | null = null;

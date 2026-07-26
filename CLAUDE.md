@@ -87,14 +87,47 @@ every one of them vanish in silence.** That is debugging trap number one; use th
 Vite origin (`https://localhost:5173`), or set `COOKIE_SECURE=false`, which drops
 both the `Secure` flag and the `__Host-` prefix everywhere at once.
 
-The game's frontend modules (`jeugeo-frontend/src/game`) are layered:
+### Who holds state
 
-- `app.ts` — bootstrap: registers the components and wires the global events.
-- `core/` — the runtime everything sits on: shared types and tunables, the
-  mutable game `context`, the session, the router, the `/api` client,
-  `errors.ts` (the single French copy table, keyed by error code, and the rule
-  saying where each failure is shown) and `validation.ts` (the API's own rules,
-  restated so a mistake is named under its field before the round-trip).
+**State is held by the pages and by the shell, and by nothing deeper.** A page
+(`src/pages`) owns what its screen is about; `<gq-app>`, the shell above them,
+owns what outlives a page (the session and the header). Every component below —
+the game surface, the page-level pieces, the design system — declares reactive
+`@property`s for what it draws and emits events for what it wants done. None of
+them reads a module for state, and none reaches outside its own tree.
+
+That rule is what the game flow is bent around: the engine announces (see
+`engine/events.ts`), `<gq-play>` holds what was announced and hands it down, and
+what the header shows travels one hop further up to the shell as `gq-stats` /
+`gq-record`. Likewise a page that moved the session says so with
+`gq-session-changed` and lets the shell re-read it, rather than refreshing the
+header itself.
+
+**`src/game` is a leaf.** Nothing in it imports a page or the shell — the arrows
+only ever point out of it. What the whole app needs therefore lives _above_ it, in
+`jeugeo-frontend/src`:
+
+- `main.ts` — the entry, and the whole of the bootstrap: the design-system
+  stylesheet, `game/game.ts`, and the shell's registration. Three imports.
+- `core/` — the runtime everything sits on: the session, the router, the `/api`
+  client, the account/profile/auth types plus what the header reads, `errors.ts`
+  (the single French copy table, keyed by error code, and the rule saying where
+  each failure is shown) and `validation.ts` (the API's own rules, restated so a
+  mistake is named under its field before the round-trip).
+- `lib/` — `dom.ts` and its `emit`, the one way a component speaks upward.
+- `components/` — `<gq-app>`, the shell (router, session, header), and `<gq-hud>`,
+  the header it owns. Nothing else: every other component belongs to a page or to
+  the design system.
+
+Those are the only things `src/game` may import (plus `design-system`). Its own
+modules are layered:
+
+- `game.ts` — the way in: what `main.ts` imports to have a game at all (its
+  global stylesheet, and the sizing of the celebrations canvas, which lives
+  outside the shell). Nothing else in the app names a module deeper than this
+  one, bar the game surface `<gq-play>` draws and the data the menu reads.
+- `core/` — the game's own runtime: its types, the tunables and data-source URLs,
+  and the mutable game `context`.
 - `data/` — what content exists: the world data, continents, modes, and the
   capitals / cities / flags datasets (lazy-loaded and cached). The rivers are the
   exception: `rivers-world.ts` / `rivers-france.ts` are **generated** by
@@ -102,21 +135,32 @@ The game's frontend modules (`jeugeo-frontend/src/game`) are layered:
   files carry no French names, split one river across several segments, and only
   cover France at 1:10m (~10 MB). Edit the curated lists in that script, re-run
   it, then `pnpm format` — never edit the generated modules by hand.
-- `lib/` — helpers that touch no game state: `dom`, `geo` (pure scoring +
-  distance), `audio`, `fx`. Nothing here imports `context`, `session` or `api`.
+- `lib/` — helpers that touch no game state: `geo` (pure scoring + distance),
+  `audio`, `fx`. Nothing here imports `context`, `session` or `api`.
 - `engine/` — the game itself: the turn loops (`play`, `place`), the end flow,
-  the d3 map + labels, and `ui.ts`, the only bridge from game logic to the
-  components (game modules never touch the DOM directly).
-- `components/` — the Lit components of the game surface (`<gq-hud>`,
-  `<gq-toolbar>`, `<gq-prompt>`, `<gq-recap>`, `<gq-gate>`), driven through
-  `engine/ui.ts`, plus `<gq-app>`, the shell that owns the router.
+  the d3 map + labels, and `events.ts`, its outbound channel. Game logic never
+  touches a component, the DOM or any shared view state: it calls the setters in
+  `events.ts`, which announce what changed to whoever is listening (in practice
+  `<gq-play>`). `leaveGame()` is the other end — bumping `ctx.runToken` is what
+  actually stops a game, since every deferred step checks it before firing.
+- `components/` — the property-driven pieces of the game surface, and only those:
+  `<gq-toolbar>`, `<gq-prompt>`, `<gq-recap>`, `<gq-gate>`. `<gq-play>` is what
+  draws them.
 
-The routed screens live outside it, in `jeugeo-frontend/src/pages` — one file per
-page, and the only components that know the router exists. Two layouts: `<gq-card>`
-centres a box for the short focused screens, `<gq-page>` fills the overlay for the
-long ones. What several pages share sits in `pages/components` (those two, plus
-`<gq-provider-buttons>` and `<gq-mode-filter>`); what only one page draws stays in
-that page's own `static styles`.
+The routed screens live outside it too, in `jeugeo-frontend/src/pages` — one file per
+page, and the only components that know the router exists. `<gq-play>` is one of
+them: the game is a page like any other, and the one that owns the cards drawn
+over the map. Two layouts for the rest: `<gq-card>` centres a box for the short
+focused screens, `<gq-page>` fills the overlay for the long ones. What several
+pages share sits in `pages/components` (those two, plus `<gq-provider-buttons>`
+and `<gq-mode-filter>`); what only one page draws stays in that page's own
+`static styles`.
+
+`index.html` holds almost nothing on purpose: the celebrations canvas, and
+`<gq-app>` with the map's `<svg>` inside it. The svg stays in **light DOM**
+because d3 owns that subtree — the shell slots it into its `<main>`, which is
+also what keeps `game/styles/map.css` able to reach it. Measure it with
+`mapBox()` rather than looking its container up by selector.
 
 **Every component styles itself.** `src/design-system` holds what is low-level and
 knows nothing of this game: the tokens + reset (a global stylesheet — custom

@@ -1,10 +1,9 @@
 /* The D3 map surface: playable zones, greyed context, inset panels, on-map
-   labels, and the "place the city" overlay marks. */
-main {
-  flex: 1;
-  position: relative;
-  overflow: hidden;
-}
+   labels, and the "place the city" overlay marks.
+
+   These are global styles because d3 owns the map's DOM: the <svg> stays in
+   light DOM (slotted into the shell's <main>), which is exactly what keeps this
+   stylesheet able to reach it. The box it fills is the shell's business. */
 #map {
   width: 100%;
   height: 100%;

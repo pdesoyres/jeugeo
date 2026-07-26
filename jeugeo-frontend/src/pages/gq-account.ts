@@ -18,7 +18,7 @@ import {
   apiSetPassword,
   apiUnlinkMethod,
   oauthStartUrl,
-} from "../game/core/api.ts";
+} from "../core/api.ts";
 import {
   type Failure,
   type FieldMap,
@@ -26,10 +26,10 @@ import {
   providerLabels,
   reportFailure,
   takeUrlOutcome,
-} from "../game/core/errors.ts";
-import { MIN_PASSWORD, passwordError, profileNameError } from "../game/core/validation.ts";
-import { renderPlayerChip } from "../game/engine/ui.ts";
-import { navigate, paths } from "../game/core/router.ts";
+} from "../core/errors.ts";
+import { MIN_PASSWORD, passwordError, profileNameError } from "../core/validation.ts";
+import { emit } from "../lib/dom.ts";
+import { navigate, paths } from "../core/router.ts";
 import {
   createProfile,
   currentAccount,
@@ -40,8 +40,8 @@ import {
   isAuthed,
   profileList,
   renameProfile,
-} from "../game/core/session.ts";
-import type { AuthMethodsPayload, AuthProvider } from "../game/core/types.ts";
+} from "../core/session.ts";
+import type { AuthMethodsPayload, AuthProvider } from "../core/types.ts";
 import { fieldValue, type GqInput } from "../design-system/components/gq-input.ts";
 import "../design-system/components/gq-button.ts";
 import "../design-system/components/gq-link.ts";
@@ -311,7 +311,7 @@ export class GqAccount extends LitElement {
     this.failure = null;
     try {
       await action();
-      renderPlayerChip();
+      emit(this, "gq-session-changed");
       return true;
     } catch (err) {
       // Stale authentication: not a failure, an intermediate step.

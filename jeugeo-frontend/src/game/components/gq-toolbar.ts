@@ -1,17 +1,12 @@
 // The in-game action bar (bottom-left): a single "Quitter" link back to the
-// menu, the same place Escape goes. Shown only while the $toolbar store is set
-// (i.e. during a game).
+// menu, the same place Escape goes. The page shows it for the length of a game.
 import { css, html, LitElement } from "lit";
 import { customElement } from "lit/decorators.js";
-import { StoreController } from "@nanostores/lit";
-import { paths } from "../core/router.ts";
-import { $toolbar } from "../core/stores.ts";
+import { paths } from "../../core/router.ts";
 import "../../design-system/components/gq-button.ts";
 
 @customElement("gq-toolbar")
 export class GqToolbar extends LitElement {
-  private toolbar = new StoreController(this, $toolbar);
-
   static override styles = css`
     .toolbar {
       position: absolute;
@@ -35,7 +30,6 @@ export class GqToolbar extends LitElement {
   `;
 
   override render() {
-    if (!this.toolbar.value) return html``;
     return html`
       <div class="toolbar">
         <gq-button href=${paths.menu}>✕ Quitter (Échap)</gq-button>

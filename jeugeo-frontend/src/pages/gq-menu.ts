@@ -6,8 +6,8 @@ import { base } from "../design-system/styles/base.ts";
 import { CONTINENTS, isSovereign } from "../game/data/continents.ts";
 import { ctx } from "../game/core/context.ts";
 import { MODES } from "../game/data/modes.ts";
-import { paths } from "../game/core/router.ts";
-import { getOptions } from "../game/core/session.ts";
+import { paths } from "../core/router.ts";
+import { getOptions } from "../core/session.ts";
 import { cardText } from "./components/gq-card.ts";
 import "../design-system/components/gq-button.ts";
 

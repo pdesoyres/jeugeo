@@ -1,8 +1,7 @@
 // On-map country labels: a transient single label for a click, and the
 // end-of-game naming of every unfound zone (nudged apart to avoid overlap).
 import { PAD_TOP } from "../core/constants.ts";
-import { ctx, type D3Selection, svg } from "../core/context.ts";
-import { $ } from "../lib/dom.ts";
+import { ctx, type D3Selection, mapBox, svg } from "../core/context.ts";
 
 // Show a country's name on the map (transient, replaces any previous one).
 export function flashCountryLabel(i: number, cls: string): void {
@@ -47,9 +46,7 @@ export function labelMissed(): void {
   if (!s) return;
   svg.select("#labels").remove();
   if (!s.missed.length) return;
-  const main = $("main");
-  const W = main.clientWidth,
-    H = main.clientHeight;
+  const { W, H } = mapBox();
   const layer: D3Selection = svg.append("g").attr("id", "labels");
   const items: LabelItem[] = [];
   s.missed.forEach((i) => {

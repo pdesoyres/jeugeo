@@ -13,11 +13,11 @@ import {
   formError,
   reportFailure,
   toastError,
-} from "../game/core/errors.ts";
-import { profileNameError } from "../game/core/validation.ts";
-import { renderPlayerChip } from "../game/engine/ui.ts";
-import { navigate, paths } from "../game/core/router.ts";
-import { createProfile, hasProfile, profileList, selectProfile } from "../game/core/session.ts";
+} from "../core/errors.ts";
+import { profileNameError } from "../core/validation.ts";
+import { emit } from "../lib/dom.ts";
+import { navigate, paths } from "../core/router.ts";
+import { createProfile, hasProfile, profileList, selectProfile } from "../core/session.ts";
 import { cardText } from "./components/gq-card.ts";
 import { fieldValue } from "../design-system/components/gq-input.ts";
 import "../design-system/components/gq-button.ts";
@@ -97,7 +97,7 @@ export class GqProfiles extends LitElement {
     this.busy = true;
     try {
       await selectProfile(id);
-      renderPlayerChip();
+      emit(this, "gq-session-changed");
       navigate(paths.menu);
     } catch (err) {
       toastError(err);
@@ -116,7 +116,7 @@ export class GqProfiles extends LitElement {
     this.failure = null;
     try {
       await createProfile(name);
-      renderPlayerChip();
+      emit(this, "gq-session-changed");
       navigate(paths.menu);
     } catch (err) {
       this.failure = reportFailure(err, NEW_PROFILE_FIELDS);

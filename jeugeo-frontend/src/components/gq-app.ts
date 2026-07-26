@@ -1,34 +1,53 @@
-// Root screen host: owns the router that maps URLs to pages (deep linking +
-// back/forward) and gates play behind authentication. The map, prompt and gate
-// stay in light DOM outside this component; the overlay holding the pages is
-// hidden during a game. On connect it loads the world data and the session, then
-// resolves the current URL.
+// The app shell: the frame every screen sits in. It owns the router that maps
+// URLs to pages (deep linking + back/forward), gates play behind authentication,
+// and holds the two things that outlive a page — the header and the session it
+// shows. The map stays in light DOM (d3 owns it) and is slotted into the <main>
+// below, so the pages can draw over it without ever reaching for it.
+//
+// This and the pages are the only place state is *held*: everything below them
+// takes properties and answers with events. The header is the clearest case —
+// what it shows during a game is produced three layers down, and comes up as
+// `gq-stats` / `gq-record` from the play page rather than being written anywhere.
 //
 // The pages render inside this component's shadow root, so no stylesheet of the
 // document reaches them: each one carries its own styles, and the only thing
 // left here is the box they sit in.
 import { Router } from "@lit-labs/router";
-import { css, html, LitElement, nothing } from "lit";
+import { css, html, LitElement } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import { base } from "../../design-system/styles/base.ts";
-import { loadWorldData } from "../data/data.ts";
-import { renderPlayerChip, setActiveNav } from "../engine/ui.ts";
-import { startGame } from "../engine/play.ts";
-import { paths, navigate, setRouter } from "../core/router.ts";
-import { hasProfile, isAuthed, loadSession, needsEmail } from "../core/session.ts";
-import { enterMenuSurface, enterOverlaySurface } from "../engine/surface.ts";
-import type { ActiveNav } from "../core/types.ts";
+import { base } from "../design-system/styles/base.ts";
+import { loadWorldData } from "../game/data/data.ts";
+import { paths, navigate, reloadRoute, setRouter } from "../core/router.ts";
+import {
+  currentProfile,
+  hasProfile,
+  isAuthed,
+  loadSession,
+  logout,
+  needsEmail,
+  profileList,
+  selectProfile,
+} from "../core/session.ts";
+import {
+  EMPTY_STATS,
+  type ActiveNav,
+  type HudStats,
+  type Pulse,
+  type SessionView,
+} from "../core/types.ts";
+import "./gq-hud.ts";
 // The pages (registered as a side effect of importing them). They are the only
 // components tied to the router, and the only reason this file names them.
-import "../../pages/gq-menu.ts";
-import "../../pages/gq-auth.ts";
-import "../../pages/gq-claim-email.ts";
-import "../../pages/gq-profiles.ts";
-import "../../pages/gq-account.ts";
-import "../../pages/gq-confirm.ts";
-import "../../pages/gq-stats.ts";
-import "../../pages/gq-options.ts";
-import "../../pages/gq-leaderboard.ts";
+import "../pages/gq-menu.ts";
+import "../pages/gq-auth.ts";
+import "../pages/gq-claim-email.ts";
+import "../pages/gq-profiles.ts";
+import "../pages/gq-account.ts";
+import "../pages/gq-confirm.ts";
+import "../pages/gq-stats.ts";
+import "../pages/gq-options.ts";
+import "../pages/gq-leaderboard.ts";
+import "../pages/gq-play.ts";
 
 /**
  * How far along the sign-in ladder we are. Playing requires all three rungs: an
@@ -42,6 +61,18 @@ export class GqApp extends LitElement {
   static override styles = [
     base,
     css`
+      /* The app is the page: a full-height column, header then map. */
+      :host {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+      }
+      main {
+        flex: 1;
+        position: relative;
+        overflow: hidden;
+      }
       .overlay {
         position: absolute;
         inset: 0;
@@ -82,6 +113,14 @@ export class GqApp extends LitElement {
   @state() private error: string | null = null;
   @state() private inGame = false;
 
+  // What the header shows. The session is this component's own reading of
+  // core/session.ts; the readouts are whatever the play page last announced.
+  @state() private session: SessionView = { name: null, profiles: [], currentId: null };
+  @state() private stats: HudStats = EMPTY_STATS;
+  @state() private activeNav: ActiveNav | null = null;
+  @state() private pulse: Pulse<"best" | "bestAll"> | null = null;
+  private pulses = 0;
+
   private stage(): Stage {
     if (!isAuthed()) return "login";
     if (needsEmail()) return "email";
@@ -120,9 +159,11 @@ export class GqApp extends LitElement {
   // resolve happens via goto() once data + session are in.
   private menuEnter = (): boolean => {
     if (!this.ready || !this.ensureStage("ok")) return false;
-    enterMenuSurface();
     this.inGame = false;
-    setActiveNav("menu");
+    this.activeNav = "menu";
+    // Back at the start: the readouts of the game just played go away.
+    this.stats = EMPTY_STATS;
+    this.pulse = null;
     return true;
   };
   // The primary-nav tabs (Menu / Classement / Stats / Options) reflect the current
@@ -132,9 +173,8 @@ export class GqApp extends LitElement {
     (section: ActiveNav | null = null) =>
     (): boolean => {
       if (!this.ready || !this.ensureStage("ok")) return false;
-      enterOverlaySurface();
       this.inGame = false;
-      setActiveNav(section);
+      this.activeNav = section;
       return true;
     };
   // The three sign-in screens: each only shows at its own rung of the ladder (the
@@ -143,9 +183,8 @@ export class GqApp extends LitElement {
     (...allowed: Stage[]) =>
     (): boolean => {
       if (!this.ready || !this.ensureStage(...allowed)) return false;
-      enterOverlaySurface();
       this.inGame = false;
-      setActiveNav(null);
+      this.activeNav = null;
       return true;
     };
 
@@ -219,15 +258,15 @@ export class GqApp extends LitElement {
         html`<gq-leaderboard .mode=${decodeURIComponent(mode ?? "all")}></gq-leaderboard>`,
     },
     {
+      // The game surface: <gq-play> takes it from here, over the bare map.
       path: "/play/:mode",
-      enter: ({ mode }) => {
+      enter: (): boolean => {
         if (!this.ready || !this.ensureStage("ok")) return false;
         this.inGame = true;
-        setActiveNav(null);
-        startGame(decodeURIComponent(mode ?? ""));
+        this.activeNav = null;
         return true;
       },
-      render: () => nothing,
+      render: ({ mode }) => html`<gq-play .mode=${decodeURIComponent(mode ?? "")}></gq-play>`,
     },
     // Unknown URL: fall back to the menu shell (which itself guards auth).
     { path: "/*", enter: this.menuEnter, render: () => html`<gq-menu></gq-menu>` },
@@ -243,18 +282,80 @@ export class GqApp extends LitElement {
       return;
     }
     await loadSession(); // sets the current user (or leaves it logged out)
-    renderPlayerChip();
+    this.readSession();
     this.ready = true;
     // Re-resolve the current URL now that data + session are available.
     await this.router.goto(location.pathname);
   }
 
-  override render() {
+  /** Mirror core/session.ts into what the header shows. */
+  private readSession(): void {
+    const active = currentProfile();
+    const profiles = profileList()
+      .map((p) => ({ id: p.id, name: p.name }))
+      .sort((x, y) => x.name.localeCompare(y.name, "fr", { sensitivity: "base" }));
+    this.session = { name: active?.name ?? null, profiles, currentId: active?.id ?? null };
+  }
+
+  // A page changed the session (signed in, created/renamed/deleted a profile).
+  private onSessionChanged = (): void => this.readSession();
+
+  // Switching player: re-resolve the menu so its options-dependent copy reflects
+  // the profile now playing.
+  private onSwitch = (e: CustomEvent<string>): void => {
+    void (async () => {
+      await selectProfile(e.detail);
+      this.readSession();
+      if (location.pathname === paths.menu) reloadRoute();
+      else navigate(paths.menu);
+    })();
+  };
+
+  // Signing out lives here only: the account page has no way out of the session.
+  private onLogout = (): void => {
+    void (async () => {
+      await logout();
+      this.readSession();
+      navigate(paths.login);
+    })();
+  };
+
+  private onStats = (e: CustomEvent<Partial<HudStats>>): void => {
+    this.stats = { ...this.stats, ...e.detail };
+  };
+
+  private onRecord = (e: CustomEvent<"best" | "bestAll">): void => {
+    this.pulse = { value: e.detail, n: ++this.pulses };
+  };
+
+  /** What fills the map's box: a page, the game surface, or a loading line. */
+  private body() {
     if (this.error)
       return html`<div class="loading">Erreur de chargement des données : ${this.error}</div>`;
     if (!this.ready) return html`<div class="loading">Chargement de la carte…</div>`;
+    // The game draws over the map; every other screen hides it behind a backdrop.
+    if (this.inGame) return this.router.outlet();
+    return html`<div class="overlay">${this.router.outlet()}</div>`;
+  }
+
+  override render() {
     return html`
-      <div class="overlay" style=${this.inGame ? "display:none" : ""}>${this.router.outlet()}</div>
+      <gq-hud
+        .session=${this.session}
+        .stats=${this.stats}
+        .activeNav=${this.activeNav}
+        .pulse=${this.pulse}
+        @gq-switch=${this.onSwitch}
+        @gq-logout=${this.onLogout}
+      ></gq-hud>
+      <main
+        @gq-session-changed=${this.onSessionChanged}
+        @gq-stats=${this.onStats}
+        @gq-record=${this.onRecord}
+      >
+        <slot></slot>
+        ${this.body()}
+      </main>
     `;
   }
 }

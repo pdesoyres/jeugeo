@@ -1,18 +1,30 @@
 // The live question card as a Lit component: the "Cliquez sur…" label, the
 // target (a country/city name, or a flag image in flags mode), the remaining
-// lives, and the per-turn feedback line. It subscribes to the prompt/game stores
-// (see core/stores.ts) and re-renders itself; `flash()` pulses the card border on
-// a correct/wrong answer. Sits in the same spot as <gq-recap>; the $cards store
-// decides which one shows (via the `hidden` attribute).
-import { css, html, LitElement, nothing } from "lit";
-import { customElement } from "lit/decorators.js";
-import { MultiStoreController } from "@nanostores/lit";
-import { $cards, $game, $gameTick, $prompt } from "../core/stores.ts";
+// lives, and the per-turn feedback line. Every one of them is a property, set by
+// the page that owns the game surface (<gq-play>) — this card holds nothing and
+// knows nothing of the game behind it. The border pulse on a correct/wrong
+// answer arrives the same way, as a token: an animation replays on a *change*,
+// so the same tone twice in a row still has to look different from here.
+import { css, html, LitElement, nothing, type PropertyValues } from "lit";
+import { customElement, property } from "lit/decorators.js";
+import type { FeedbackKind } from "../core/types.ts";
+import type { Pulse } from "../../core/types.ts";
 import { cartouche } from "./cartouche.ts";
 
 @customElement("gq-prompt")
 export class GqPrompt extends LitElement {
-  private stores = new MultiStoreController(this, [$prompt, $game, $gameTick, $cards]);
+  /** The instruction line ("Cliquez sur"…). */
+  @property() label = "";
+  /** The name to find — empty in flags mode, which shows {@link flagUrl} instead. */
+  @property() target = "";
+  @property() flagUrl = "";
+  @property({ type: Number }) lives = 0;
+  /** Total tries allowed on a question; 0 draws no lives row at all (place modes). */
+  @property({ type: Number }) maxLives = 0;
+  @property() feedback = "";
+  @property() feedbackKind: FeedbackKind = "";
+  /** Pulse the card border: green ("good"), red ("bad"), or null to clear it. */
+  @property({ attribute: false }) flash: Pulse<"good" | "bad" | null> | null = null;
 
   static override styles = [
     cartouche,
@@ -112,41 +124,30 @@ export class GqPrompt extends LitElement {
     `,
   ];
 
-  /** Pulse the card border green (good) or red (bad); restarts if already running. */
-  flash(kind: "good" | "bad"): void {
-    this.clearFlash();
-    void this.offsetWidth; // reflow so the animation restarts
-    this.classList.add(kind === "good" ? "flash-good" : "flash-bad");
-  }
-
-  /** Remove any in-progress flash (on a fresh turn). */
-  clearFlash(): void {
+  // A new token restarts the pulse, even for the same tone as last time.
+  protected override updated(changed: PropertyValues<this>): void {
+    if (!changed.has("flash")) return;
     this.classList.remove("flash-good", "flash-bad");
-  }
-
-  // Shown only while the live prompt is the active cartouche card.
-  protected override willUpdate(): void {
-    this.hidden = $cards.get() !== "prompt";
+    if (!this.flash?.value) return;
+    void this.offsetWidth; // reflow so the animation restarts
+    this.classList.add(this.flash.value === "good" ? "flash-good" : "flash-bad");
   }
 
   override render() {
-    const [{ label, targetName, flagUrl, feedback, feedbackKind }, game] = this.stores.values;
-    const lives = game?.lives ?? 0;
-    const maxLives = game?.maxLives ?? 0;
     return html`
-      <div class="label">${label}</div>
-      ${flagUrl
-        ? html`<img class="flag" src=${flagUrl} alt="Drapeau à trouver" />`
-        : html`<div class="country-name">${targetName}</div>`}
-      ${maxLives > 0
+      <div class="label">${this.label}</div>
+      ${this.flagUrl
+        ? html`<img class="flag" src=${this.flagUrl} alt="Drapeau à trouver" />`
+        : html`<div class="country-name">${this.target}</div>`}
+      ${this.maxLives > 0
         ? html`<div class="lives">
             ${Array.from(
-              { length: maxLives },
-              (_v, i) => html`<div class="life ${i < lives ? "" : "lost"}"></div>`,
+              { length: this.maxLives },
+              (_v, i) => html`<div class="life ${i < this.lives ? "" : "lost"}"></div>`,
             )}
           </div>`
         : nothing}
-      <div class="feedback ${feedbackKind}">${feedback}</div>
+      <div class="feedback ${this.feedbackKind}">${this.feedback}</div>
     `;
   }
 }

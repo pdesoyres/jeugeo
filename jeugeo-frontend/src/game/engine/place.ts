@@ -1,11 +1,10 @@
 // "Place the city" mode: a France backdrop and a locate-by-click turn loop that
 // scores each guess by distance and speed. Its own map + result rendering (d3).
 import { geoMercator, geoPath, pointer } from "d3";
-import { apiRecords } from "../core/api.ts";
+import { apiRecords } from "../../core/api.ts";
 import { FR_BBOX, PAD, PAD_TOP } from "../core/constants.ts";
 import type { FeedbackKind } from "../core/types.ts";
-import { ctx, svg } from "../core/context.ts";
-import { $ } from "../lib/dom.ts";
+import { ctx, mapBox, svg } from "../core/context.ts";
 import { bboxPoints, computePlaceScore, fmtDist, haversine, shuffle } from "../lib/geo.ts";
 import {
   flashPrompt,
@@ -19,14 +18,13 @@ import {
   startTimer,
   stopTimer,
   updateStats,
-} from "./ui.ts";
+} from "./events.ts";
 import { MODES } from "../data/modes.ts";
 import { showEndScreen } from "./end.ts";
 import type { City, Zone } from "../core/types.ts";
 
 export async function setupPlaceGame(modeKey: string, basemap: Zone[]): Promise<void> {
   const my = ctx.runToken;
-  ctx.inGame = true;
   const mode = MODES[modeKey]!;
   const cities = mode.cities!;
   const order = shuffle(cities.map((_c, i) => i));
@@ -73,10 +71,10 @@ export async function setupPlaceGame(modeKey: string, basemap: Zone[]): Promise<
 }
 
 export function drawPlaceMap(basemap: Zone[]): void {
-  const main = $("main");
-  const W = main.clientWidth,
-    H = main.clientHeight;
-  svg.style("display", "block").attr("viewBox", `0 0 ${W} ${H}`);
+  // Shown first, then measured: a hidden svg has no box.
+  svg.style("display", "block");
+  const { W, H } = mapBox();
+  svg.attr("viewBox", `0 0 ${W} ${H}`);
   svg.selectAll("*").remove();
   svg.on(".dots", null); // shed any click-mode handlers
   ctx.g = svg.append("g");

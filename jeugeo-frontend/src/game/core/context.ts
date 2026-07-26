@@ -4,7 +4,6 @@
 // generic, so we use one permissive alias rather than threading four type
 // parameters everywhere.
 import { select, type Selection } from "d3";
-import { $game, setGame } from "./stores.ts";
 import type { GameState, Zone } from "./types.ts";
 
 // oxlint-disable-next-line typescript/no-explicit-any
@@ -21,31 +20,37 @@ export interface Ctx {
   labelPos: Record<number, [number, number]>;
   /** feats index -> [x, y] screen position of its capital (capitals mode). */
   capPos: Record<number, [number, number]>;
-  /** Bumped on every screen (re)entry, to cancel a pending countdown. */
+  /**
+   * Bumped when a game starts or is left. Every deferred step of the turn loop
+   * captures it and gives up if it no longer matches — which is how a countdown,
+   * a pause between two questions or an in-flight fetch stops mattering.
+   */
   runToken: number;
-  /** True while a game is running (the overlay is hidden) — drives resize redraws. */
-  inGame: boolean;
 }
 
-// The rendering/runtime plumbing lives here; the game *domain* lives in the
-// {@link $game} store. `state` is a thin accessor onto that store so the turn
-// loop can keep reading/mutating `ctx.state` while the store stays the source of
-// truth. Mutating its fields is in-place (call `notifyGame()` after); assigning
-// `ctx.state` swaps the game (a fresh one, or null to clear).
+// The game object keeps a *stable identity* for a whole game, so the turn loop
+// can hold a `const s = ctx.state` and mutate its fields (score, idx, lives…)
+// freely. Nothing subscribes to it: what the screen shows is announced by
+// engine/events.ts, which reads the numbers out of here as it goes.
 export const ctx: Ctx = {
   allFeatures: null,
   g: null,
+  state: null,
   labelPos: {},
   capPos: {},
   runToken: 0,
-  inGame: false,
-  get state(): GameState | null {
-    return $game.get();
-  },
-  set state(value: GameState | null) {
-    setGame(value);
-  },
 };
 
 /** The map's root <svg> selection (the element exists in the static HTML). */
 export const svg: D3Selection = select("#map");
+
+/**
+ * The box the map fills, in CSS pixels. The <svg> stays in light DOM (d3 owns
+ * it) and is slotted into the shell's <main>, so measuring the element itself —
+ * rather than looking its container up by selector — keeps working wherever the
+ * shell puts it. Only meaningful once the map is shown: a hidden svg measures 0.
+ */
+export function mapBox(): { W: number; H: number } {
+  const { width, height } = (svg.node() as SVGSVGElement).getBoundingClientRect();
+  return { W: width, H: height };
+}

@@ -4,11 +4,11 @@
 import { css, html, LitElement, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
-import { apiLeaderboard } from "../game/core/api.ts";
-import { toastError } from "../game/core/errors.ts";
-import { navigate, paths } from "../game/core/router.ts";
-import { currentProfileName } from "../game/core/session.ts";
-import type { LeaderboardEntry } from "../game/core/types.ts";
+import { apiLeaderboard } from "../core/api.ts";
+import { toastError } from "../core/errors.ts";
+import { navigate, paths } from "../core/router.ts";
+import { currentProfileName } from "../core/session.ts";
+import type { LeaderboardEntry } from "../core/types.ts";
 import "../design-system/components/gq-message.ts";
 import "./components/gq-mode-filter.ts";
 import "./components/gq-page.ts";

@@ -11,7 +11,7 @@ import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
 import { fields } from "../design-system/styles/controls.ts";
-import { apiProviders } from "../game/core/api.ts";
+import { apiProviders } from "../core/api.ts";
 import {
   type Failure,
   type FieldMap,
@@ -19,22 +19,17 @@ import {
   formError,
   reportFailure,
   takeUrlOutcome,
-} from "../game/core/errors.ts";
-import {
-  emailError,
-  MIN_PASSWORD,
-  passwordError,
-  profileNameError,
-} from "../game/core/validation.ts";
-import { renderPlayerChip } from "../game/engine/ui.ts";
-import { navigate, paths } from "../game/core/router.ts";
+} from "../core/errors.ts";
+import { emailError, MIN_PASSWORD, passwordError, profileNameError } from "../core/validation.ts";
+import { emit } from "../lib/dom.ts";
+import { navigate, paths } from "../core/router.ts";
 import {
   hasProfile,
   login as doLogin,
   needsEmail,
   register as doRegister,
-} from "../game/core/session.ts";
-import type { AuthProvider } from "../game/core/types.ts";
+} from "../core/session.ts";
+import type { AuthProvider } from "../core/types.ts";
 import { cardText } from "./components/gq-card.ts";
 import { fieldValue } from "../design-system/components/gq-input.ts";
 import "../design-system/components/gq-button.ts";
@@ -116,7 +111,7 @@ export class GqAuth extends LitElement {
     try {
       if (register) await doRegister(identifier, password, profileName);
       else await doLogin(identifier, password);
-      renderPlayerChip();
+      emit(this, "gq-session-changed");
       // A legacy account still owes us an e-mail; an account with several profiles
       // still has to say who is playing.
       navigate(needsEmail() ? paths.claimEmail : hasProfile() ? paths.menu : paths.profiles);

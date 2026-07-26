@@ -4,8 +4,8 @@
 import { css, html, LitElement } from "lit";
 import { customElement } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
-import { toastError } from "../game/core/errors.ts";
-import { currentProfileName, getOptions, setOptions } from "../game/core/session.ts";
+import { toastError } from "../core/errors.ts";
+import { currentProfileName, getOptions, setOptions } from "../core/session.ts";
 import "../design-system/components/gq-segmented.ts";
 import "../design-system/components/gq-toggle.ts";
 import "./components/gq-page.ts";

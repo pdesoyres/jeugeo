@@ -22,8 +22,7 @@ import {
   RIVER_NEAR,
   RIVER_STEP,
 } from "../core/constants.ts";
-import { ctx, type D3Selection, svg } from "../core/context.ts";
-import { $ } from "../lib/dom.ts";
+import { ctx, type D3Selection, mapBox, svg } from "../core/context.ts";
 import { bboxPoints, centroidPx, inBox } from "../lib/geo.ts";
 import { clearFlashLabel, flashCountryLabel } from "./labels.ts";
 import { MODES, modeCache } from "../data/modes.ts";
@@ -37,11 +36,17 @@ export function marks(i: number): D3Selection {
   return svg.selectAll("[data-i='" + i + "']");
 }
 
+/** Toggle a class on a d3 selection for `ms`, then remove it (the wrong-click blink). */
+export function flash(sel: D3Selection, cls: string, ms: number): void {
+  sel.classed(cls, true);
+  setTimeout(() => sel.classed(cls, false), ms);
+}
+
 export function drawMap(feats: Zone[], continentKey: string): void {
-  const main = $("main");
-  const W = main.clientWidth,
-    H = main.clientHeight;
-  svg.style("display", "block").attr("viewBox", `0 0 ${W} ${H}`);
+  // Shown first, then measured: a hidden svg has no box.
+  svg.style("display", "block");
+  const { W, H } = mapBox();
+  svg.attr("viewBox", `0 0 ${W} ${H}`);
   svg.selectAll("*").remove();
   svg.on(".place", null).classed("place-mode", false); // shed any place-mode handler
   ctx.labelPos = {};

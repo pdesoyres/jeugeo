@@ -1,23 +1,39 @@
 // The top HUD as a Lit component: the title, the player/nav chips, and the live
-// stat readouts. It subscribes to the game/HUD/session stores (see core/stores.ts)
-// and re-renders itself. Everything that changes page is a link — the title, the
-// primary nav, two of the profile menu's entries — so the app has nothing to wire
-// for them; what is left emits an event (switching profile, signing out). The two
-// record readouts pulse via `pulse()` (a purely visual effect the game flow calls
-// directly through engine/ui.ts).
-import { css, html, LitElement, nothing } from "lit";
-import { customElement, query, state } from "lit/decorators.js";
-import { MultiStoreController } from "@nanostores/lit";
+// stat readouts. It reads nothing and computes nothing — the shell hands it the
+// session, the readouts (already formatted) and which nav tab is current.
+// Everything that changes page is a link — the title, the primary nav, two of the
+// profile menu's entries — so the app has nothing to wire for them; what is left
+// emits an event (switching profile, signing out). A new personal/world best
+// pulses its readout, which arrives as a token: a change is what replays an
+// animation, so the same record twice still has to look different from here.
+import { css, html, LitElement, nothing, type PropertyValues } from "lit";
+import { customElement, property, query, state } from "lit/decorators.js";
 import { paths } from "../core/router.ts";
-import { $game, $gameTick, $hud, $session } from "../core/stores.ts";
-import "../../design-system/components/gq-button.ts";
+import { emit } from "../lib/dom.ts";
+import {
+  EMPTY_STATS,
+  type ActiveNav,
+  type HudStats,
+  type Pulse,
+  type SessionView,
+} from "../core/types.ts";
+import "../design-system/components/gq-button.ts";
 
 @customElement("gq-hud")
 export class GqHud extends LitElement {
-  // Re-render whenever the game (score/progress), the HUD readouts (records,
-  // timer, label, active tab) or the profile switcher change. $gameTick fires on
-  // the turn loop's in-place mutations to the game (score, idx…).
-  private stores = new MultiStoreController(this, [$game, $gameTick, $hud, $session]);
+  /** Who is playing, and who else could (the profile switcher). */
+  @property({ attribute: false }) session: SessionView = {
+    name: null,
+    profiles: [],
+    currentId: null,
+  };
+  /** The readouts, formatted: progress, score, timer, records. */
+  @property({ attribute: false }) stats: HudStats = EMPTY_STATS;
+  /** Which primary-nav tab is the current page (underlined), if any. */
+  @property({ attribute: false }) activeNav: ActiveNav | null = null;
+  /** Pulse a record readout; null clears whatever is running. */
+  @property({ attribute: false }) pulse: Pulse<"best" | "bestAll"> | null = null;
+
   @state() private menuOpen = false;
 
   @query("#stat-best") private bestEl!: HTMLElement | null;
@@ -227,34 +243,28 @@ export class GqHud extends LitElement {
     if (this.menuOpen && e.key === "Escape") this.menuOpen = false;
   };
 
-  private emit(name: string, detail?: unknown): void {
-    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-  }
-
   private pickProfile(id: string): void {
     this.menuOpen = false;
-    if (id !== $session.get().currentId) this.emit("gq-switch", id);
+    if (id !== this.session.currentId) emit(this, "gq-switch", id);
   }
 
-  /** Restart the pulse animation on a record readout when a new best is set. */
-  pulse(which: "best" | "bestAll"): void {
-    const el = which === "best" ? this.bestEl : this.bestAllEl;
-    if (!el) return; // not rendered yet
-    el.classList.remove("record");
-    void el.offsetWidth; // reflow so the animation restarts
-    el.classList.add("record");
-  }
-
-  /** Clear both record highlights (on a fresh game / menu). */
-  clearPulses(): void {
+  // A new token restarts the pulse on a record readout; null clears both (a
+  // fresh game, or back to the menu).
+  protected override updated(changed: PropertyValues<this>): void {
+    if (!changed.has("pulse")) return;
     this.bestEl?.classList.remove("record");
     this.bestAllEl?.classList.remove("record");
+    if (!this.pulse) return;
+    const el = this.pulse.value === "best" ? this.bestEl : this.bestAllEl;
+    if (!el) return; // the readouts only exist once somebody is playing
+    void el.offsetWidth; // reflow so the animation restarts
+    el.classList.add("record");
   }
 
   /** The profiles of the signed-in account: pick who plays, or manage the account.
    *  Its entries are `menuitem`s of the menu, links or buttons underneath. */
   private renderProfileMenu() {
-    const { profiles, currentId } = $session.get();
+    const { profiles, currentId } = this.session;
     const close = (): void => void (this.menuOpen = false);
     return html`
       <div class="account-menu" role="menu">
@@ -294,7 +304,7 @@ export class GqHud extends LitElement {
           control-role="menuitem"
           @click=${() => {
             close();
-            this.emit("gq-logout");
+            emit(this, "gq-logout");
           }}
         >
           🚪 Se déconnecter
@@ -304,9 +314,8 @@ export class GqHud extends LitElement {
   }
 
   override render() {
-    const [game, , hud, session] = this.stores.values;
     // No profile playing (login / claim-email / profile picker): only the title.
-    if (!session.name) {
+    if (!this.session.name) {
       return html`<header>
         <h1>
           <img class="logo" src="/logo-mark.svg" alt="" aria-hidden="true" />
@@ -314,11 +323,8 @@ export class GqHud extends LitElement {
         </h1>
       </header>`;
     }
-    const progress = game
-      ? `${Math.min(game.idx + 1, game.order.length)}/${game.order.length}`
-      : "0/0";
-    const score = game ? String(game.score) : "0";
-    const { progressLabel, timer, best, bestAll, activeNav } = hud;
+    const { progress, progressLabel, score, timer, best, bestAll } = this.stats;
+    const activeNav = this.activeNav;
     return html`
       <header>
         <gq-button class="home" href=${paths.menu} title="Retour au menu">
@@ -380,7 +386,8 @@ export class GqHud extends LitElement {
             aria-expanded=${this.menuOpen}
             @click=${() => (this.menuOpen = !this.menuOpen)}
           >
-            <span class="avatar">👤</span><span>${session.name}</span><span class="caret">▾</span>
+            <span class="avatar">👤</span><span>${this.session.name}</span
+            ><span class="caret">▾</span>
           </button>
           ${this.menuOpen ? this.renderProfileMenu() : nothing}
         </div>

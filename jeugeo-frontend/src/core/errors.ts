@@ -16,7 +16,7 @@
 //
 // A screen states the first case by naming, per code, the field it belongs to;
 // everything else follows from the code alone.
-import { toast } from "../../design-system/components/gq-toast.ts";
+import { toast } from "../design-system/components/gq-toast.ts";
 import { ApiError } from "./api.ts";
 import type { AuthProvider } from "./types.ts";
 

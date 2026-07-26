@@ -6,7 +6,7 @@
 // carrying the new state as its detail.
 //
 // Named <gq-toggle> and not <gq-switch> because `gq-switch` is already the event
-// the header fires to switch profile (see game/app.ts).
+// the header fires to switch profile (see components/gq-hud.ts).
 import { css, html, LitElement } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { base } from "../styles/base.ts";

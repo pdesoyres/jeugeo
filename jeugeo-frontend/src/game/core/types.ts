@@ -1,6 +1,11 @@
-// Shared types for the GéoQuizz game modules. GeoJSON.* comes from the global
-// namespace declared by @types/geojson.
+// Types for the GéoQuizz game modules: the map features they quiz on, the modes
+// that frame them, the game in progress, and what the surface drawn over the map
+// shows. GeoJSON.* comes from the global namespace declared by @types/geojson.
+//
+// The few shapes shared with the rest of the app come from core/types.ts — what
+// a finished round stores, what a leaderboard row is, what the header reads.
 import type { GeoProjection } from "d3";
+import type { LeaderboardEntry, RoundData } from "../../core/types.ts";
 
 /** Longitude/latitude bounding box: [[west, south], [east, north]]. */
 export type BBox = [[number, number], [number, number]];
@@ -113,106 +118,31 @@ export interface Mode {
   continent?: string;
 }
 
-/** Raw outcome of one round, stored so any stat can be recomputed later. */
-export interface RoundData {
-  code: string | null;
-  name: string;
-  found: boolean;
-  attempts?: number; // click-the-shape modes
-  distKm?: number; // place modes
-  timeMs: number;
-  points: number;
+/** Which cartouche card the game surface shows: the live prompt, or the recap. */
+export type Cards = "none" | "prompt" | "recap";
+
+/** What the live question card (<gq-prompt>) shows. */
+export interface PromptView {
+  /** The instruction line ("Cliquez sur"…). */
+  label: string;
+  /** The name to find (empty in flags mode, which shows an image instead). */
+  target: string;
+  flagUrl: string;
+  lives: number;
+  maxLives: number;
+  feedback: string;
+  feedbackKind: FeedbackKind;
 }
 
-/** Per-profile game options. */
-export interface Options {
-  attempts: number;
-  lockSolved: boolean;
-}
-
-/** A player inside an account: the display name (unique base-wide) and its options. */
-export interface Profile {
-  id: string;
-  name: string;
-  options: Options;
-}
-
-/** The signed-in account: credentials only, no display name. */
-export interface Account {
-  /** null while a pre-e-mail account hasn't claimed one yet. */
-  email: string | null;
-  /** The old pseudo of a not-yet-migrated account (null once the e-mail is claimed). */
-  legacyLogin: string | null;
-}
-
-/** A way of signing into an account. The password is one of them. */
-export type AuthProvider = "password" | "google" | "github";
-
-/** One sign-in method as the account screen shows it (no secret, no identity id). */
-export interface AuthMethod {
-  provider: AuthProvider;
-  /** A handle or an address, as the provider gave it. Purely for display. */
-  label: string | null;
-  email: string | null;
-  /** ISO date. */
-  addedAt: string;
-}
-
-/** Everything the "sign-in methods" section of the account screen needs. */
-export interface AuthMethodsPayload {
-  methods: AuthMethod[];
-  /** False on the last remaining method: removing it would lock the account out. */
-  canRemove: boolean;
-  /** Whether the last authentication is recent enough to change any of this. */
-  fresh: boolean;
-  /** Configured providers not linked yet — the "＋ Link …" buttons to offer. */
-  linkable: AuthProvider[];
-}
-
-/** Which external providers this server can sign people in with. */
-export interface ProvidersPayload {
-  providers: AuthProvider[];
-}
-
-/** The session as the API sees it: one account, its profiles, and who is playing. */
-export interface SessionPayload {
-  account: Account | null;
-  profiles: Profile[];
-  currentProfileId: string | null;
-}
-
-/** A finished game, as stored/returned by the API (owned by a profile). */
-export interface Game {
-  id: string;
-  date: number; // epoch ms
-  continent: string; // mode key
-  kind: string;
-  score: number;
-  found: number;
-  total: number;
-  perfect: number;
-  wrong: number;
-  avgTimeMs: number;
-  avgDistKm: number | null;
-  durationMs: number;
-  rounds: RoundData[];
-}
-
-/** One row of a leaderboard: a profile's best value on a mode (or efficiency). */
-export interface LeaderboardEntry {
-  name: string;
-  value: number;
-  games: number;
-}
-
-/** Which primary-nav tab is the current page (the underlined one), or null. */
-export type ActiveNav = "menu" | "rank" | "stats" | "options";
-
-/** One row of the profile switcher in the header. */
-export interface ProfileEntry {
-  id: string;
-  name: string;
-}
+export const EMPTY_PROMPT: PromptView = {
+  label: "",
+  target: "",
+  flagUrl: "",
+  lives: 0,
+  maxLives: 0,
+  feedback: "",
+  feedbackKind: "",
+};
 
 /** Feedback tone on the question card: colours the message (empty = neutral/hidden). */
 export type FeedbackKind = "good" | "bad" | "warn" | "";
@@ -237,12 +167,6 @@ export interface RecapData {
   me: string;
   /** The mode key, carried in the replay/stats events so the app can route. */
   continent: string;
-}
-
-/** Personal + world best score on a mode, for the header readouts. */
-export interface Records {
-  best: number;
-  bestAll: number;
 }
 
 /** Live state of the game in progress. Place-only fields are optional. */

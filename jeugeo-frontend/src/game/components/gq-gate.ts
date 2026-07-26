@@ -1,19 +1,18 @@
 // The start gate as a Lit component: a full-surface overlay showing the
 // "Commencer" button, then the 3…2…1 countdown. The turn loop (engine/play.ts)
-// owns the countdown timing and drives it through the $gate store (open + count);
-// this component subscribes and re-renders. Pressing the button emits a bubbling
-// `gq-start` event. Each new count value is a fresh element (via keyed), so the
-// pop animation restarts on its own.
+// owns the countdown timing; the page passes each value down as `count`, and
+// pressing the button emits a bubbling `gq-start` event back. Each new count
+// value is a fresh element (via keyed), so the pop animation restarts on its own.
 import { css, html, LitElement } from "lit";
-import { customElement } from "lit/decorators.js";
+import { customElement, property } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
-import { StoreController } from "@nanostores/lit";
-import { $gate } from "../core/stores.ts";
+import { emit } from "../../lib/dom.ts";
 import "../../design-system/components/gq-button.ts";
 
 @customElement("gq-gate")
 export class GqGate extends LitElement {
-  private gate = new StoreController(this, $gate);
+  /** The countdown value to show ("3", "2", "1", "Partez !"); empty = the start button. */
+  @property() count = "";
 
   static override styles = css`
     :host {
@@ -25,9 +24,6 @@ export class GqGate extends LitElement {
       justify-content: center;
       background: rgba(7, 26, 32, 0.5);
       backdrop-filter: blur(2px);
-    }
-    :host([hidden]) {
-      display: none;
     }
     .gate-btn::part(control) {
       font-size: 17px;
@@ -82,20 +78,11 @@ export class GqGate extends LitElement {
     }
   `;
 
-  // Shown only while the gate is open (start button, then countdown).
-  protected override willUpdate(): void {
-    this.hidden = !this.gate.value.open;
-  }
-
   override render() {
-    const count = this.gate.value.count;
+    const count = this.count;
     // A fresh keyed element per count value replays the pop animation.
     if (count) return keyed(count, html`<div class="gate-count">${count}</div>`);
-    return html`<gq-button
-      class="gate-btn"
-      @click=${() =>
-        this.dispatchEvent(new CustomEvent("gq-start", { bubbles: true, composed: true }))}
-    >
+    return html`<gq-button class="gate-btn" @click=${() => emit(this, "gq-start")}>
       ▶ Commencer
     </gq-button>`;
   }

@@ -1,14 +1,13 @@
 // The click-the-shape turn loop: start a game, run the start gate + countdown,
 // then serve zones one at a time and score each click. Place modes branch out to
 // place.ts; both share the HUD, the end screen and the persisted records.
-import { apiRecords } from "../core/api.ts";
+import { apiRecords } from "../../core/api.ts";
 import { playBeep } from "../lib/audio.ts";
 import { capitalFor } from "../data/capitals.ts";
-import { ctx } from "../core/context.ts";
+import { ctx, svg } from "../core/context.ts";
 import { flagUrlFor } from "../data/flags.ts";
 import { computePoints, shuffle } from "../lib/geo.ts";
 import {
-  flash,
   flashPrompt,
   hideCards,
   hideGate,
@@ -25,18 +24,30 @@ import {
   startTimer,
   stopTimer,
   updateStats,
-} from "./ui.ts";
+} from "./events.ts";
 import { clearFlashLabel, flashCountryLabel } from "./labels.ts";
-import { drawMap, marks, placeCapital } from "./map.ts";
+import { drawMap, flash, marks, placeCapital } from "./map.ts";
 import { getModeFeatures, MODES, modeCache, nameFnFor } from "../data/modes.ts";
 import { nextPlace, setupPlaceGame } from "./place.ts";
 import { showEndScreen } from "./end.ts";
-import { getOptions } from "../core/session.ts";
+import { getOptions } from "../../core/session.ts";
 import type { Zone } from "../core/types.ts";
+
+/**
+ * Put the game surface away: the play page leaving the screen. Bumping the run
+ * token is what actually stops the game — every deferred step (the countdown,
+ * the pause between two questions, an in-flight fetch) checks it before touching
+ * anything, so none of them can fire into a screen that has moved on.
+ */
+export function leaveGame(): void {
+  ctx.runToken++;
+  stopTimer();
+  ctx.state = null;
+  svg.style("display", "none");
+}
 
 export function startGame(modeKey: string): void {
   ctx.runToken++;
-  ctx.inGame = true;
   const my = ctx.runToken;
   // "Place the city" modes use a France backdrop (the regions geojson) and a
   // completely different turn loop — branch out before the click-the-shape setup.

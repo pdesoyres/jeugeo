@@ -1,6 +1,6 @@
 /* What is left of the game's global styles: the d3 map, which lives in light DOM
-   because d3 owns it, and the celebrations canvas. Imported once from main.ts,
-   after the design-system stylesheet (tokens + reset + base).
+   because d3 owns it, and the celebrations canvas. Imported once from game.ts,
+   itself imported after the design-system stylesheet (tokens + reset + base).
 
    Everything else is inside a component's shadow DOM — the HUD, the toolbar, the
    question cartouche (prompt + recap), the gate, and every routed page under

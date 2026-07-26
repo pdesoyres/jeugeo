@@ -6,7 +6,7 @@ import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
 import { fields } from "../design-system/styles/controls.ts";
-import { apiProviders } from "../game/core/api.ts";
+import { apiProviders } from "../core/api.ts";
 import {
   type Failure,
   type FieldMap,
@@ -14,12 +14,12 @@ import {
   formError,
   reportFailure,
   takeUrlOutcome,
-} from "../game/core/errors.ts";
-import { emailError } from "../game/core/validation.ts";
-import { renderPlayerChip } from "../game/engine/ui.ts";
-import { navigate, paths } from "../game/core/router.ts";
-import { claimEmail, currentAccount, hasProfile, logout } from "../game/core/session.ts";
-import type { AuthProvider } from "../game/core/types.ts";
+} from "../core/errors.ts";
+import { emailError } from "../core/validation.ts";
+import { emit } from "../lib/dom.ts";
+import { navigate, paths } from "../core/router.ts";
+import { claimEmail, currentAccount, hasProfile, logout } from "../core/session.ts";
+import type { AuthProvider } from "../core/types.ts";
 import { cardText } from "./components/gq-card.ts";
 import { fieldValue } from "../design-system/components/gq-input.ts";
 import "../design-system/components/gq-button.ts";
@@ -60,7 +60,7 @@ export class GqClaimEmail extends LitElement {
     this.failure = null;
     try {
       await claimEmail(email);
-      renderPlayerChip();
+      emit(this, "gq-session-changed");
       navigate(hasProfile() ? paths.menu : paths.profiles);
     } catch (err) {
       this.failure = reportFailure(err, CLAIM_FIELDS);
@@ -71,7 +71,7 @@ export class GqClaimEmail extends LitElement {
 
   private async doLogout(): Promise<void> {
     await logout();
-    renderPlayerChip();
+    emit(this, "gq-session-changed");
     navigate(paths.login);
   }
 
