@@ -35,12 +35,17 @@ import "./components/gq-provider-buttons.ts";
 /** The one field there is, so the one thing the API can refuse is about it. */
 const CLAIM_FIELDS: FieldMap = { email_taken: "email" };
 
+/** The two round-trips this screen can start. */
+type Job = "claim" | "logout";
+
 @customElement("gq-claim-email")
 export class GqClaimEmail extends LitElement {
   static override styles = [base, fields, cardText];
 
   @state() private failure: Failure | null = null;
-  @state() private busy = false;
+  /** What is in flight, or null. One at a time: the control that started it spins,
+   *  the others stop answering. */
+  @state() private busy: Job | null = null;
   @state() private providers: AuthProvider[] = [];
 
   override async connectedCallback(): Promise<void> {
@@ -61,7 +66,7 @@ export class GqClaimEmail extends LitElement {
     const badEmail = emailError(email);
     if (badEmail) return void (this.failure = { field: "email", message: badEmail });
 
-    this.busy = true;
+    this.busy = "claim";
     this.failure = null;
     try {
       await setEmail(email);
@@ -72,12 +77,17 @@ export class GqClaimEmail extends LitElement {
     } catch (err) {
       this.failure = reportFailure(err, CLAIM_FIELDS);
     } finally {
-      this.busy = false;
+      this.busy = null;
     }
   }
 
   private async doLogout(): Promise<void> {
-    await logout();
+    this.busy = "logout";
+    try {
+      await logout();
+    } finally {
+      this.busy = null;
+    }
     emit(this, "gq-session-changed");
     navigate(paths.login);
   }
@@ -105,8 +115,13 @@ export class GqClaimEmail extends LitElement {
           ${formError(this.failure)
             ? html`<gq-message>${formError(this.failure)}</gq-message>`
             : nothing}
-          <gq-button variant="primary" type="submit" ?disabled=${this.busy}>
-            ${this.busy ? "…" : "M'envoyer le lien de confirmation"}
+          <gq-button
+            variant="primary"
+            type="submit"
+            ?loading=${this.busy === "claim"}
+            ?disabled=${this.busy !== null}
+          >
+            M'envoyer le lien de confirmation
           </gq-button>
         </form>
         <gq-provider-buttons
@@ -124,7 +139,13 @@ export class GqClaimEmail extends LitElement {
           Rien n'est perdu : <b>${pseudo}</b> devient votre premier profil, avec toutes ses parties
           et ses records. Vous pourrez ajouter d'autres profils ensuite, un par joueur.
         </p>
-        <gq-link @click=${() => void this.doLogout()}>Se déconnecter</gq-link>
+        <gq-link
+          ?loading=${this.busy === "logout"}
+          ?disabled=${this.busy !== null}
+          @click=${() => void this.doLogout()}
+        >
+          Se déconnecter
+        </gq-link>
       </gq-card>
     `;
   }

@@ -37,6 +37,7 @@ import {
   type Pulse,
   type SessionView,
 } from "../core/types.ts";
+import "../design-system/components/gq-loading.ts";
 import "./gq-hud.ts";
 // The pages (registered as a side effect of importing them). They are the only
 // components tied to the router, and the only reason this file names them.
@@ -103,7 +104,9 @@ export class GqApp extends LitElement {
       .overlay > * {
         margin: auto;
       }
-      .loading {
+      /* The map's box before there is a map: what the world data is waited for in,
+         and what a failure to load it is said in. */
+      .centred {
         position: absolute;
         inset: 0;
         display: flex;
@@ -125,6 +128,13 @@ export class GqApp extends LitElement {
   @state() private activeNav: ActiveNav | null = null;
   @state() private pulse: Pulse<"best" | "bestAll"> | null = null;
   private pulses = 0;
+  /**
+   * A round-trip the header started — switching profile, signing out. Both close the
+   * menu they were clicked in and end in a navigation, so without this the app would
+   * simply sit there: the control that was clicked is gone, and the screen it leads
+   * to is not in yet. The chip carries it instead, being what survives both.
+   */
+  @state() private hudBusy = false;
 
   /** The stages the route being shown admits — what {@link revalidate} re-checks. */
   private allowed: Stage[] = [];
@@ -380,10 +390,13 @@ export class GqApp extends LitElement {
   // toastError() says so and, for a guard's refusal, routes where the ladder says.
   private onSwitch = (e: CustomEvent<string>): void => {
     void (async () => {
+      this.hudBusy = true;
       try {
         await selectProfile(e.detail);
       } catch (err) {
         return toastError(err);
+      } finally {
+        this.hudBusy = false;
       }
       this.readSession();
       if (location.pathname === paths.menu) reloadRoute();
@@ -396,10 +409,13 @@ export class GqApp extends LitElement {
   // so — announcing the login screen we are not on would be a lie.
   private onLogout = (): void => {
     void (async () => {
+      this.hudBusy = true;
       try {
         await logout();
       } catch (err) {
         return toastError(err);
+      } finally {
+        this.hudBusy = false;
       }
       this.readSession();
       navigate(paths.login);
@@ -417,8 +433,11 @@ export class GqApp extends LitElement {
   /** What fills the map's box: a page, the game surface, or a loading line. */
   private body() {
     if (this.error)
-      return html`<div class="loading">Erreur de chargement des données : ${this.error}</div>`;
-    if (!this.ready) return html`<div class="loading">Chargement de la carte…</div>`;
+      return html`<div class="centred">Erreur de chargement des données : ${this.error}</div>`;
+    if (!this.ready)
+      return html`<div class="centred">
+        <gq-loading>Chargement de la carte…</gq-loading>
+      </div>`;
     // The game draws over the map; every other screen hides it behind a backdrop.
     if (this.inGame) return this.router.outlet();
     return html`<div class="overlay">${this.router.outlet()}</div>`;
@@ -431,6 +450,7 @@ export class GqApp extends LitElement {
         .stats=${this.stats}
         .activeNav=${this.activeNav}
         .pulse=${this.pulse}
+        ?busy=${this.hudBusy}
         @gq-switch=${this.onSwitch}
         @gq-logout=${this.onLogout}
       ></gq-hud>

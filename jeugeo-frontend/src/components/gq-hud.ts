@@ -18,6 +18,7 @@ import {
   type SessionView,
 } from "../core/types.ts";
 import "../design-system/components/gq-button.ts";
+import "../design-system/components/gq-spinner.ts";
 
 @customElement("gq-hud")
 export class GqHud extends LitElement {
@@ -33,6 +34,12 @@ export class GqHud extends LitElement {
   @property({ attribute: false }) activeNav: ActiveNav | null = null;
   /** Pulse a record readout; null clears whatever is running. */
   @property({ attribute: false }) pulse: Pulse<"best" | "bestAll"> | null = null;
+  /**
+   * The shell is waiting on the server for something started here: switching
+   * profile, signing out. Both leave through the menu closing, so the chip is what
+   * says it — see <gq-app>.
+   */
+  @property({ type: Boolean }) busy = false;
 
   @state() private menuOpen = false;
 
@@ -179,6 +186,12 @@ export class GqHud extends LitElement {
     .chip .caret {
       color: var(--muted);
       font-size: 11px;
+    }
+    /* The spinner takes the caret's place: the chip keeps its width, and what it
+       replaces is the one thing there is no point clicking mid-switch. */
+    .chip gq-spinner {
+      color: var(--accent);
+      font-size: 13px;
     }
     .stats {
       display: flex;
@@ -384,10 +397,12 @@ export class GqHud extends LitElement {
             title="Changer de profil"
             aria-haspopup="menu"
             aria-expanded=${this.menuOpen}
+            aria-busy=${this.busy}
             @click=${() => (this.menuOpen = !this.menuOpen)}
           >
-            <span class="avatar">👤</span><span>${this.session.name}</span
-            ><span class="caret">▾</span>
+            <span class="avatar">👤</span><span>${this.session.name}</span>${this.busy
+              ? html`<gq-spinner></gq-spinner>`
+              : html`<span class="caret">▾</span>`}
           </button>
           ${this.menuOpen ? this.renderProfileMenu() : nothing}
         </div>

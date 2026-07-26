@@ -15,6 +15,7 @@ import { modeLabel, scopeOf } from "../game/data/modes.ts";
 import { navigate, paths } from "../core/router.ts";
 import { currentProfileName } from "../core/session.ts";
 import type { LeaderboardEntry } from "../core/types.ts";
+import "../design-system/components/gq-loading.ts";
 import "../design-system/components/gq-message.ts";
 import "./components/gq-mode-filter.ts";
 import "./components/gq-page.ts";
@@ -103,7 +104,9 @@ export class GqLeaderboard extends LitElement {
     const fmt = (v: number): string => (cross ? Math.round(v) + "%" : Math.round(v) + " pts");
 
     let body;
-    if (this.board === null) body = html`<gq-message kind="empty">Chargement…</gq-message>`;
+    // null is "not in yet", an empty array is "nobody has played this": the second
+    // is a sentence about the ranking, the first only means we have not got it.
+    if (this.board === null) body = html`<gq-loading>Chargement du classement…</gq-loading>`;
     else if (this.board.length === 0)
       body = html`<gq-message kind="empty">
         Aucun score enregistré${scopeOf(filter)}.<br />Lancez une partie !

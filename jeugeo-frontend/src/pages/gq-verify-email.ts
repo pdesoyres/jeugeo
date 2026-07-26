@@ -44,6 +44,13 @@ import "./components/gq-provider-buttons.ts";
 /** The correction form has one field, so what the API can refuse is about it. */
 const EMAIL_FIELDS: FieldMap = { email_taken: "email" };
 
+/**
+ * The round-trips this screen can start. It holds *which* one rather than merely
+ * that there is one, because it offers four buttons and a spinner on the wrong one
+ * would answer a question nobody asked.
+ */
+type Job = "recheck" | "resend" | "correct" | "logout";
+
 @customElement("gq-verify-email")
 export class GqVerifyEmail extends LitElement {
   static override styles = [
@@ -70,7 +77,8 @@ export class GqVerifyEmail extends LitElement {
 
   @state() private failure: Failure | null = null;
   @state() private notice: string | null = null;
-  @state() private busy = false;
+  /** What is in flight, or null — one at a time (see {@link Job}). */
+  @state() private busy: Job | null = null;
   /** Whether the "wrong address" form is unfolded. Closed is the common case. */
   @state() private correcting = false;
   @state() private providers: AuthProvider[] = [];
@@ -90,7 +98,7 @@ export class GqVerifyEmail extends LitElement {
   }
 
   private async resend(): Promise<void> {
-    this.busy = true;
+    this.busy = "resend";
     this.failure = null;
     this.notice = null;
     try {
@@ -99,7 +107,7 @@ export class GqVerifyEmail extends LitElement {
     } catch (err) {
       this.failure = reportFailure(err);
     } finally {
-      this.busy = false;
+      this.busy = null;
     }
   }
 
@@ -110,7 +118,7 @@ export class GqVerifyEmail extends LitElement {
     const bad = emailError(email);
     if (bad) return void (this.failure = { field: "email", message: bad });
 
-    this.busy = true;
+    this.busy = "correct";
     this.failure = null;
     this.notice = null;
     try {
@@ -121,7 +129,7 @@ export class GqVerifyEmail extends LitElement {
     } catch (err) {
       this.failure = reportFailure(err, EMAIL_FIELDS);
     } finally {
-      this.busy = false;
+      this.busy = null;
     }
   }
 
@@ -131,11 +139,11 @@ export class GqVerifyEmail extends LitElement {
    * the address is unproved.
    */
   private async recheck(): Promise<void> {
-    this.busy = true;
+    this.busy = "recheck";
     // loadSession() reports nothing: a probe that fails reads as signed out, and
     // the ladder then says so itself. Wherever it lands is the honest answer.
     await loadSession();
-    this.busy = false;
+    this.busy = null;
     emit(this, "gq-session-changed");
     const next = stagePath();
     if (next === paths.verifyEmail) toast("Cette adresse n'est pas encore confirmée.", "error");
@@ -143,7 +151,12 @@ export class GqVerifyEmail extends LitElement {
   }
 
   private async doLogout(): Promise<void> {
-    await logout();
+    this.busy = "logout";
+    try {
+      await logout();
+    } finally {
+      this.busy = null;
+    }
     emit(this, "gq-session-changed");
     navigate(paths.login);
   }
@@ -151,6 +164,8 @@ export class GqVerifyEmail extends LitElement {
   override render() {
     const address = pendingEmail() ?? "";
     const message = formError(this.failure);
+    // One round-trip at a time: whatever is not the one running stops answering.
+    const waiting = this.busy !== null;
     return html`
       <gq-card>
         <h2>Vérifiez votre boîte mail</h2>
@@ -162,10 +177,19 @@ export class GqVerifyEmail extends LitElement {
         ${message ? html`<gq-message>${message}</gq-message>` : nothing}
         ${this.notice ? html`<gq-message kind="notice">${this.notice}</gq-message>` : nothing}
         <div class="actions">
-          <gq-button variant="primary" ?disabled=${this.busy} @click=${() => void this.recheck()}>
+          <gq-button
+            variant="primary"
+            ?loading=${this.busy === "recheck"}
+            ?disabled=${waiting}
+            @click=${() => void this.recheck()}
+          >
             J'ai confirmé mon adresse
           </gq-button>
-          <gq-button ?disabled=${this.busy} @click=${() => void this.resend()}>
+          <gq-button
+            ?loading=${this.busy === "resend"}
+            ?disabled=${waiting}
+            @click=${() => void this.resend()}
+          >
             Renvoyer l'e-mail
           </gq-button>
         </div>
@@ -186,8 +210,13 @@ export class GqVerifyEmail extends LitElement {
                   .error=${fieldError(this.failure, "email")}
                   autofocus
                 ></gq-input>
-                <gq-button variant="primary" type="submit" ?disabled=${this.busy}>
-                  ${this.busy ? "…" : "Envoyer le lien à cette adresse"}
+                <gq-button
+                  variant="primary"
+                  type="submit"
+                  ?loading=${this.busy === "correct"}
+                  ?disabled=${waiting}
+                >
+                  Envoyer le lien à cette adresse
                 </gq-button>
               </form>
             `
@@ -205,7 +234,13 @@ export class GqVerifyEmail extends LitElement {
             deviendra celle de votre compte et vous entrerez tout de suite.
           </p>
         </gq-provider-buttons>
-        <gq-link @click=${() => void this.doLogout()}>Se déconnecter</gq-link>
+        <gq-link
+          ?loading=${this.busy === "logout"}
+          ?disabled=${waiting}
+          @click=${() => void this.doLogout()}
+        >
+          Se déconnecter
+        </gq-link>
       </gq-card>
     `;
   }

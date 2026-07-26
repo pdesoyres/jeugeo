@@ -27,6 +27,7 @@ import { cardText } from "./components/gq-card.ts";
 import { fieldValue } from "../design-system/components/gq-input.ts";
 import "../design-system/components/gq-button.ts";
 import "../design-system/components/gq-link.ts";
+import "../design-system/components/gq-loading.ts";
 import "../design-system/components/gq-message.ts";
 import "./components/gq-provider-buttons.ts";
 
@@ -99,7 +100,9 @@ export class GqConfirm extends LitElement {
   }
 
   override render() {
-    if (this.methods === null) return html`<gq-card><p>Chargement…</p></gq-card>`;
+    // Which ways of confirming to offer is not known until the methods are in, so
+    // the card has nothing to draw yet — not an empty one, a waiting one.
+    if (this.methods === null) return html`<gq-card><gq-loading></gq-loading></gq-card>`;
     const idps = this.linkedIdps();
     return html`
       <gq-card>
@@ -120,8 +123,8 @@ export class GqConfirm extends LitElement {
                   .error=${fieldError(this.failure, "password")}
                   autofocus
                 ></gq-input>
-                <gq-button variant="primary" type="submit" ?disabled=${this.busy}>
-                  ${this.busy ? "…" : "Confirmer"}
+                <gq-button variant="primary" type="submit" ?loading=${this.busy}>
+                  Confirmer
                 </gq-button>
               </form>
             `

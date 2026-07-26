@@ -15,6 +15,7 @@ import { modeLabel, scopeOf } from "../game/data/modes.ts";
 import { navigate, paths } from "../core/router.ts";
 import { currentProfileName } from "../core/session.ts";
 import type { Game } from "../core/types.ts";
+import "../design-system/components/gq-loading.ts";
 import "../design-system/components/gq-message.ts";
 import "./components/gq-mode-filter.ts";
 import "./components/gq-page.ts";
@@ -128,8 +129,10 @@ export class GqStats extends LitElement {
 
   override render() {
     const filter = this.mode;
+    // The filter is drawn either way (see page()); only the figures are missing, and
+    // "aucune partie enregistrée" is not what is true yet.
     if (this.games === null)
-      return this.page(html`<gq-message kind="empty">Chargement…</gq-message>`);
+      return this.page(html`<gq-loading>Chargement des parties…</gq-loading>`);
 
     // "all" keeps everything; a mode key keeps itself; a group key keeps the
     // modes under it — which, mode keys being hierarchical, is a prefix test.

@@ -20,10 +20,15 @@
 // everything visual belongs to the part — padding included, so that the hit area
 // is exactly what you see. A screen with a look of its own writes
 // `gq-button::part(control) { … }` instead of styling a <button> it owns.
-import { css, html, LitElement, type CSSResultGroup } from "lit";
+//
+// Waiting is the control's business too, through `loading`: it is the control that
+// was clicked, so it is the control that has to say the click was heard (see
+// gq-spinner.ts, and the rule in CLAUDE.md).
+import { css, html, LitElement, nothing, type CSSResultGroup } from "lit";
 import { property } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { base } from "../styles/base.ts";
+import "./gq-spinner.ts";
 
 export class GqControl extends LitElement {
   /** Form-associated so that `type="submit"` can find its form (see below). */
@@ -35,6 +40,16 @@ export class GqControl extends LitElement {
   @property() type: "button" | "submit" = "button";
   /** An `<a>` has no disabled state, so a disabled control is always a button. */
   @property({ type: Boolean, reflect: true }) disabled = false;
+  /**
+   * The round-trip this control started is still in flight: it shows a spinner
+   * beside its label, and stops answering until the answer is in — one click on
+   * "Créer le compte" must not become two accounts. Reflected, so a screen can
+   * dress the waiting control (`gq-button[loading]::part(control) { … }`).
+   *
+   * The label stays: it is what says *what* is being waited for, which a spinner
+   * standing in its place would take away.
+   */
+  @property({ type: Boolean, reflect: true }) loading = false;
   /** Leaves the app (the OAuth round-trip): the router has to let the click go. */
   @property({ type: Boolean }) external = false;
   /** This link points at the page being shown. */
@@ -75,12 +90,22 @@ export class GqControl extends LitElement {
       .control:disabled {
         cursor: default;
       }
+      /* The gap only exists while there is a spinner to separate from the label,
+         so a control that never waits is laid out exactly as before. */
+      :host([loading]) .control {
+        gap: 0.55em;
+      }
     `,
   ];
 
   /** The classes the subclass dresses the control with (its look). */
   protected get controlClass(): string {
     return "";
+  }
+
+  /** Both states in which the control stops answering: told to, or already busy. */
+  private get inactive(): boolean {
+    return this.disabled || this.loading;
   }
 
   // ---- submitting the form it sits in ----
@@ -109,7 +134,7 @@ export class GqControl extends LitElement {
 
   private onFormKeydown = (e: KeyboardEvent): void => {
     if (e.key !== "Enter" || e.isComposing || e.defaultPrevented) return;
-    if (this.type !== "submit" || this.disabled) return;
+    if (this.type !== "submit" || this.inactive) return;
     const form = this.internals.form;
     if (!form) return;
     // Only a single-line field submits on Enter: in a <textarea> the key writes a
@@ -134,7 +159,7 @@ export class GqControl extends LitElement {
   }
 
   private onClick = (): void => {
-    if (this.type === "submit" && !this.disabled) this.internals.form?.requestSubmit();
+    if (this.type === "submit" && !this.inactive) this.internals.form?.requestSubmit();
   };
 
   override willUpdate(): void {
@@ -149,7 +174,13 @@ export class GqControl extends LitElement {
     const cls = `control ${this.controlClass}`;
     const role = this.controlRole ?? undefined;
     const current = this.current ? "page" : undefined;
-    return this.href && !this.disabled
+    // Written once for both branches, though only the button can be reached while
+    // loading: a control that waits stops answering, and a control that does not
+    // answer is a button, exactly as a disabled one is.
+    const content = html`${this.loading
+        ? html`<gq-spinner part="spinner"></gq-spinner>`
+        : nothing}<slot></slot>`;
+    return this.href && !this.inactive
       ? html`<a
           class=${cls}
           part="control"
@@ -157,18 +188,19 @@ export class GqControl extends LitElement {
           rel=${ifDefined(this.external ? "external" : undefined)}
           role=${ifDefined(role)}
           aria-current=${ifDefined(current)}
-          ><slot></slot
-        ></a>`
+          >${content}</a
+        >`
       : html`<button
           class=${cls}
           part="control"
           type="button"
-          ?disabled=${this.disabled}
+          ?disabled=${this.inactive}
+          aria-busy=${ifDefined(this.loading ? "true" : undefined)}
           role=${ifDefined(role)}
           aria-current=${ifDefined(current)}
           @click=${this.onClick}
         >
-          <slot></slot>
+          ${content}
         </button>`;
   }
 }

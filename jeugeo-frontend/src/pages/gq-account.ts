@@ -48,6 +48,7 @@ import type { AuthMethodsPayload, AuthProvider } from "../core/types.ts";
 import { fieldValue, type GqInput } from "../design-system/components/gq-input.ts";
 import "../design-system/components/gq-button.ts";
 import "../design-system/components/gq-link.ts";
+import "../design-system/components/gq-loading.ts";
 import "../design-system/components/gq-message.ts";
 import "../design-system/components/gq-tabs.ts";
 import "./components/gq-page.ts";
@@ -75,6 +76,24 @@ type ErrorSlot = "page" | "new-profile" | "password" | `rename:${string}`;
 
 /** A failure, and the form of this page it is about. */
 type SlotFailure = Failure & { at: ErrorSlot };
+
+/**
+ * A round-trip this page can have in flight. It names *which* one, not merely that
+ * there is one: this page draws a dozen controls that each start a different call —
+ * one "Retirer" per sign-in method, one "Supprimer" per profile — and a spinner is
+ * only an answer when it appears on the control that was clicked.
+ *
+ * One at a time, which is why `run()` holds a single job rather than a set: the
+ * control running says so, every other one stops answering. Two overlapping calls
+ * would also leave this field describing whichever finished last.
+ */
+type Job =
+  | "new-profile"
+  | "password"
+  | "delete-account"
+  | `rename:${string}`
+  | `delete-profile:${string}`
+  | `unlink:${AuthProvider}`;
 
 /** Named here rather than left to the general copy: it says what did *not* happen. */
 const WRONG_CURRENT_PASSWORD = "Mot de passe actuel incorrect.";
@@ -226,6 +245,8 @@ export class GqAccount extends LitElement {
   @state() private editing: string | null = null;
   /** The one failure showing, with the form it belongs to; null when all is well. */
   @state() private failure: SlotFailure | null = null;
+  /** The round-trip in flight, or null (see {@link Job}). */
+  @state() private job: Job | null = null;
   /** Success line, e.g. after coming back from a link flow. */
   @state() private notice: string | null = null;
   /** null until the methods have loaded — and after a load that failed. */
@@ -317,17 +338,29 @@ export class GqAccount extends LitElement {
     this.failure = { at, field, message };
   }
 
+  /** Whether anything is in flight — what makes every other control stand still. */
+  private get waiting(): boolean {
+    return this.job !== null;
+  }
+
   /**
-   * Run a session mutation, refresh the header, and place whatever it refuses:
-   * under the field `blame` names, else in the form `at` names, else — for
-   * anything general — in a toast, which leaves this page with nothing to show.
+   * Run a session mutation as the named `job`, refresh the header, and place
+   * whatever it refuses: under the field `blame` names, else in the form `at` names,
+   * else — for anything general — in a toast, which leaves this page with nothing to
+   * show.
+   *
+   * Being the one door every mutation of this page goes through, it is also the one
+   * place that knows something is being waited for: `job` is what the control that
+   * started it reads to say so.
    */
   private async run(
+    job: Job,
     action: () => Promise<void>,
     at: ErrorSlot = "page",
     blame: FieldMap = {},
   ): Promise<boolean> {
     this.failure = null;
+    this.job = job;
     try {
       await action();
       emit(this, "gq-session-changed");
@@ -341,6 +374,8 @@ export class GqAccount extends LitElement {
       const failure = reportFailure(err, blame);
       this.failure = failure && { ...failure, at };
       return false;
+    } finally {
+      this.job = null;
     }
   }
 
@@ -370,7 +405,7 @@ export class GqAccount extends LitElement {
     if (!confirm(`Retirer « ${label} » de vos modes de connexion ?`)) return;
     this.notice = null;
     if (
-      await this.run(async () => {
+      await this.run(`unlink:${provider}`, async () => {
         this.auth = await apiUnlinkMethod(provider);
       })
     )
@@ -403,6 +438,7 @@ export class GqAccount extends LitElement {
     this.notice = null;
     if (
       await this.run(
+        "password",
         async () => {
           this.auth = setting
             ? await apiSetPassword(password)
@@ -427,7 +463,8 @@ export class GqAccount extends LitElement {
           title=${canRemove
             ? "Retirer ce mode de connexion"
             : "Un compte garde au moins un mode de connexion"}
-          ?disabled=${!canRemove}
+          ?loading=${this.job === `unlink:${provider}`}
+          ?disabled=${!canRemove || this.waiting}
           @click=${() => void this.doUnlink(provider)}
         >
           🗑 Retirer
@@ -476,10 +513,12 @@ export class GqAccount extends LitElement {
         ></gq-input>
         ${this.renderError("password")}
         <div class="form-actions">
-          <gq-button variant="primary" type="submit">
+          <gq-button variant="primary" type="submit" ?loading=${this.job === "password"}>
             ${setting ? "Définir le mot de passe" : "Changer le mot de passe"}
           </gq-button>
-          <gq-link @click=${() => this.openPasswordForm(null)}>Annuler</gq-link>
+          <gq-link ?disabled=${this.waiting} @click=${() => this.openPasswordForm(null)}>
+            Annuler
+          </gq-link>
         </div>
       </form>
     `;
@@ -487,10 +526,14 @@ export class GqAccount extends LitElement {
 
   private renderConnections() {
     const auth = this.auth;
+    // `auth` is null both before the methods arrive and after a load that failed —
+    // two different things to say, and only one of them is a wait.
     if (!auth)
-      return html`<gq-message kind="empty">
-        ${this.methodsLoaded ? "Impossible de charger vos modes de connexion." : "Chargement…"}
-      </gq-message>`;
+      return this.methodsLoaded
+        ? html`<gq-message kind="empty">
+            Impossible de charger vos modes de connexion.
+          </gq-message>`
+        : html`<gq-loading></gq-loading>`;
     const hasPassword = auth.methods.some((m) => m.provider === "password");
     return html`
       <p class="hint">
@@ -532,7 +575,7 @@ export class GqAccount extends LitElement {
   private async doDeleteProfile(id: string, name: string): Promise<void> {
     if (!confirm(`Supprimer le profil « ${name} » et toutes ses parties ? Action irréversible.`))
       return;
-    if (!(await this.run(() => deleteProfile(id)))) return;
+    if (!(await this.run(`delete-profile:${id}`, () => deleteProfile(id)))) return;
     // Deleting the profile that was playing leaves the session without one.
     if (!hasProfile()) navigate(paths.profiles);
   }
@@ -550,7 +593,8 @@ export class GqAccount extends LitElement {
     const name = fieldValue(e.target as HTMLFormElement, "name").trim();
     const badName = profileNameError(name);
     if (badName) return this.fail(at, "name", badName);
-    if (await this.run(() => renameProfile(id, name), at, PROFILE_FIELDS)) this.editing = null;
+    if (await this.run(`rename:${id}`, () => renameProfile(id, name), at, PROFILE_FIELDS))
+      this.editing = null;
   }
 
   private async submitNew(e: Event): Promise<void> {
@@ -559,7 +603,7 @@ export class GqAccount extends LitElement {
     const badName = profileNameError(name);
     if (badName) return this.fail("new-profile", "name", badName);
     // a new profile takes over: go play as it
-    if (await this.run(() => createProfile(name), "new-profile", PROFILE_FIELDS))
+    if (await this.run("new-profile", () => createProfile(name), "new-profile", PROFILE_FIELDS))
       navigate(paths.menu);
   }
 
@@ -576,8 +620,10 @@ export class GqAccount extends LitElement {
             .error=${this.errorFor(`rename:${id}`, "name")}
             autofocus
           ></gq-input>
-          <gq-link type="submit">Enregistrer</gq-link>
-          <gq-link @click=${() => this.startRename(null)}>Annuler</gq-link>
+          <gq-link type="submit" ?loading=${this.job === `rename:${id}`}>Enregistrer</gq-link>
+          <gq-link ?disabled=${this.waiting} @click=${() => this.startRename(null)}>
+            Annuler
+          </gq-link>
           ${this.renderError(`rename:${id}`)}
         </form>
       `;
@@ -587,11 +633,14 @@ export class GqAccount extends LitElement {
         <span class="profile-avatar">👤</span>
         <span class="profile-name">${name}</span>
         ${active ? html`<span class="tick">✓</span>` : nothing}
-        <gq-link title="Renommer" @click=${() => this.startRename(id)}>✏️ Renommer</gq-link>
+        <gq-link title="Renommer" ?disabled=${this.waiting} @click=${() => this.startRename(id)}>
+          ✏️ Renommer
+        </gq-link>
         <gq-link
           danger
           title=${alone ? "Un compte garde au moins un profil" : "Supprimer ce profil"}
-          ?disabled=${alone}
+          ?loading=${this.job === `delete-profile:${id}`}
+          ?disabled=${alone || this.waiting}
           @click=${() => void this.doDeleteProfile(id, name)}
         >
           🗑 Supprimer
@@ -621,7 +670,9 @@ export class GqAccount extends LitElement {
           .error=${this.errorFor("new-profile", "name")}
         ></gq-input>
         ${this.renderError("new-profile")}
-        <gq-button variant="primary" type="submit">Créer le profil</gq-button>
+        <gq-button variant="primary" type="submit" ?loading=${this.job === "new-profile"}>
+          Créer le profil
+        </gq-button>
       </form>
     `;
   }
@@ -630,7 +681,7 @@ export class GqAccount extends LitElement {
 
   private async doDelete(): Promise<void> {
     if (!confirm("Supprimer votre compte, tous ses profils et toutes leurs parties ?")) return;
-    if (!(await this.run(deleteAccount))) return;
+    if (!(await this.run("delete-account", deleteAccount))) return;
     navigate(isAuthed() ? paths.menu : paths.login);
   }
 
@@ -643,7 +694,11 @@ export class GqAccount extends LitElement {
         profil${profiles.length > 1 ? "s" : ""} et toutes leurs parties, records et options. Les
         scores disparaissent du classement. Cette action est définitive.
       </p>
-      <gq-button variant="destructive" @click=${() => void this.doDelete()}>
+      <gq-button
+        variant="destructive"
+        ?loading=${this.job === "delete-account"}
+        @click=${() => void this.doDelete()}
+      >
         🗑 Supprimer mon compte et toutes les parties
       </gq-button>
     `;

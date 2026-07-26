@@ -274,7 +274,8 @@ knows nothing of this game: the tokens + reset (a global stylesheet — custom
 properties are what crosses a shadow boundary), `styles/base.ts` and
 `styles/controls.ts` (shared `css` modules, the pattern `cartouche.ts` set), and
 the primitives with behaviour of their own (`<gq-input>`, `<gq-combobox>`,
-`<gq-message>`, `<gq-toast>`, `<gq-tabs>`, `<gq-toggle>`, `<gq-segmented>`), plus the two controls
+`<gq-message>`, `<gq-toast>`, `<gq-tabs>`, `<gq-toggle>`, `<gq-segmented>`, `<gq-spinner>`,
+`<gq-loading>`), plus the two controls
 everything clicks through: `<gq-button>` (looks like a button) and `<gq-link>` (looks like a link).
 Both render an `<a>` the moment they are given an `href` and a `<button>`
 otherwise — **anything that changes page takes an href**, never a `@click` that
@@ -369,6 +370,51 @@ disappears mid-sentence and its close button can never be reached by keyboard.
 
 What is left global under `game/styles` is the d3 map (d3 owns that DOM) and the
 celebrations canvas.
+
+### Saying that we are waiting
+
+Every round-trip is a moment where the app knows something the visitor does not, and
+the counterpart of the rule above decides where that is said. It turns on **what the
+visitor was looking at when the wait began**:
+
+- **an action** — a click, a submit → **on the control that started it**, through
+  `loading` on `<gq-button>` / `<gq-link>` (see `design-system/components/control.ts`).
+  It draws a `<gq-spinner>` beside its label and stops answering, since one click on
+  "Créer le compte" must not become two accounts. **The label stays**: it is what says
+  _what_ is being waited for, and `busy ? "…" : "Créer le compte"` threw that away;
+- **a screen** — content asked for on the way in → **`<gq-loading>`, in the place the
+  content will fill**. Which is why a list is drawn from `null` and not from an empty
+  array: `<gq-message kind="empty">` says "aucun score enregistré", and saying that
+  while the scores are merely still in flight is a lie the visitor acts on;
+- **a save nobody is waiting for** — a game reaching `end.ts`, a record being read →
+  **nothing at all**. The screen is already drawn and correct; only the failure speaks,
+  through a toast.
+
+Two rules keep the first two honest:
+
+- **A screen holds _which_ round-trip is in flight, never merely that one is.** A
+  spinner is an answer to a click, so it has to appear on the control that was clicked
+  — `<gq-account>` alone draws a "Retirer" per sign-in method and a "Supprimer" per
+  profile. Hence the `Job` union those pages carry (`` `unlink:${provider}` ``,
+  `` `pick:${id}` ``) instead of a boolean, and hence `run()` in `<gq-account>` taking
+  the job as its first argument: being the one door every mutation goes through, it is
+  the one place that can know. **One at a time** — the control running says so, every
+  other one stops answering, which is also what keeps a single field from ending up
+  describing whichever call finished last.
+- **`<gq-loading>` waits a quarter of a second before showing itself.** A round-trip
+  answered in 80 ms would otherwise flash a spinner, and a flash reads as a glitch —
+  worse than no feedback. It is an `animation-delay`, not a timer: the element exists
+  for exactly the length of the wait, so CSS already knows what a timer would have to
+  be told. A control does the opposite and shows its spinner at once — the click has to
+  be acknowledged on the spot.
+
+The header is the one place where neither shape fits: switching profile and signing out
+both close the menu they were clicked in and end in a navigation, so the control that
+was clicked is gone before the answer lands. `<gq-app>` passes `busy` to `<gq-hud>`, and
+the profile chip — what survives both — carries the spinner in place of its caret.
+
+`prefers-reduced-motion` cannot simply stop a spinner the way it stops the record pulse:
+the movement is the whole of what it says. `<gq-spinner>` steps instead of sweeping.
 
 ## Common commands
 

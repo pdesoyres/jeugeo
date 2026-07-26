@@ -54,6 +54,7 @@ export class GqAuth extends LitElement {
   @state() private failure: Failure | null = null;
   /** Good news arriving by URL: an activation link followed on another device. */
   @state() private notice: string | null = null;
+  /** The round-trip is in flight: the button it started from says so. */
   @state() private busy = false;
   /** External providers this server offers; empty when none is configured. */
   @state() private providers: AuthProvider[] = [];
@@ -163,8 +164,8 @@ export class GqAuth extends LitElement {
                 .error=${fieldError(this.failure, "profileName")}
               ></gq-input>`}
           ${message ? html`<gq-message>${message}</gq-message>` : nothing}
-          <gq-button variant="primary" type="submit" ?disabled=${this.busy}>
-            ${this.busy ? "…" : isLogin ? "Se connecter" : "Créer le compte"}
+          <gq-button variant="primary" type="submit" ?loading=${this.busy}>
+            ${isLogin ? "Se connecter" : "Créer le compte"}
           </gq-button>
         </form>
         <gq-provider-buttons

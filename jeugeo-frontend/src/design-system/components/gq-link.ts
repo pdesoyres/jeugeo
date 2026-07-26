@@ -33,6 +33,12 @@ export class GqLink extends GqControl {
       .link:disabled {
         opacity: 0.45;
       }
+      /* A link that waits stops answering like a disabled one, but it is the one
+         thing on the screen still happening: it keeps its colour, where the links
+         beside it fade. */
+      :host([loading]) .link:disabled {
+        opacity: 1;
+      }
       /* After :hover on purpose — a destructive action keeps its colour throughout. */
       .link.danger,
       .link.danger:hover {

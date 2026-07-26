@@ -35,6 +35,13 @@ import "../design-system/components/gq-message.ts";
 /** Creating a profile has one field, and one way of being refused that names it. */
 const NEW_PROFILE_FIELDS: FieldMap = { profile_name_taken: "name" };
 
+/**
+ * What this screen can be waiting on: the profile being picked (there is one tile
+ * per profile, and only the one clicked should say it was heard), or the creation
+ * of a new one.
+ */
+type Job = `pick:${string}` | "new-profile";
+
 @customElement("gq-profiles")
 export class GqProfiles extends LitElement {
   static override styles = [
@@ -79,9 +86,24 @@ export class GqProfiles extends LitElement {
       .profile[disabled]::part(control) {
         opacity: 0.6;
       }
+      /* The tile being picked is the one thing on this screen still happening: it
+         keeps its full colour while the others fade. */
+      .profile[loading]::part(control) {
+        opacity: 1;
+      }
       .avatar {
         font-size: 26px;
         line-height: 1;
+      }
+      /* A tile is a column — avatar over name — so the spinner the control draws
+         before its label would land above the avatar, three rows deep. It stands in
+         for the avatar instead: same place, same size, and the name still says which
+         profile is being opened. */
+      .profile[loading] .avatar {
+        display: none;
+      }
+      .profile[loading]::part(spinner) {
+        font-size: 24px;
       }
       .name {
         overflow-wrap: anywhere;
@@ -91,7 +113,8 @@ export class GqProfiles extends LitElement {
 
   @state() private adding = false;
   @state() private failure: Failure | null = null;
-  @state() private busy = false;
+  /** What is in flight, or null — one at a time (see {@link Job}). */
+  @state() private busy: Job | null = null;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -125,7 +148,7 @@ export class GqProfiles extends LitElement {
   // Picking is a click on a tile, not a form: there is no field to blame and no
   // form to put a line under, so whatever goes wrong is said in a toast.
   private async pick(id: string): Promise<void> {
-    this.busy = true;
+    this.busy = `pick:${id}`;
     try {
       await selectProfile(id);
       emit(this, "gq-session-changed");
@@ -133,7 +156,7 @@ export class GqProfiles extends LitElement {
     } catch (err) {
       toastError(err);
     } finally {
-      this.busy = false;
+      this.busy = null;
     }
   }
 
@@ -143,7 +166,7 @@ export class GqProfiles extends LitElement {
     const badName = profileNameError(name);
     if (badName) return void (this.failure = { field: "name", message: badName });
 
-    this.busy = true;
+    this.busy = "new-profile";
     this.failure = null;
     try {
       await createProfile(name);
@@ -152,7 +175,7 @@ export class GqProfiles extends LitElement {
     } catch (err) {
       this.failure = reportFailure(err, NEW_PROFILE_FIELDS);
     } finally {
-      this.busy = false;
+      this.busy = null;
     }
   }
 
@@ -182,7 +205,8 @@ export class GqProfiles extends LitElement {
             (p) => html`
               <gq-button
                 class="profile"
-                ?disabled=${this.busy}
+                ?loading=${this.busy === `pick:${p.id}`}
+                ?disabled=${this.busy !== null}
                 @click=${() => void this.pick(p.id)}
               >
                 <span class="avatar">👤</span><span class="name">${p.name}</span>
@@ -201,8 +225,13 @@ export class GqProfiles extends LitElement {
                   .error=${fieldError(this.failure, "name")}
                   autofocus
                 ></gq-input>
-                <gq-button variant="primary" type="submit" ?disabled=${this.busy}>
-                  ${this.busy ? "…" : "Créer le profil"}
+                <gq-button
+                  variant="primary"
+                  type="submit"
+                  ?loading=${this.busy === "new-profile"}
+                  ?disabled=${this.busy !== null}
+                >
+                  Créer le profil
                 </gq-button>
               </form>
             `
