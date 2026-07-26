@@ -167,7 +167,7 @@ export class GqRecap extends LitElement {
         <gq-button class="go" @click=${() => emit(this, "gq-replay", continent)}>
           ↻ Rejouer
         </gq-button>
-        <gq-button href=${paths.menu}>≡ Continent</gq-button>
+        <gq-button href=${paths.menu}>≡ Nouvelle partie</gq-button>
         <gq-button href=${paths.stats(continent)}>📊 Stats</gq-button>
       </div>
     `;
