@@ -57,7 +57,70 @@ const configSchema = {
       "MUST be set to a long random string in production.",
     tags: ["auth"],
   },
+  PUBLIC_BASE_URL: {
+    schema: z.url().default("https://localhost:5173"),
+    documentation:
+      "Public origin of the app. Used only to build the OAuth redirect_uri, which " +
+      "must match the provider console character for character. Every other " +
+      "redirection is a relative path, so nothing else depends on this.",
+    tags: ["auth"],
+  },
+  GOOGLE_CLIENT_ID: {
+    schema: z.string().min(1).optional(),
+    documentation:
+      "Google OAuth client id (Cloud Console > Credentials > OAuth client ID, type " +
+      "Web application). Google sign-in is enabled only when both halves are set.",
+    tags: ["auth"],
+  },
+  GOOGLE_CLIENT_SECRET: {
+    schema: z.string().min(1).optional(),
+    secret: true,
+    documentation: "Google OAuth client secret. Enables Google sign-in together with its id.",
+    tags: ["auth"],
+  },
+  GITHUB_CLIENT_ID: {
+    schema: z.string().min(1).optional(),
+    documentation:
+      "GitHub OAuth app client id (Settings > Developer settings > OAuth Apps). One " +
+      "callback URL per app, so dev and production need two apps.",
+    tags: ["auth"],
+  },
+  GITHUB_CLIENT_SECRET: {
+    schema: z.string().min(1).optional(),
+    secret: true,
+    documentation: "GitHub OAuth app client secret. Enables GitHub sign-in together with its id.",
+    tags: ["auth"],
+  },
+  AUTH_REAUTH_MAX_AGE_S: {
+    schema: z.coerce.number().int().min(10).default(900),
+    documentation:
+      "How long an authentication stays 'fresh' (seconds). Sensitive operations " +
+      "(linking/removing a sign-in method, changing the password, deleting the " +
+      "account) ask to confirm your identity past this window. Set it to 10 in dev " +
+      "to exercise the step-up path.",
+    tags: ["auth"],
+  },
+  COOKIE_SECURE: {
+    schema: z.stringbool().default(true),
+    documentation:
+      "Whether cookies are Secure (and `__Host-` prefixed). Set to false ONLY for " +
+      "dev over plain http — the prefix is invalid without Secure, so it is dropped " +
+      "everywhere at once. Fallback if the Google console refuses an https localhost " +
+      "redirect URI.",
+    tags: ["auth"],
+  },
 };
+
+/** Client credentials of one OAuth provider, present only when both halves are configured. */
+export interface OAuthCreds {
+  id: string;
+  secret: string;
+}
+
+/** Both halves or nothing: this is the single place where "provider enabled" is decided. */
+function oauthCreds(id: string | undefined, secret: string | undefined): OAuthCreds | null {
+  return id && secret ? { id, secret } : null;
+}
 
 export interface AppConfig {
   log: {
@@ -68,6 +131,13 @@ export interface AppConfig {
   };
   auth: {
     sessionSecret: string;
+    /** Public origin, without a trailing slash. Only used to build the OAuth redirect_uri. */
+    publicBaseUrl: string;
+    reauthMaxAgeS: number;
+    cookieSecure: boolean;
+    /** null when the provider isn't configured: the routes and buttons then don't exist. */
+    google: OAuthCreds | null;
+    github: OAuthCreds | null;
   };
   /**
    * Human-readable dump of every resolved value, with `secret` options masked.
@@ -101,6 +171,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     },
     auth: {
       sessionSecret: resolved.get("SESSION_SECRET"),
+      // Trailing slashes would produce a double slash in the redirect_uri, which
+      // the providers compare byte for byte.
+      publicBaseUrl: resolved.get("PUBLIC_BASE_URL").replace(/\/+$/, ""),
+      reauthMaxAgeS: resolved.get("AUTH_REAUTH_MAX_AGE_S"),
+      cookieSecure: resolved.get("COOKIE_SECURE"),
+      google: oauthCreds(resolved.get("GOOGLE_CLIENT_ID"), resolved.get("GOOGLE_CLIENT_SECRET")),
+      github: oauthCreds(resolved.get("GITHUB_CLIENT_ID"), resolved.get("GITHUB_CLIENT_SECRET")),
     },
     toString: () => resolved.toString(),
   };
