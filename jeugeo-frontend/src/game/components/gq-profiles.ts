@@ -9,6 +9,7 @@ import { renderPlayerChip } from "../engine/ui.ts";
 import { navigate, paths } from "../core/router.ts";
 import { createProfile, hasProfile, profileList, selectProfile } from "../core/session.ts";
 import { GqScreen } from "./gq-screen.ts";
+import "./gq-card.ts"; // the layout this screen sits in
 
 @customElement("gq-profiles")
 export class GqProfiles extends GqScreen {
@@ -63,7 +64,7 @@ export class GqProfiles extends GqScreen {
     // "Qui joue ?", and leave the creation form open with nothing to cancel into.
     const first = profiles.length === 0;
     return html`
-      <div class="card">
+      <gq-card>
         ${closable
           ? html`<div class="card-head">
               <h2>Qui joue ?</h2>
@@ -117,7 +118,7 @@ export class GqProfiles extends GqScreen {
             >
               ${this.adding ? "Annuler" : "＋ Nouveau profil"}
             </button>`}
-      </div>
+      </gq-card>
     `;
   }
 }

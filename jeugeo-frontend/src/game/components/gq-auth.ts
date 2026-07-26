@@ -17,6 +17,7 @@ import {
 } from "../core/session.ts";
 import type { AuthProvider } from "../core/types.ts";
 import { GqScreen } from "./gq-screen.ts";
+import "./gq-card.ts"; // the layout this screen sits in
 
 @customElement("gq-auth")
 export class GqAuth extends GqScreen {
@@ -78,7 +79,7 @@ export class GqAuth extends GqScreen {
   override render() {
     const isLogin = this.mode === "login";
     return html`
-      <div class="card">
+      <gq-card>
         <h2>${isLogin ? "Connexion" : "Inscription"}</h2>
         <p>
           ${isLogin
@@ -142,7 +143,7 @@ export class GqAuth extends GqScreen {
         <button class="link-btn" @click=${() => this.toggle()}>
           ${isLogin ? "Pas de compte ? Inscrivez-vous" : "Déjà un compte ? Connectez-vous"}
         </button>
-      </div>
+      </gq-card>
     `;
   }
 }

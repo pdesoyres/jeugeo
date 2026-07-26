@@ -11,6 +11,7 @@ import { navigate, paths } from "../core/router.ts";
 import { claimEmail, currentAccount, hasProfile, logout } from "../core/session.ts";
 import type { AuthProvider } from "../core/types.ts";
 import { GqScreen } from "./gq-screen.ts";
+import "./gq-card.ts"; // the layout this screen sits in
 
 @customElement("gq-claim-email")
 export class GqClaimEmail extends GqScreen {
@@ -58,7 +59,7 @@ export class GqClaimEmail extends GqScreen {
   override render() {
     const pseudo = currentAccount()?.legacyLogin ?? "";
     return html`
-      <div class="card">
+      <gq-card>
         <h2>Une adresse e-mail, s'il vous plaît</h2>
         <p>
           Votre compte se connecte encore avec le pseudo <b>${pseudo}</b>. Désormais l'adresse
@@ -105,7 +106,7 @@ export class GqClaimEmail extends GqScreen {
           et ses records. Vous pourrez ajouter d'autres profils ensuite, un par joueur.
         </p>
         <button class="link-btn" @click=${() => void this.doLogout()}>Se déconnecter</button>
-      </div>
+      </gq-card>
     `;
   }
 }

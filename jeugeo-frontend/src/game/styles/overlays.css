@@ -1,11 +1,17 @@
-/* Full-screen overlays and their cards: the start menu, the player / stats /
-   options / leaderboard dialogs, plus the start gate, toolbar and loader. */
+/* The routed screens: everything the router shows when a game isn't running —
+   the menu, the sign-in ladder, the account, stats, leaderboard, options.
+   Nothing here is a modal: one screen shows at a time, the game surface is
+   hidden behind it (engine/surface.ts), none of them dismisses. They come in
+   two layouts — <gq-card>, a centred card for the short focused screens, and
+   .page, which fills the box for the long ones. */
 .overlay {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  /* Left over from when these screens opened on top of the map: the map is now
+     hidden while one shows, so this only deepens the page's own backdrop. */
   background: rgba(7, 26, 32, 0.84);
   backdrop-filter: blur(4px);
   z-index: 10;
@@ -21,35 +27,22 @@
 .overlay > * {
   margin: auto;
 }
-.card {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 30px 34px;
-  width: min(440px, 92vw);
-  text-align: center;
-  box-shadow:
-    0 0 0 1px rgba(227, 162, 59, 0.25),
-    0 24px 60px rgba(0, 0, 0, 0.55);
-}
-.card h2 {
+/* The card's own chrome lives in <gq-card> (components/gq-card.ts); what it holds
+   stays in the light DOM, so its title and lead paragraph are styled from here.
+   Element selectors on purpose: a class on the content (.hint) then outranks them,
+   which is what a class is for. */
+gq-card h2 {
   font-family: var(--serif);
   font-weight: 600;
   margin: 0 0 6px;
   font-size: 25px;
 }
-.card p {
+gq-card p {
   color: var(--muted);
   margin: 0 0 20px;
   font-size: 14px;
 }
-/* The menu lists every mode; widen it so the groups spread into several columns
-   (the grid below wraps to fit), keeping the card short. The overlay scrolls if it
-   still overflows. */
-.card.menu-card {
-  width: min(760px, 94vw);
-}
-.card.menu-card > .mode-group:first-of-type {
+gq-card[wide] > .mode-group:first-of-type {
   margin-top: 8px;
 }
 .continents {
@@ -112,13 +105,6 @@ button.primary {
   margin-top: 6px;
   font-size: 16px;
   padding: 14px;
-}
-.final-score {
-  font-family: var(--serif);
-  font-size: 50px;
-  font-weight: 600;
-  color: var(--accent);
-  margin: 6px 0;
 }
 .hint {
   font-size: 12px;
@@ -272,9 +258,9 @@ button.danger-btn:hover {
   cursor: default;
 }
 
-/* Full-page overlay screens (leaderboard / stats / options). Unlike the centered
-   dialog cards, these fill the overlay with their own solid background and a tab
-   strip on top — they read as standalone pages, not modals. */
+/* The long screens (compte / leaderboard / stats / options). Where <gq-card>
+   centres a small box, these fill the overlay with their own solid background,
+   left-aligned, and grow with their content. */
 .page {
   position: absolute;
   inset: 0;
@@ -349,7 +335,7 @@ button.danger-btn:hover {
   margin: 0 0 14px;
 }
 
-/* Header of a dialog card: its title and the way out (the profile picker). */
+/* Header of a card screen: its title and a way back (the profile picker). */
 .card-head {
   display: flex;
   align-items: center;

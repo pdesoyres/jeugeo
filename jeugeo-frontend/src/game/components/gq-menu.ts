@@ -8,6 +8,7 @@ import { MODES } from "../data/modes.ts";
 import { paths, navigate } from "../core/router.ts";
 import { getOptions } from "../core/session.ts";
 import { GqScreen } from "./gq-screen.ts";
+import "./gq-card.ts"; // the layout this screen sits in
 
 @customElement("gq-menu")
 export class GqMenu extends GqScreen {
@@ -25,7 +26,7 @@ export class GqMenu extends GqScreen {
     const counts = this.counts();
     const play = (key: string) => () => navigate(paths.play(key));
     return html`
-      <div class="card menu-card">
+      <gq-card wide>
         <h2>Choisissez un mode</h2>
         <p>
           Une zone vous est demandée : cliquez dessus. ${getOptions().attempts} essais par zone.<br />
@@ -109,7 +110,7 @@ export class GqMenu extends GqScreen {
             `,
           )}
         </div>
-      </div>
+      </gq-card>
     `;
   }
 }

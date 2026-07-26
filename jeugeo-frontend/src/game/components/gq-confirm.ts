@@ -14,6 +14,7 @@ import { authErrorMessage, providerLabels } from "../core/auth-errors.ts";
 import { navigate, paths } from "../core/router.ts";
 import type { AuthMethod, AuthProvider } from "../core/types.ts";
 import { GqScreen } from "./gq-screen.ts";
+import "./gq-card.ts"; // the layout this screen sits in
 
 @customElement("gq-confirm")
 export class GqConfirm extends GqScreen {
@@ -77,10 +78,10 @@ export class GqConfirm extends GqScreen {
   }
 
   override render() {
-    if (this.methods === null) return html`<div class="card"><p>Chargement…</p></div>`;
+    if (this.methods === null) return html`<gq-card><p>Chargement…</p></gq-card>`;
     const idps = this.linkedIdps();
     return html`
-      <div class="card">
+      <gq-card>
         <h2>Confirmez votre identité</h2>
         <p>
           Par sécurité, cette opération demande une authentification récente. Confirmez, et vous
@@ -122,7 +123,7 @@ export class GqConfirm extends GqScreen {
           : nothing}
         ${this.error ? html`<div class="auth-error">${this.error}</div>` : ""}
         <button class="link-btn" @click=${() => navigate(this.next)}>Annuler</button>
-      </div>
+      </gq-card>
     `;
   }
 }
