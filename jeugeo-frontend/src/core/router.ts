@@ -45,11 +45,21 @@ export function setRouter(r: Router): void {
  * Navigate to a path: push it onto the history stack and resolve the route.
  * (@lit-labs/router only auto-resolves on link clicks and popstate, so
  * programmatic navigation pushes state itself.)
+ *
+ * The address bar gets the whole path, query included — a screen reads its own
+ * `?next=` / `?linked=` out of `location.search`. The *router* only ever gets the
+ * pathname: it matches URL patterns, so a query handed to it counts as part of the
+ * path to match, every route misses, and the catch-all answers instead — the menu,
+ * drawn in place of the screen asked for, at the URL of that screen. (A link click
+ * never hit this: @lit-labs/router's own handler resolves `anchor.pathname`.)
  */
 export function navigate(path: string): void {
-  if (location.pathname === path) return; // already there — avoid a redundant history entry
+  const { pathname, search } = new URL(path, location.origin);
+  // Already there — avoid a redundant history entry. The query counts: the same
+  // screen with another `next` is another screen.
+  if (pathname === location.pathname && search === location.search) return;
   history.pushState({}, "", path);
-  void router?.goto(path);
+  void router?.goto(pathname);
 }
 
 /** Re-resolve the current URL in place (e.g. to refresh a screen after switching account). */
