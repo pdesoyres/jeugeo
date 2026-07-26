@@ -76,8 +76,10 @@ export class GqToasts extends LitElement {
         gap: 10px;
         padding: 12px 14px;
         border-radius: 12px;
-        border: 1px solid var(--line);
-        border-left: 4px solid var(--muted);
+        /* The tone goes all the way round: a toast lands on whatever is behind it,
+           and a frame is what separates it from that — a single coloured edge left
+           the other three reading as part of the page. */
+        border: 2px solid var(--muted);
         background: var(--panel-2);
         color: var(--text);
         font-size: 14px;
@@ -85,10 +87,10 @@ export class GqToasts extends LitElement {
         animation: appear 0.18s ease-out;
       }
       .toast.error {
-        border-left-color: var(--bad);
+        border-color: var(--bad);
       }
       .toast.notice {
-        border-left-color: var(--good);
+        border-color: var(--good);
       }
       .text {
         flex: 1;
