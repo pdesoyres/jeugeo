@@ -4,6 +4,7 @@
 import { css, html, LitElement } from "lit";
 import { customElement } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
+import { toastError } from "../game/core/errors.ts";
 import { currentProfileName, getOptions, setOptions } from "../game/core/session.ts";
 import "../design-system/components/gq-segmented.ts";
 import "../design-system/components/gq-toggle.ts";
@@ -38,13 +39,15 @@ export class GqOptions extends LitElement {
     `,
   ];
 
-  private async setAttempts(n: number): Promise<void> {
-    await setOptions(n, getOptions().lockSolved);
-    this.requestUpdate();
-  }
-
-  private async setLock(checked: boolean): Promise<void> {
-    await setOptions(getOptions().attempts, checked);
+  // No form and no submit button here: a switch flipped is saved on the spot, so a
+  // refusal has nowhere to sit on the page — it is said in a toast, and the control
+  // goes back to what the server still holds.
+  private async save(attempts: number, lockSolved: boolean): Promise<void> {
+    try {
+      await setOptions(attempts, lockSolved);
+    } catch (err) {
+      toastError(err);
+    }
     this.requestUpdate();
   }
 
@@ -63,7 +66,7 @@ export class GqOptions extends LitElement {
             label="Nombre d'essais"
             .segments=${ATTEMPTS}
             value=${String(o.attempts)}
-            @select=${(e: CustomEvent<string>) => void this.setAttempts(Number(e.detail))}
+            @select=${(e: CustomEvent<string>) => void this.save(Number(e.detail), o.lockSolved)}
           ></gq-segmented>
         </div>
         <div class="row">
@@ -74,7 +77,7 @@ export class GqOptions extends LitElement {
           <gq-toggle
             label="Verrouiller les pays joués"
             ?checked=${o.lockSolved}
-            @change=${(e: CustomEvent<boolean>) => void this.setLock(e.detail)}
+            @change=${(e: CustomEvent<boolean>) => void this.save(o.attempts, e.detail)}
           ></gq-toggle>
         </div>
       </gq-page>

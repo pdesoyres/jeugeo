@@ -1,6 +1,10 @@
 // Thin client for our own /api. Sends the session cookie, parses JSON on success,
 // and turns error responses into a typed ApiError carrying the backend's stable
 // `code` (see jeugeo-backend/src/lib/http-error.ts).
+//
+// The code is the whole payload as far as a screen is concerned: what the visitor
+// reads is looked up from it in core/errors.ts. The `message` that comes with it is
+// the backend's English one — developer material, for the console.
 import type {
   AuthMethodsPayload,
   AuthProvider,
@@ -12,6 +16,7 @@ import type {
   SessionPayload,
 } from "./types.ts";
 
+/** A refusal from our API: what it refused (`code`) and with which status. */
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -23,21 +28,24 @@ export class ApiError extends Error {
   }
 }
 
-async function readError(res: Response): Promise<{ error: string; code: string }> {
-  try {
-    const body = (await res.json()) as Partial<{ error: string; code: string }>;
-    if (typeof body.error === "string" && typeof body.code === "string") return body as never;
-  } catch {
-    // non-JSON / empty body
-  }
-  return { error: "Une erreur est survenue. Réessayez.", code: "unknown_error" };
+/**
+ * The code an error response carries, or `unknown_error` when the body isn't one of
+ * ours (a proxy's HTML 502, an empty answer) — treated as a general failure.
+ */
+async function readError(res: Response): Promise<ApiError> {
+  const body = (await res.json().catch(() => null)) as Partial<{
+    code: string;
+    message: string;
+  }> | null;
+  return typeof body?.code === "string"
+    ? new ApiError(res.status, body.code, body.message ?? body.code)
+    : new ApiError(res.status, "unknown_error", `Unexpected ${res.status} answer`);
 }
 
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, { credentials: "include", ...init });
   if (res.ok) return (res.status === 204 ? undefined : await res.json()) as T;
-  const { error, code } = await readError(res);
-  throw new ApiError(res.status, code, error);
+  throw await readError(res);
 }
 
 function jsonBody(method: string, body: unknown): RequestInit {

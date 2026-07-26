@@ -12,7 +12,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { base } from "../../design-system/styles/base.ts";
 import { oauthStartUrl } from "../../game/core/api.ts";
-import { providerLabels } from "../../game/core/auth-errors.ts";
+import { providerLabels } from "../../game/core/errors.ts";
 import type { AuthProvider } from "../../game/core/types.ts";
 import "../../design-system/components/gq-button.ts";
 

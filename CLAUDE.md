@@ -91,9 +91,10 @@ The game's frontend modules (`jeugeo-frontend/src/game`) are layered:
 
 - `app.ts` — bootstrap: registers the components and wires the global events.
 - `core/` — the runtime everything sits on: shared types and tunables, the
-  mutable game `context`, the session, the router, the `/api` client, and
-  `auth-errors.ts` (the single French copy table for the outcome codes an OAuth
-  round-trip reports back in the query string).
+  mutable game `context`, the session, the router, the `/api` client,
+  `errors.ts` (the single French copy table, keyed by error code, and the rule
+  saying where each failure is shown) and `validation.ts` (the API's own rules,
+  restated so a mistake is named under its field before the round-trip).
 - `data/` — what content exists: the world data, continents, modes, and the
   capitals / cities / flags datasets (lazy-loaded and cached). The rivers are the
   exception: `rivers-world.ts` / `rivers-france.ts` are **generated** by
@@ -121,9 +122,9 @@ that page's own `static styles`.
 knows nothing of this game: the tokens + reset (a global stylesheet — custom
 properties are what crosses a shadow boundary), `styles/base.ts` and
 `styles/controls.ts` (shared `css` modules, the pattern `cartouche.ts` set), and
-the primitives with behaviour of their own (`<gq-message>`, `<gq-tabs>`,
-`<gq-toggle>`, `<gq-segmented>`), plus the two controls everything clicks
-through: `<gq-button>` (looks like a button) and `<gq-link>` (looks like a link).
+the primitives with behaviour of their own (`<gq-input>`, `<gq-message>`,
+`<gq-toast>`, `<gq-tabs>`, `<gq-toggle>`, `<gq-segmented>`), plus the two controls
+everything clicks through: `<gq-button>` (looks like a button) and `<gq-link>` (looks like a link).
 Both render an `<a>` the moment they are given an `href` and a `<button>`
 otherwise — **anything that changes page takes an href**, never a `@click` that
 calls `navigate()`. Their `part="control"` is how a screen with a look of its own
@@ -141,10 +142,44 @@ only among `<button type=submit>` / `<input type=submit|image>`), so without a
 listener calls `preventDefault()` before submitting — on a one-field form the
 browser would otherwise submit by itself as well, and one keypress would send two.
 
-The fields themselves stay _native_ elements styled from `controls.ts`, and that
-one is a platform constraint that no component can lift: an `<input>` slotted into
-a component leaves its `<form>`, so `form.elements.namedItem(...)` — which every
-form here reads — returns null.
+Text fields are `<gq-input>`, and they are form-associated for the same kind of
+reason: a native `<input>` _slotted_ into a component leaves its `<form>`, so
+`form.elements.namedItem(...)` would answer null. Keeping the `<input>` inside the
+component's own shadow root and declaring the component form-associated puts it
+back in `form.elements` under its `name` — which is what `fieldValue(form, name)`
+reads. It also owns the message about itself, which is the point of it existing.
+**Every field takes a visible `label`**, drawn above it and bound to it: a
+placeholder is not a label, it leaves as soon as one types and takes the question
+with it. A hint that has to survive typing (`6 caractères minimum`) belongs in the
+label too.
+
+### Saying what went wrong
+
+The API answers every failure with the same body — `{ status, code, message }`,
+raised by `apiError("email_taken")` from the one catalogue in
+`jeugeo-backend/src/lib/http-error.ts`. The `message` is **English and
+developer-facing**; the `code` is the payload. What a visitor reads is looked up
+from that code in `core/errors.ts`, the only place in the app that holds French
+copy for a failure (the OAuth round-trips report the same codes in a query string,
+`?authError=<code>`, and land in the same table).
+
+`reportFailure(err, blame)` then decides where it goes, and every form asks it:
+
+- a failure a field can fix → under that field (`<gq-input error>`), which the
+  screen names per code in its `FieldMap`, optionally with copy of its own;
+- a failure about the form as a whole → a `<gq-message>` inside it;
+- anything general — a 500, a lost network, a code nobody here knows — → a toast,
+  through `toast()` / `toastError(err)`, which is also how the screens with no form
+  at all (a game that could not be saved, an option that would not stick) speak up.
+
+A toast appears far from what the visitor was doing and leaves on its own, so
+`<gq-toast>` follows what Clever Cloud's `<cc-toaster>` settled on: **one** live
+region on the stack (`aria-live="polite"` + `aria-atomic="true"`, and nothing
+inside it carrying a `role` of its own — an inner `role="alert"` in a live region
+is what makes readers announce twice or not at all), the tone spoken before the
+message (`Erreur` / `Succès`, since the colour only speaks to the eye), and a
+countdown that stops while the toast is hovered or holds the focus — otherwise it
+disappears mid-sentence and its close button can never be reached by keyboard.
 
 What is left global under `game/styles` is the d3 map (d3 owns that DOM) and the
 celebrations canvas.

@@ -2,6 +2,7 @@
 // stats, records, the mode leaderboard, and the celebration for a new best.
 // The game is saved to the API, then the mode leaderboard + records are fetched.
 import { apiLeaderboard, apiRecords, apiSaveGame } from "../core/api.ts";
+import { toast } from "../../design-system/components/gq-toast.ts";
 import { playFanfare } from "../lib/audio.ts";
 import type { RecapRecord } from "../core/types.ts";
 import { continentLabel } from "../data/modes.ts";
@@ -39,9 +40,12 @@ export async function showEndScreen(): Promise<void> {
   const continent = s.continent;
 
   // Persist the game, then fetch the fresh leaderboard + records for this mode.
-  await apiSaveGame(toPayload(s)).catch((err: unknown) =>
-    console.error("Échec de l'enregistrement de la partie", err),
-  );
+  // The recap shows either way — the game was played — but a score that never
+  // reached the server has to say so, and there is no form here to say it in.
+  await apiSaveGame(toPayload(s)).catch((err: unknown) => {
+    console.error("Échec de l'enregistrement de la partie", err);
+    toast("Votre partie n'a pas pu être enregistrée. Vérifiez votre connexion.", "error");
+  });
   const [board, rec] = await Promise.all([
     apiLeaderboard(continent).catch(() => []),
     apiRecords(continent).catch(() => ({ best: 0, bestAll: 0 })),

@@ -22,7 +22,7 @@ import {
   touchAuth,
 } from "../auth/session.ts";
 import { config } from "../config.ts";
-import { ApiError } from "../lib/http-error.ts";
+import { apiError, ApiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
 import { signupConflict } from "./auth.ts";
 
@@ -34,7 +34,7 @@ import { signupConflict } from "./auth.ts";
 // Both routes are plain top-level navigations, not fetches. Everything they answer
 // is therefore a redirect to a screen of the SPA, with the outcome in the query
 // string (`?authError=<code>` / `?linked=<provider>`) — the frontend's
-// core/auth-errors.ts holds the matching copy.
+// core/errors.ts holds the matching copy.
 
 const log = getLogger("oauth");
 
@@ -123,10 +123,9 @@ export const oauthRoutes: FastifyPluginAsyncZod = async (app) => {
     function namespace() {
       const ns = app[descriptor.decorator];
       if (!ns)
-        throw new ApiError(
-          404,
+        throw apiError(
           "provider_disabled",
-          `La connexion via ${descriptor.label} n'est pas configurée sur ce serveur.`,
+          `Signing in through ${descriptor.label} is not configured on this server.`,
         );
       return ns;
     }

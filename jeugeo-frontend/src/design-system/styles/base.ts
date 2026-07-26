@@ -14,4 +14,17 @@ export const base = css`
     outline-offset: 2px;
     border-radius: 3px;
   }
+  /* Said, not shown: text a screen reads out that the eye has no need of — an icon
+     it can't see, the nature of a message the colour already carries. Out of sight
+     without leaving the accessibility tree, which display:none would do. */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 `;

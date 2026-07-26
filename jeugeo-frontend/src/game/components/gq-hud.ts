@@ -275,7 +275,7 @@ export class GqHud extends LitElement {
         <gq-button
           class="account-action"
           control-role="menuitem"
-          href=${paths.profiles}
+          href=${paths.accountNewProfile}
           @click=${close}
         >
           ＋ Nouveau profil

@@ -5,6 +5,7 @@ import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
 import { apiListGames } from "../game/core/api.ts";
+import { toastError } from "../game/core/errors.ts";
 import { BASE_POINTS } from "../game/core/constants.ts";
 import { continentLabel } from "../game/data/modes.ts";
 import { navigate, paths } from "../game/core/router.ts";
@@ -98,7 +99,11 @@ export class GqStats extends LitElement {
   }
 
   private async load(): Promise<void> {
-    this.games = await apiListGames().catch(() => []);
+    this.games = await apiListGames().catch((err: unknown) => {
+      // An empty list would read as "you have never played": say what happened.
+      toastError(err);
+      return [];
+    });
   }
 
   /** The shell and its filter, identical whether the games have arrived or not. */

@@ -11,22 +11,34 @@ import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
 import { fields } from "../design-system/styles/controls.ts";
-import { ApiError, apiAuthMethods, apiReauthPassword, oauthStartUrl } from "../game/core/api.ts";
-import { authErrorMessage } from "../game/core/auth-errors.ts";
+import { apiAuthMethods, apiReauthPassword, oauthStartUrl } from "../game/core/api.ts";
+import {
+  type Failure,
+  type FieldMap,
+  fieldError,
+  formError,
+  messageForCode,
+  reportFailure,
+} from "../game/core/errors.ts";
+import { passwordError } from "../game/core/validation.ts";
 import { navigate, paths } from "../game/core/router.ts";
 import type { AuthMethod, AuthProvider } from "../game/core/types.ts";
 import { cardText } from "./components/gq-card.ts";
+import { fieldValue } from "../design-system/components/gq-input.ts";
 import "../design-system/components/gq-button.ts";
 import "../design-system/components/gq-link.ts";
 import "../design-system/components/gq-message.ts";
 import "./components/gq-provider-buttons.ts";
+
+/** Confirming is one field: a wrong password is about that field, not the form. */
+const CONFIRM_FIELDS: FieldMap = { invalid_password: "password" };
 
 @customElement("gq-confirm")
 export class GqConfirm extends LitElement {
   static override styles = [base, fields, cardText];
 
   @state() private methods: AuthMethod[] | null = null;
-  @state() private error: string | null = null;
+  @state() private failure: Failure | null = null;
   @state() private busy = false;
 
   /** Where to go once the identity is confirmed. */
@@ -44,7 +56,9 @@ export class GqConfirm extends LitElement {
 
   override async connectedCallback(): Promise<void> {
     super.connectedCallback();
-    this.error = authErrorMessage(new URLSearchParams(location.search).get("authError"));
+    // A confirmation attempted through an IdP comes back with its reason here.
+    const outcome = messageForCode(new URLSearchParams(location.search).get("authError"));
+    if (outcome) this.failure = { field: null, message: outcome };
     try {
       this.methods = (await apiAuthMethods()).methods;
     } catch {
@@ -65,12 +79,12 @@ export class GqConfirm extends LitElement {
 
   private async submit(e: Event): Promise<void> {
     e.preventDefault();
-    const form = e.target as HTMLFormElement;
-    const password = (form.elements.namedItem("password") as HTMLInputElement).value;
-    if (password.length < 6) return void (this.error = "Mot de passe : 6 caractères minimum.");
+    const password = fieldValue(e.target as HTMLFormElement, "password");
+    const badPassword = passwordError(password);
+    if (badPassword) return void (this.failure = { field: "password", message: badPassword });
 
     this.busy = true;
-    this.error = null;
+    this.failure = null;
     try {
       await apiReauthPassword(password);
       const pending = this.pendingLink;
@@ -78,7 +92,7 @@ export class GqConfirm extends LitElement {
       if (pending) location.href = oauthStartUrl(pending, "link", this.next);
       else navigate(this.next);
     } catch (err) {
-      this.error = err instanceof ApiError ? err.message : "Une erreur est survenue. Réessayez.";
+      this.failure = reportFailure(err, CONFIRM_FIELDS);
     } finally {
       this.busy = false;
     }
@@ -97,15 +111,15 @@ export class GqConfirm extends LitElement {
         ${this.hasPassword()
           ? html`
               <form class="stack" @submit=${(e: Event) => void this.submit(e)}>
-                <input
-                  class="field"
+                <gq-input
                   name="password"
+                  label="Votre mot de passe"
                   type="password"
                   maxlength="200"
-                  placeholder="Votre mot de passe"
                   autocomplete="current-password"
+                  .error=${fieldError(this.failure, "password")}
                   autofocus
-                />
+                ></gq-input>
                 <gq-button variant="primary" type="submit" ?disabled=${this.busy}>
                   ${this.busy ? "…" : "Confirmer"}
                 </gq-button>
@@ -118,7 +132,9 @@ export class GqConfirm extends LitElement {
           next=${this.next}
           verb="Confirmer avec"
         ></gq-provider-buttons>
-        ${this.error ? html`<gq-message>${this.error}</gq-message>` : nothing}
+        ${formError(this.failure)
+          ? html`<gq-message>${formError(this.failure)}</gq-message>`
+          : nothing}
         <gq-link href=${this.next}>Annuler</gq-link>
       </gq-card>
     `;

@@ -14,7 +14,7 @@ import {
   soleProfileId,
 } from "../auth/session-payload.ts";
 import { clearSession, readSession, startSession } from "../auth/session.ts";
-import { ApiError } from "../lib/http-error.ts";
+import { apiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
 import { uniqueViolation } from "../lib/pg-error.ts";
 
@@ -78,11 +78,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       // distinguishable from one that doesn't exist.
       const method = account ? await findPasswordMethod(account.id) : undefined;
       if (!account || !(await verifyPasswordOrDecoy(password, method?.secret)))
-        throw new ApiError(
-          401,
-          "invalid_credentials",
-          "E-mail (ou ancien pseudo) ou mot de passe incorrect.",
-        );
+        throw apiError("invalid_credentials");
 
       // Land straight on the only profile; otherwise the client shows the picker.
       const state = startSession(reply, account.id, await soleProfileId(account.id));
@@ -123,23 +119,15 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
 export function signupConflict(err: unknown): unknown {
   switch (uniqueViolation(err)) {
     case "users_email_lower_idx":
-      return new ApiError(409, "email_taken", "Cette adresse e-mail est déjà utilisée.");
+      return apiError("email_taken");
     case "profiles_name_lower_idx":
-      return new ApiError(409, "profile_name_taken", "Ce pseudo de profil est déjà pris.");
+      return apiError("profile_name_taken");
     // An external identity belongs to exactly one account: never moved, never
     // merged. Losing that race means someone else linked it first.
     case "auth_methods_provider_subject_idx":
-      return new ApiError(
-        409,
-        "identity_taken",
-        "Ce compte Google / GitHub est déjà lié à un autre compte GéoQuizz.",
-      );
+      return apiError("identity_taken");
     case "auth_methods_account_provider_idx":
-      return new ApiError(
-        409,
-        "provider_already_linked",
-        "Ce compte est déjà lié à ce fournisseur.",
-      );
+      return apiError("provider_already_linked");
     default:
       return err;
   }

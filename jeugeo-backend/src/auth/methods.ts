@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { config } from "../config.ts";
 import type { AuthMethodRow } from "../db/schema.ts";
-import { ApiError } from "../lib/http-error.ts";
+import { apiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
 import { deleteMethodUnlessLast, listMethods, touchMethod } from "./methods-repository.ts";
 
@@ -93,14 +93,8 @@ export async function listAuthMethods(accountId: string): Promise<PublicAuthMeth
  */
 export async function removeAuthMethod(accountId: string, provider: AuthProvider): Promise<void> {
   const outcome = await deleteMethodUnlessLast(accountId, provider);
-  if (outcome === "not_linked")
-    throw new ApiError(404, "method_not_linked", "Ce mode de connexion n'est pas configuré.");
-  if (outcome === "last_method")
-    throw new ApiError(
-      409,
-      "last_auth_method",
-      "Vous ne pouvez pas retirer votre dernier mode de connexion.",
-    );
+  if (outcome === "not_linked") throw apiError("method_not_linked");
+  if (outcome === "last_method") throw apiError("last_auth_method");
   log.info({ account: accountId, provider }, "Auth method removed");
 }
 

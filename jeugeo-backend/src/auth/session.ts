@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { config } from "../config.ts";
-import { ApiError } from "../lib/http-error.ts";
+import { apiError } from "../lib/http-error.ts";
 
 // Session handling via a signed cookie. It holds the account signed in on this
 // device, which of its profiles is playing — one account at a time, several
@@ -143,6 +143,5 @@ export function isFreshAuth(req: FastifyRequest): boolean {
  * a chore.
  */
 export function requireFreshAuth(req: FastifyRequest): void {
-  if (!isFreshAuth(req))
-    throw new ApiError(403, "reauth_required", "Confirmez votre identité pour continuer.");
+  if (!isFreshAuth(req)) throw apiError("reauth_required");
 }

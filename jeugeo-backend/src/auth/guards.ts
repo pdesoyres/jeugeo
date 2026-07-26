@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { findAccountById } from "../accounts/accounts-repository.ts";
 import { findProfileForAccount } from "../profiles/profiles-repository.ts";
-import { ApiError } from "../lib/http-error.ts";
+import { apiError } from "../lib/http-error.ts";
 import { clearSession, readSession } from "./session.ts";
 
 // The two preHandler guards, meant to be added once on an encapsulated plugin so
@@ -14,7 +14,7 @@ import { clearSession, readSession } from "./session.ts";
 /** Attaches `req.accountId` / `req.profileId` from the cookie, or throws 401. */
 export async function requireAuth(req: FastifyRequest): Promise<void> {
   const state = readSession(req);
-  if (!state) throw new ApiError(401, "unauthorized", "Connexion requise.");
+  if (!state) throw apiError("unauthorized");
   req.accountId = state.accountId;
   req.profileId = state.profileId;
 }
@@ -30,19 +30,14 @@ export async function requireProfile(req: FastifyRequest, reply: FastifyReply): 
   if (!account) {
     // The account vanished (deleted elsewhere) but the cookie survived.
     clearSession(reply);
-    throw new ApiError(401, "unauthorized", "Connexion requise.");
+    throw apiError("unauthorized");
   }
-  if (!account.email)
-    throw new ApiError(
-      403,
-      "email_required",
-      "Ajoutez une adresse e-mail à votre compte pour continuer.",
-    );
+  if (!account.email) throw apiError("email_required");
 
   const profile = req.profileId
     ? await findProfileForAccount(req.profileId, account.id)
     : undefined;
-  if (!profile) throw new ApiError(403, "profile_required", "Choisissez un profil pour jouer.");
+  if (!profile) throw apiError("profile_required");
   req.profileId = profile.id;
 }
 

@@ -3,12 +3,29 @@
 // plays. Accounts created before the e-mail migration can still sign in with their
 // old pseudo — they land on <gq-claim-email> right after. On success it refreshes
 // the HUD and routes on to whatever the session still needs.
+//
+// Failures follow the house rule (see core/errors.ts): what a field can fix shows
+// under that field, what the form as a whole owes an explanation for shows above
+// its button, and a server that is simply down speaks through a toast.
 import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
 import { fields } from "../design-system/styles/controls.ts";
-import { ApiError, apiProviders } from "../game/core/api.ts";
-import { takeUrlOutcome } from "../game/core/auth-errors.ts";
+import { apiProviders } from "../game/core/api.ts";
+import {
+  type Failure,
+  type FieldMap,
+  fieldError,
+  formError,
+  reportFailure,
+  takeUrlOutcome,
+} from "../game/core/errors.ts";
+import {
+  emailError,
+  MIN_PASSWORD,
+  passwordError,
+  profileNameError,
+} from "../game/core/validation.ts";
 import { renderPlayerChip } from "../game/engine/ui.ts";
 import { navigate, paths } from "../game/core/router.ts";
 import {
@@ -19,17 +36,32 @@ import {
 } from "../game/core/session.ts";
 import type { AuthProvider } from "../game/core/types.ts";
 import { cardText } from "./components/gq-card.ts";
+import { fieldValue } from "../design-system/components/gq-input.ts";
 import "../design-system/components/gq-button.ts";
 import "../design-system/components/gq-link.ts";
 import "../design-system/components/gq-message.ts";
 import "./components/gq-provider-buttons.ts";
+
+/**
+ * What the API can refuse a sign-up for, and which field is to blame. The general
+ * copy for `email_taken` goes on to explain how to link this way of signing in to
+ * the account that holds the address — good advice coming back from a failed
+ * Google round-trip, one line too many under a field.
+ */
+const SIGNUP_FIELDS: FieldMap = {
+  email_taken: {
+    field: "identifier",
+    message: "Un compte utilise déjà cette adresse e-mail. Connectez-vous plutôt à ce compte.",
+  },
+  profile_name_taken: "profileName",
+};
 
 @customElement("gq-auth")
 export class GqAuth extends LitElement {
   static override styles = [base, fields, cardText];
 
   @state() private mode: "login" | "register" = "login";
-  @state() private error: string | null = null;
+  @state() private failure: Failure | null = null;
   @state() private busy = false;
   /** External providers this server offers; empty when none is configured. */
   @state() private providers: AuthProvider[] = [];
@@ -38,7 +70,7 @@ export class GqAuth extends LitElement {
     super.connectedCallback();
     // A failed OAuth round-trip comes back here with its reason in the query string.
     const outcome = takeUrlOutcome(paths.login);
-    if (outcome) this.error = outcome.message;
+    if (outcome) this.failure = { field: null, message: outcome.message };
     try {
       this.providers = (await apiProviders()).providers;
     } catch {
@@ -48,36 +80,48 @@ export class GqAuth extends LitElement {
 
   private toggle(): void {
     this.mode = this.mode === "login" ? "register" : "login";
-    this.error = null;
+    this.failure = null;
+  }
+
+  /** Refuse on a field of this form, without going anywhere near the API. */
+  private fail(field: string | null, message: string): void {
+    this.failure = { field, message };
   }
 
   private async submit(e: Event): Promise<void> {
     e.preventDefault();
     const form = e.target as HTMLFormElement;
-    const field = (name: string): string =>
-      (form.elements.namedItem(name) as HTMLInputElement | null)?.value.trim() ?? "";
-    const identifier = field("identifier");
-    const password = (form.elements.namedItem("password") as HTMLInputElement).value;
-    const profileName = field("profileName");
+    const register = this.mode === "register";
+    const identifier = fieldValue(form, "identifier").trim();
+    const password = fieldValue(form, "password");
+    const profileName = fieldValue(form, "profileName").trim();
 
-    if (this.mode === "register" && !identifier.includes("@"))
-      return void (this.error = "Saisissez une adresse e-mail valide.");
-    if (identifier.length < 3) return void (this.error = "Identifiant : 3 caractères minimum.");
-    if (password.length < 6) return void (this.error = "Mot de passe : 6 caractères minimum.");
-    if (this.mode === "register" && profileName.length < 3)
-      return void (this.error = "Pseudo : 3 caractères minimum.");
+    // Signing up takes an e-mail; signing in also accepts the pseudo of an account
+    // that hasn't migrated yet, so all we can ask of it is that it exists.
+    const badIdentifier = register
+      ? emailError(identifier)
+      : identifier.length < 3
+        ? "Saisissez votre e-mail (ou votre ancien pseudo)."
+        : null;
+    if (badIdentifier) return this.fail("identifier", badIdentifier);
+    const badPassword = passwordError(password);
+    if (badPassword) return this.fail("password", badPassword);
+    if (register) {
+      const badName = profileNameError(profileName);
+      if (badName) return this.fail("profileName", badName);
+    }
 
     this.busy = true;
-    this.error = null;
+    this.failure = null;
     try {
-      if (this.mode === "login") await doLogin(identifier, password);
-      else await doRegister(identifier, password, profileName);
+      if (register) await doRegister(identifier, password, profileName);
+      else await doLogin(identifier, password);
       renderPlayerChip();
       // A legacy account still owes us an e-mail; an account with several profiles
       // still has to say who is playing.
       navigate(needsEmail() ? paths.claimEmail : hasProfile() ? paths.menu : paths.profiles);
     } catch (err) {
-      this.error = err instanceof ApiError ? err.message : "Une erreur est survenue. Réessayez.";
+      this.failure = reportFailure(err, register ? SIGNUP_FIELDS : {});
     } finally {
       this.busy = false;
     }
@@ -85,6 +129,7 @@ export class GqAuth extends LitElement {
 
   override render() {
     const isLogin = this.mode === "login";
+    const message = formError(this.failure);
     return html`
       <gq-card>
         <h2>${isLogin ? "Connexion" : "Inscription"}</h2>
@@ -94,34 +139,33 @@ export class GqAuth extends LitElement {
             : "Créez un compte : une adresse e-mail, et le pseudo du premier joueur."}
         </p>
         <form class="stack" @submit=${(e: Event) => void this.submit(e)}>
-          <input
-            class="field"
+          <gq-input
             name="identifier"
+            label=${isLogin ? "E-mail (ou ancien pseudo)" : "Adresse e-mail"}
             type=${isLogin ? "text" : "email"}
             maxlength="200"
-            placeholder=${isLogin ? "E-mail (ou ancien pseudo)" : "Adresse e-mail"}
             autocomplete=${isLogin ? "username" : "email"}
+            .error=${fieldError(this.failure, "identifier")}
             autofocus
-          />
-          <input
-            class="field"
+          ></gq-input>
+          <gq-input
             name="password"
+            label=${isLogin ? "Mot de passe" : `Mot de passe (${MIN_PASSWORD} caractères minimum)`}
             type="password"
             maxlength="200"
-            placeholder="Mot de passe"
             autocomplete=${isLogin ? "current-password" : "new-password"}
-          />
+            .error=${fieldError(this.failure, "password")}
+          ></gq-input>
           ${isLogin
             ? ""
-            : html`<input
-                class="field"
+            : html`<gq-input
                 name="profileName"
-                type="text"
+                label="Pseudo du premier profil"
                 maxlength="24"
-                placeholder="Pseudo du premier profil"
                 autocomplete="nickname"
-              />`}
-          ${this.error ? html`<gq-message>${this.error}</gq-message>` : nothing}
+                .error=${fieldError(this.failure, "profileName")}
+              ></gq-input>`}
+          ${message ? html`<gq-message>${message}</gq-message>` : nothing}
           <gq-button variant="primary" type="submit" ?disabled=${this.busy}>
             ${this.busy ? "…" : isLogin ? "Se connecter" : "Créer le compte"}
           </gq-button>

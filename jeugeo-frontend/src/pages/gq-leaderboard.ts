@@ -5,6 +5,7 @@ import { css, html, LitElement, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
 import { apiLeaderboard } from "../game/core/api.ts";
+import { toastError } from "../game/core/errors.ts";
 import { navigate, paths } from "../game/core/router.ts";
 import { currentProfileName } from "../game/core/session.ts";
 import type { LeaderboardEntry } from "../game/core/types.ts";
@@ -82,7 +83,10 @@ export class GqLeaderboard extends LitElement {
 
   private async load(): Promise<void> {
     this.board = null; // show the loading state while the new mode fetches
-    this.board = await apiLeaderboard(this.mode).catch(() => []);
+    this.board = await apiLeaderboard(this.mode).catch((err: unknown) => {
+      toastError(err);
+      return [];
+    });
   }
 
   override render() {

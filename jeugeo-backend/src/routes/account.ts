@@ -29,7 +29,7 @@ import {
   listProfiles,
   renameProfile,
 } from "../profiles/profiles-repository.ts";
-import { ApiError } from "../lib/http-error.ts";
+import { apiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
 import { EmailSchema, PasswordSchema, ProfileNameSchema, signupConflict } from "./auth.ts";
 
@@ -54,9 +54,8 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (req, reply) => {
       const account = await findAccountById(req.accountId!);
-      if (!account) throw new ApiError(401, "unauthorized", "Connexion requise.");
-      if (account.email)
-        throw new ApiError(409, "email_already_set", "Ce compte a déjà une adresse e-mail.");
+      if (!account) throw apiError("unauthorized");
+      if (account.email) throw apiError("email_already_set");
 
       await claimEmail(account.id, req.body.email).catch((err: unknown) => {
         throw signupConflict(err);
@@ -78,11 +77,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       const accountId = req.accountId!;
       const existing = await listProfiles(accountId);
       if (existing.length >= MAX_PROFILES)
-        throw new ApiError(
-          409,
-          "too_many_profiles",
-          `Un compte est limité à ${MAX_PROFILES} profils.`,
-        );
+        throw apiError("too_many_profiles", `An account is limited to ${MAX_PROFILES} profiles.`);
 
       const profile = await createProfile(accountId, req.body.name).catch((err: unknown) => {
         throw signupConflict(err);
@@ -106,7 +101,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req, reply) => {
       const accountId = req.accountId!;
       const profile = await findProfileForAccount(req.body.profileId, accountId);
-      if (!profile) throw new ApiError(403, "no_such_profile", "Ce profil n'existe pas.");
+      if (!profile) throw apiError("no_such_profile");
       const state = writeSession(reply, { accountId, profileId: profile.id, at: authAt(req) });
       return reply.send(await buildSessionPayload(reply, state));
     },
@@ -123,7 +118,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (req, reply) => {
       const profile = await findProfileForAccount(req.params.id, req.accountId!);
-      if (!profile) throw new ApiError(403, "no_such_profile", "Ce profil n'existe pas.");
+      if (!profile) throw apiError("no_such_profile");
       await renameProfile(profile.id, req.body.name).catch((err: unknown) => {
         throw signupConflict(err);
       });
@@ -139,14 +134,9 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req, reply) => {
       const accountId = req.accountId!;
       const profile = await findProfileForAccount(req.params.id, accountId);
-      if (!profile) throw new ApiError(403, "no_such_profile", "Ce profil n'existe pas.");
+      if (!profile) throw apiError("no_such_profile");
       const all = await listProfiles(accountId);
-      if (all.length <= 1)
-        throw new ApiError(
-          400,
-          "last_profile",
-          "Un compte doit garder au moins un profil. Supprimez le compte entier si besoin.",
-        );
+      if (all.length <= 1) throw apiError("last_profile");
 
       await deleteProfile(profile.id);
       log.info({ account: accountId, profile: profile.id }, "Profile deleted");
@@ -209,8 +199,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req, reply) => {
       requireFreshAuth(req);
       const accountId = req.accountId!;
-      if (await findPasswordMethod(accountId))
-        throw new ApiError(409, "password_already_set", "Ce compte a déjà un mot de passe.");
+      if (await findPasswordMethod(accountId)) throw apiError("password_already_set");
       await upsertPasswordMethod(accountId, await hashPassword(req.body.password));
       log.info({ account: accountId }, "Password set");
       return reply.send(await methodsPayload(req));
@@ -232,11 +221,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       const accountId = req.accountId!;
       const method = await findPasswordMethod(accountId);
       if (!(await verifyPasswordOrDecoy(req.body.current, method?.secret)))
-        throw new ApiError(
-          401,
-          "invalid_credentials",
-          "Mot de passe actuel incorrect : le mot de passe n'a pas été changé.",
-        );
+        throw apiError("invalid_password", "The current password is incorrect.");
       await upsertPasswordMethod(accountId, await hashPassword(req.body.password));
       log.info({ account: accountId }, "Password changed");
       return reply.send(await methodsPayload(req));
@@ -255,14 +240,9 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (req, reply) => {
       const method = await findPasswordMethod(req.accountId!);
-      if (!method)
-        throw new ApiError(
-          400,
-          "no_password",
-          "Ce compte n'a pas de mot de passe : confirmez avec Google ou GitHub.",
-        );
+      if (!method) throw apiError("no_password");
       if (!(await verifyPasswordOrDecoy(req.body.password, method.secret)))
-        throw new ApiError(401, "invalid_credentials", "Mot de passe incorrect.");
+        throw apiError("invalid_password");
       touchAuth(req, reply);
       return reply.send({ fresh: true });
     },

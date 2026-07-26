@@ -6,23 +6,35 @@ import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
 import { fields } from "../design-system/styles/controls.ts";
-import { ApiError, apiProviders } from "../game/core/api.ts";
-import { takeUrlOutcome } from "../game/core/auth-errors.ts";
+import { apiProviders } from "../game/core/api.ts";
+import {
+  type Failure,
+  type FieldMap,
+  fieldError,
+  formError,
+  reportFailure,
+  takeUrlOutcome,
+} from "../game/core/errors.ts";
+import { emailError } from "../game/core/validation.ts";
 import { renderPlayerChip } from "../game/engine/ui.ts";
 import { navigate, paths } from "../game/core/router.ts";
 import { claimEmail, currentAccount, hasProfile, logout } from "../game/core/session.ts";
 import type { AuthProvider } from "../game/core/types.ts";
 import { cardText } from "./components/gq-card.ts";
+import { fieldValue } from "../design-system/components/gq-input.ts";
 import "../design-system/components/gq-button.ts";
 import "../design-system/components/gq-link.ts";
 import "../design-system/components/gq-message.ts";
 import "./components/gq-provider-buttons.ts";
 
+/** The one field there is, so the one thing the API can refuse is about it. */
+const CLAIM_FIELDS: FieldMap = { email_taken: "email" };
+
 @customElement("gq-claim-email")
 export class GqClaimEmail extends LitElement {
   static override styles = [base, fields, cardText];
 
-  @state() private error: string | null = null;
+  @state() private failure: Failure | null = null;
   @state() private busy = false;
   @state() private providers: AuthProvider[] = [];
 
@@ -30,7 +42,7 @@ export class GqClaimEmail extends LitElement {
     super.connectedCallback();
     // A link flow started from here reports back with a query string.
     const outcome = takeUrlOutcome(paths.claimEmail);
-    if (outcome) this.error = outcome.message;
+    if (outcome) this.failure = { field: null, message: outcome.message };
     try {
       this.providers = (await apiProviders()).providers;
     } catch {
@@ -40,18 +52,18 @@ export class GqClaimEmail extends LitElement {
 
   private async submit(e: Event): Promise<void> {
     e.preventDefault();
-    const form = e.target as HTMLFormElement;
-    const email = (form.elements.namedItem("email") as HTMLInputElement).value.trim();
-    if (!email.includes("@")) return void (this.error = "Saisissez une adresse e-mail valide.");
+    const email = fieldValue(e.target as HTMLFormElement, "email").trim();
+    const badEmail = emailError(email);
+    if (badEmail) return void (this.failure = { field: "email", message: badEmail });
 
     this.busy = true;
-    this.error = null;
+    this.failure = null;
     try {
       await claimEmail(email);
       renderPlayerChip();
       navigate(hasProfile() ? paths.menu : paths.profiles);
     } catch (err) {
-      this.error = err instanceof ApiError ? err.message : "Une erreur est survenue. Réessayez.";
+      this.failure = reportFailure(err, CLAIM_FIELDS);
     } finally {
       this.busy = false;
     }
@@ -73,16 +85,18 @@ export class GqClaimEmail extends LitElement {
           e-mail identifie le compte : ajoutez la vôtre pour continuer à jouer.
         </p>
         <form class="stack" @submit=${(e: Event) => void this.submit(e)}>
-          <input
-            class="field"
+          <gq-input
             name="email"
+            label="Adresse e-mail"
             type="email"
             maxlength="200"
-            placeholder="Adresse e-mail"
             autocomplete="email"
+            .error=${fieldError(this.failure, "email")}
             autofocus
-          />
-          ${this.error ? html`<gq-message>${this.error}</gq-message>` : nothing}
+          ></gq-input>
+          ${formError(this.failure)
+            ? html`<gq-message>${formError(this.failure)}</gq-message>`
+            : nothing}
           <gq-button variant="primary" type="submit" ?disabled=${this.busy}>
             ${this.busy ? "…" : "Enregistrer mon e-mail"}
           </gq-button>

@@ -6,14 +6,26 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
 import { fields } from "../design-system/styles/controls.ts";
-import { ApiError } from "../game/core/api.ts";
+import {
+  type Failure,
+  type FieldMap,
+  fieldError,
+  formError,
+  reportFailure,
+  toastError,
+} from "../game/core/errors.ts";
+import { profileNameError } from "../game/core/validation.ts";
 import { renderPlayerChip } from "../game/engine/ui.ts";
 import { navigate, paths } from "../game/core/router.ts";
 import { createProfile, hasProfile, profileList, selectProfile } from "../game/core/session.ts";
 import { cardText } from "./components/gq-card.ts";
+import { fieldValue } from "../design-system/components/gq-input.ts";
 import "../design-system/components/gq-button.ts";
 import "../design-system/components/gq-link.ts";
 import "../design-system/components/gq-message.ts";
+
+/** Creating a profile has one field, and one way of being refused that names it. */
+const NEW_PROFILE_FIELDS: FieldMap = { profile_name_taken: "name" };
 
 @customElement("gq-profiles")
 export class GqProfiles extends LitElement {
@@ -70,7 +82,7 @@ export class GqProfiles extends LitElement {
   ];
 
   @state() private adding = false;
-  @state() private error: string | null = null;
+  @state() private failure: Failure | null = null;
   @state() private busy = false;
 
   override connectedCallback(): void {
@@ -79,6 +91,8 @@ export class GqProfiles extends LitElement {
     if (profileList().length === 0) this.adding = true;
   }
 
+  // Picking is a click on a tile, not a form: there is no field to blame and no
+  // form to put a line under, so whatever goes wrong is said in a toast.
   private async pick(id: string): Promise<void> {
     this.busy = true;
     try {
@@ -86,7 +100,7 @@ export class GqProfiles extends LitElement {
       renderPlayerChip();
       navigate(paths.menu);
     } catch (err) {
-      this.error = err instanceof ApiError ? err.message : "Une erreur est survenue. Réessayez.";
+      toastError(err);
     } finally {
       this.busy = false;
     }
@@ -94,18 +108,18 @@ export class GqProfiles extends LitElement {
 
   private async submit(e: Event): Promise<void> {
     e.preventDefault();
-    const form = e.target as HTMLFormElement;
-    const name = (form.elements.namedItem("name") as HTMLInputElement).value.trim();
-    if (name.length < 3) return void (this.error = "Pseudo : 3 caractères minimum.");
+    const name = fieldValue(e.target as HTMLFormElement, "name").trim();
+    const badName = profileNameError(name);
+    if (badName) return void (this.failure = { field: "name", message: badName });
 
     this.busy = true;
-    this.error = null;
+    this.failure = null;
     try {
       await createProfile(name);
       renderPlayerChip();
       navigate(paths.menu);
     } catch (err) {
-      this.error = err instanceof ApiError ? err.message : "Une erreur est survenue. Réessayez.";
+      this.failure = reportFailure(err, NEW_PROFILE_FIELDS);
     } finally {
       this.busy = false;
     }
@@ -148,28 +162,29 @@ export class GqProfiles extends LitElement {
         ${this.adding
           ? html`
               <form class="stack" @submit=${(e: Event) => void this.submit(e)}>
-                <input
-                  class="field"
+                <gq-input
                   name="name"
-                  type="text"
+                  label="Pseudo du nouveau profil"
                   maxlength="24"
-                  placeholder="Pseudo du nouveau profil"
                   autocomplete="nickname"
+                  .error=${fieldError(this.failure, "name")}
                   autofocus
-                />
+                ></gq-input>
                 <gq-button variant="primary" type="submit" ?disabled=${this.busy}>
                   ${this.busy ? "…" : "Créer le profil"}
                 </gq-button>
               </form>
             `
           : nothing}
-        ${this.error ? html`<gq-message>${this.error}</gq-message>` : nothing}
+        ${formError(this.failure)
+          ? html`<gq-message>${formError(this.failure)}</gq-message>`
+          : nothing}
         ${first
           ? nothing
           : html`<gq-link
               @click=${() => {
                 this.adding = !this.adding;
-                this.error = null;
+                this.failure = null;
               }}
             >
               ${this.adding ? "Annuler" : "＋ Nouveau profil"}

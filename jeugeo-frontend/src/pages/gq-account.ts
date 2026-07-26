@@ -13,14 +13,21 @@ import { customElement, property, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
 import { fields } from "../design-system/styles/controls.ts";
 import {
-  ApiError,
   apiAuthMethods,
   apiChangePassword,
   apiSetPassword,
   apiUnlinkMethod,
   oauthStartUrl,
 } from "../game/core/api.ts";
-import { providerLabels, takeUrlOutcome } from "../game/core/auth-errors.ts";
+import {
+  type Failure,
+  type FieldMap,
+  errorCode,
+  providerLabels,
+  reportFailure,
+  takeUrlOutcome,
+} from "../game/core/errors.ts";
+import { MIN_PASSWORD, passwordError, profileNameError } from "../game/core/validation.ts";
 import { renderPlayerChip } from "../game/engine/ui.ts";
 import { navigate, paths } from "../game/core/router.ts";
 import {
@@ -35,6 +42,7 @@ import {
   renameProfile,
 } from "../game/core/session.ts";
 import type { AuthMethodsPayload, AuthProvider } from "../game/core/types.ts";
+import { fieldValue, type GqInput } from "../design-system/components/gq-input.ts";
 import "../design-system/components/gq-button.ts";
 import "../design-system/components/gq-link.ts";
 import "../design-system/components/gq-message.ts";
@@ -54,9 +62,27 @@ const TABS: { key: AccountTab; href: string; label: string }[] = [
 /** Human date for the "added on …" line. */
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" });
 
-/** Same wording as the API's `invalid_credentials` on PUT /account/password. */
-const WRONG_CURRENT_PASSWORD =
-  "Mot de passe actuel incorrect : le mot de passe n'a pas été changé.";
+/**
+ * Which form a failure belongs to. This page draws several at once, so a message
+ * says which one it is about, and lands there rather than at the top of the page,
+ * out of sight of what the visitor is looking at. Inside that form, `Failure.field`
+ * picks the field — see core/errors.ts for the rule.
+ */
+type ErrorSlot = "page" | "new-profile" | "password" | `rename:${string}`;
+
+/** A failure, and the form of this page it is about. */
+type SlotFailure = Failure & { at: ErrorSlot };
+
+/** Named here rather than left to the general copy: it says what did *not* happen. */
+const WRONG_CURRENT_PASSWORD = "Mot de passe actuel incorrect.";
+
+/** Changing a password: the only refusal is about the current one. */
+const PASSWORD_FIELDS: FieldMap = {
+  invalid_password: { field: "current", message: WRONG_CURRENT_PASSWORD },
+};
+
+/** Naming a profile, on creation as on rename. */
+const PROFILE_FIELDS: FieldMap = { profile_name_taken: "name" };
 
 @customElement("gq-account")
 export class GqAccount extends LitElement {
@@ -72,10 +98,14 @@ export class GqAccount extends LitElement {
       .hint b {
         color: var(--text);
       }
-      /* Feedback sits between the tab strip and the panel it belongs to. */
+      /* Page-level feedback sits between the tab strip and the panel it belongs
+         to; the messages a form owns are placed by that form (see below). */
       gq-message[kind="error"],
       gq-message[kind="notice"] {
         margin-bottom: 14px;
+      }
+      form gq-message {
+        margin-bottom: 0;
       }
 
       /* Sign-in methods: one row per way into the account. */
@@ -121,12 +151,18 @@ export class GqAccount extends LitElement {
       }
       .profile-row {
         display: flex;
+        /* Wrapping is for the failure line of a rename: it takes the row's full
+           width and sits under the field it is about. */
+        flex-wrap: wrap;
         align-items: center;
         gap: 8px;
         padding: 8px 10px;
         border: 1px solid var(--line);
         border-radius: 10px;
         background: var(--panel-2);
+      }
+      .profile-row gq-message {
+        flex-basis: 100%;
       }
       .profile-avatar {
         font-size: 16px;
@@ -144,9 +180,40 @@ export class GqAccount extends LitElement {
       .profile-row gq-link:first-of-type {
         margin-left: auto;
       }
-      .profile-row .field {
+      .profile-row gq-input {
         flex: 1;
         min-width: 0;
+      }
+      /* The creation form stands open at all times, so its field says what it is
+         — untitled, it would read as one more row of the list. Label, field, then
+         the button under them: the same shape as every other form here, and the
+         only one that survives a message appearing under the field. */
+      .new-profile {
+        display: flex;
+        flex-direction: column;
+        align-items: start;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      .new-profile gq-input {
+        align-self: stretch;
+      }
+      /* What a form ends on: the action, and the way out beside it. Both take the
+         width of their label — the full-width primary is for the foot of a card,
+         not for a panel where these forms are one part among several. */
+      .form-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px;
+      }
+      .new-profile gq-button,
+      .form-actions gq-button {
+        margin-top: 0;
+      }
+      .new-profile gq-button::part(control),
+      .form-actions gq-button::part(control) {
+        padding: 12px 18px;
       }
     `,
   ];
@@ -154,8 +221,8 @@ export class GqAccount extends LitElement {
   @property() tab: AccountTab = "profiles";
   /** Id of the profile being renamed inline, or null. */
   @state() private editing: string | null = null;
-  @state() private adding = false;
-  @state() private error: string | null = null;
+  /** The one failure showing, with the form it belongs to; null when all is well. */
+  @state() private failure: SlotFailure | null = null;
   /** Success line, e.g. after coming back from a link flow. */
   @state() private notice: string | null = null;
   /** null until the methods have loaded — and after a load that failed. */
@@ -165,14 +232,38 @@ export class GqAccount extends LitElement {
   @state() private passwordForm: "set" | "change" | null = null;
   /** The tab of the previous render, to detect a switch (null before the first). */
   private shown: AccountTab | null = null;
+  /** Set by `?new` — arriving here to create a profile, not just to look. */
+  private focusNew = false;
 
   override async connectedCallback(): Promise<void> {
     super.connectedCallback();
     // A link / reauth round-trip reports its outcome in the query string.
     const outcome = takeUrlOutcome(this.tabPath());
-    if (outcome?.kind === "error") this.error = outcome.message;
+    if (outcome?.kind === "error") this.fail("page", null, outcome.message);
     if (outcome?.kind === "ok") this.notice = outcome.message;
+    // Came from the header's "＋ Nouveau profil": the form is already open, so
+    // there is nothing to unfold — only the caret to put in it. Wipe the marker
+    // from the address bar, it has said all it had to say.
+    this.focusNew = new URLSearchParams(location.search).has("new");
+    if (this.focusNew) history.replaceState({}, "", paths.account);
     await this.loadMethods();
+  }
+
+  override updated(): void {
+    if (!this.focusNew || this.tab !== "profiles") return;
+    this.focusNew = false;
+    void this.focusNewProfile();
+  }
+
+  /**
+   * Put the caret in the creation field. The wait is not decoration: the field is
+   * light DOM slotted into <gq-page>, and until *that* element has rendered its
+   * own shadow root there is no slot to assign it to — an unassigned node has no
+   * box, and focus() on it does nothing at all.
+   */
+  private async focusNewProfile(): Promise<void> {
+    await this.renderRoot.querySelector("gq-page")?.updateComplete;
+    this.renderRoot.querySelector<GqInput>("#new-profile")?.focus();
   }
 
   // The router reuses this element across the three tabs and only updates `tab`,
@@ -180,9 +271,8 @@ export class GqAccount extends LitElement {
   override willUpdate(_changed: PropertyValues<this>): void {
     if (this.shown !== null && this.shown !== this.tab) {
       this.editing = null;
-      this.adding = false;
       this.passwordForm = null;
-      this.error = null;
+      this.failure = null;
       this.notice = null;
     }
     this.shown = this.tab;
@@ -203,22 +293,50 @@ export class GqAccount extends LitElement {
     }
   }
 
-  /** Run a session mutation, refresh the header, and surface its error message. */
-  private async run(action: () => Promise<void>): Promise<boolean> {
-    this.error = null;
+  /** Refuse something ourselves, without asking the API. */
+  private fail(at: ErrorSlot, field: string | null, message: string): void {
+    this.failure = { at, field, message };
+  }
+
+  /**
+   * Run a session mutation, refresh the header, and place whatever it refuses:
+   * under the field `blame` names, else in the form `at` names, else — for
+   * anything general — in a toast, which leaves this page with nothing to show.
+   */
+  private async run(
+    action: () => Promise<void>,
+    at: ErrorSlot = "page",
+    blame: FieldMap = {},
+  ): Promise<boolean> {
+    this.failure = null;
     try {
       await action();
       renderPlayerChip();
       return true;
     } catch (err) {
       // Stale authentication: not a failure, an intermediate step.
-      if (err instanceof ApiError && err.code === "reauth_required") {
+      if (errorCode(err) === "reauth_required") {
         this.goConfirm();
         return false;
       }
-      this.error = err instanceof ApiError ? err.message : "Une erreur est survenue. Réessayez.";
+      const failure = reportFailure(err, blame);
+      this.failure = failure && { ...failure, at };
       return false;
     }
+  }
+
+  /** The failure line of a form: the one showing, when it belongs to no field of it. */
+  private renderError(at: ErrorSlot) {
+    const f = this.failure;
+    return f && f.at === at && f.field === null
+      ? html`<gq-message kind="error">${f.message}</gq-message>`
+      : nothing;
+  }
+
+  /** The message a given field of a given form carries, if it is the one showing. */
+  private errorFor(at: ErrorSlot, field: string): string | null {
+    const f = this.failure;
+    return f && f.at === at && f.field === field ? f.message : null;
   }
 
   /** Send the visitor to confirm their identity, then come back to this tab. */
@@ -243,29 +361,37 @@ export class GqAccount extends LitElement {
   private async submitPassword(e: Event): Promise<void> {
     e.preventDefault();
     const form = e.target as HTMLFormElement;
-    const field = (name: string): string =>
-      (form.elements.namedItem(name) as HTMLInputElement | null)?.value ?? "";
     const setting = this.passwordForm === "set";
-    const current = field("current");
-    // Under 6 characters the server would only answer "Requête invalide." — and no
+    const current = fieldValue(form, "current");
+    // Under 6 characters the server would only answer `validation_error` — and no
     // password that short exists anyway, so name the real problem here.
-    if (!setting && current.length < 6)
-      return void (this.error = current
-        ? WRONG_CURRENT_PASSWORD
-        : "Saisissez votre mot de passe actuel.");
-    const password = field("password");
-    if (password.length < 6)
-      return void (this.error = "Nouveau mot de passe : 6 caractères minimum.");
-    if (field("confirm") !== password)
-      return void (this.error = "Les deux nouveaux mots de passe ne correspondent pas.");
+    if (!setting && current.length < MIN_PASSWORD)
+      return this.fail(
+        "password",
+        "current",
+        current ? WRONG_CURRENT_PASSWORD : "Saisissez votre mot de passe actuel.",
+      );
+    const password = fieldValue(form, "password");
+    const badPassword = passwordError(password, "Nouveau mot de passe");
+    if (badPassword) return this.fail("password", "password", badPassword);
+    if (fieldValue(form, "confirm") !== password)
+      return this.fail(
+        "password",
+        "confirm",
+        "Les deux nouveaux mots de passe ne correspondent pas.",
+      );
 
     this.notice = null;
     if (
-      await this.run(async () => {
-        this.auth = setting
-          ? await apiSetPassword(password)
-          : await apiChangePassword(current, password);
-      })
+      await this.run(
+        async () => {
+          this.auth = setting
+            ? await apiSetPassword(password)
+            : await apiChangePassword(current, password);
+        },
+        "password",
+        PASSWORD_FIELDS,
+      )
     ) {
       this.passwordForm = null;
       this.notice = setting ? "Mot de passe défini." : "Mot de passe modifié.";
@@ -291,42 +417,51 @@ export class GqAccount extends LitElement {
     `;
   }
 
+  /** Open (or close, with null) the password form, dropping its stale failure. */
+  private openPasswordForm(which: "set" | "change" | null): void {
+    this.passwordForm = which;
+    this.failure = null;
+  }
+
   private renderPasswordForm() {
     const setting = this.passwordForm === "set";
     return html`
       <form class="stack" @submit=${(e: Event) => void this.submitPassword(e)}>
         ${setting
           ? nothing
-          : html`<input
-              class="field"
+          : html`<gq-input
               name="current"
+              label="Mot de passe actuel"
               type="password"
               maxlength="200"
-              placeholder="Mot de passe actuel"
               autocomplete="current-password"
+              .error=${this.errorFor("password", "current")}
               autofocus
-            />`}
-        <input
-          class="field"
+            ></gq-input>`}
+        <gq-input
           name="password"
+          label="Nouveau mot de passe (${MIN_PASSWORD} caractères minimum)"
           type="password"
           maxlength="200"
-          placeholder="Nouveau mot de passe (6 caractères minimum)"
           autocomplete="new-password"
+          .error=${this.errorFor("password", "password")}
           ?autofocus=${setting}
-        />
-        <input
-          class="field"
+        ></gq-input>
+        <gq-input
           name="confirm"
+          label="Confirmer le nouveau mot de passe"
           type="password"
           maxlength="200"
-          placeholder="Confirmer le nouveau mot de passe"
           autocomplete="new-password"
-        />
-        <gq-button variant="primary" type="submit">
-          ${setting ? "Définir le mot de passe" : "Changer le mot de passe"}
-        </gq-button>
-        <gq-link @click=${() => (this.passwordForm = null)}>Annuler</gq-link>
+          .error=${this.errorFor("password", "confirm")}
+        ></gq-input>
+        ${this.renderError("password")}
+        <div class="form-actions">
+          <gq-button variant="primary" type="submit">
+            ${setting ? "Définir le mot de passe" : "Changer le mot de passe"}
+          </gq-button>
+          <gq-link @click=${() => this.openPasswordForm(null)}>Annuler</gq-link>
+        </div>
       </form>
     `;
   }
@@ -365,7 +500,7 @@ export class GqAccount extends LitElement {
                   </gq-link>
                 `,
               )}
-              <gq-link @click=${() => (this.passwordForm = hasPassword ? "change" : "set")}>
+              <gq-link @click=${() => this.openPasswordForm(hasPassword ? "change" : "set")}>
                 ${hasPassword ? "🔑 Changer le mot de passe" : "＋ Définir un mot de passe"}
               </gq-link>
             </div>
@@ -383,39 +518,48 @@ export class GqAccount extends LitElement {
     if (!hasProfile()) navigate(paths.profiles);
   }
 
+  /** Open (or close, with null) the inline rename of a profile. */
+  private startRename(id: string | null): void {
+    this.editing = id;
+    // The failure of the rename left behind would have nowhere to show.
+    this.failure = null;
+  }
+
   private async submitRename(e: Event, id: string): Promise<void> {
     e.preventDefault();
-    const form = e.target as HTMLFormElement;
-    const name = (form.elements.namedItem("name") as HTMLInputElement).value.trim();
-    if (name.length < 3) return void (this.error = "Pseudo : 3 caractères minimum.");
-    if (await this.run(() => renameProfile(id, name))) this.editing = null;
+    const at: ErrorSlot = `rename:${id}`;
+    const name = fieldValue(e.target as HTMLFormElement, "name").trim();
+    const badName = profileNameError(name);
+    if (badName) return this.fail(at, "name", badName);
+    if (await this.run(() => renameProfile(id, name), at, PROFILE_FIELDS)) this.editing = null;
   }
 
   private async submitNew(e: Event): Promise<void> {
     e.preventDefault();
-    const form = e.target as HTMLFormElement;
-    const name = (form.elements.namedItem("name") as HTMLInputElement).value.trim();
-    if (name.length < 3) return void (this.error = "Pseudo : 3 caractères minimum.");
-    if (await this.run(() => createProfile(name))) {
-      this.adding = false;
-      navigate(paths.menu); // a new profile takes over: go play as it
-    }
+    const name = fieldValue(e.target as HTMLFormElement, "name").trim();
+    const badName = profileNameError(name);
+    if (badName) return this.fail("new-profile", "name", badName);
+    // a new profile takes over: go play as it
+    if (await this.run(() => createProfile(name), "new-profile", PROFILE_FIELDS))
+      navigate(paths.menu);
   }
 
   private renderProfile(id: string, name: string, alone: boolean) {
     if (this.editing === id)
       return html`
         <form class="profile-row" @submit=${(e: Event) => void this.submitRename(e, id)}>
-          <input
-            class="field compact"
+          <gq-input
+            compact
             name="name"
-            type="text"
+            label="Nouveau pseudo"
             maxlength="24"
             .value=${name}
+            .error=${this.errorFor(`rename:${id}`, "name")}
             autofocus
-          />
+          ></gq-input>
           <gq-link type="submit">Enregistrer</gq-link>
-          <gq-link @click=${() => (this.editing = null)}>Annuler</gq-link>
+          <gq-link @click=${() => this.startRename(null)}>Annuler</gq-link>
+          ${this.renderError(`rename:${id}`)}
         </form>
       `;
     const active = currentProfile()?.id === id;
@@ -424,7 +568,7 @@ export class GqAccount extends LitElement {
         <span class="profile-avatar">👤</span>
         <span class="profile-name">${name}</span>
         ${active ? html`<span class="tick">✓</span>` : nothing}
-        <gq-link title="Renommer" @click=${() => (this.editing = id)}>✏️ Renommer</gq-link>
+        <gq-link title="Renommer" @click=${() => this.startRename(id)}>✏️ Renommer</gq-link>
         <gq-link
           danger
           title=${alone ? "Un compte garde au moins un profil" : "Supprimer ce profil"}
@@ -447,22 +591,19 @@ export class GqAccount extends LitElement {
       <div class="profile-list">
         ${profiles.map((p) => this.renderProfile(p.id, p.name, alone))}
       </div>
-      ${this.adding
-        ? html`
-            <form class="stack" @submit=${(e: Event) => void this.submitNew(e)}>
-              <input
-                class="field"
-                name="name"
-                type="text"
-                maxlength="24"
-                placeholder="Pseudo du nouveau profil"
-                autocomplete="nickname"
-                autofocus
-              />
-              <gq-button variant="primary" type="submit">Créer le profil</gq-button>
-            </form>
-          `
-        : html`<gq-link @click=${() => (this.adding = true)}>＋ Nouveau profil</gq-link>`}
+      <form class="new-profile" @submit=${(e: Event) => void this.submitNew(e)}>
+        <gq-input
+          id="new-profile"
+          name="name"
+          label="＋ Nouveau profil"
+          maxlength="24"
+          placeholder="Pseudo du nouveau joueur"
+          autocomplete="nickname"
+          .error=${this.errorFor("new-profile", "name")}
+        ></gq-input>
+        ${this.renderError("new-profile")}
+        <gq-button variant="primary" type="submit">Créer le profil</gq-button>
+      </form>
     `;
   }
 
@@ -508,8 +649,7 @@ export class GqAccount extends LitElement {
       >
         <gq-tabs aria-label="Sections de votre compte" .tabs=${TABS} current=${this.tab}></gq-tabs>
         ${this.notice ? html`<gq-message kind="notice">${this.notice}</gq-message>` : nothing}
-        ${this.error ? html`<gq-message kind="error">${this.error}</gq-message>` : nothing}
-        ${this.renderTab()}
+        ${this.renderError("page")} ${this.renderTab()}
       </gq-page>
     `;
   }

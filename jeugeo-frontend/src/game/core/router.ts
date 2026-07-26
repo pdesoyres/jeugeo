@@ -10,6 +10,8 @@ export const paths = {
   login: "/login",
   /** "Mon compte", on its profiles tab — the page's default. */
   account: "/account",
+  /** The same page, arriving to create a profile: the caret goes in the field. */
+  accountNewProfile: "/account?new",
   /** Its two other tabs: the ways into the account, and deleting it. */
   accountConnections: "/account/connections",
   accountDelete: "/account/delete",
