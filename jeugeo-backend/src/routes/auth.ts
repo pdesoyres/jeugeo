@@ -5,11 +5,15 @@ import {
   findAccountByEmail,
   findAccountByLegacyLogin,
 } from "../accounts/accounts-repository.ts";
+import { enabledProviders } from "../auth/methods.ts";
 import { findPasswordMethod } from "../auth/methods-repository.ts";
 import { hashPassword, verifyPasswordOrDecoy } from "../auth/password.ts";
-import { buildSessionPayload, SessionResponseSchema } from "../auth/session-payload.ts";
+import {
+  buildSessionPayload,
+  SessionResponseSchema,
+  soleProfileId,
+} from "../auth/session-payload.ts";
 import { clearSession, readSession, startSession } from "../auth/session.ts";
-import { listProfiles } from "../profiles/profiles-repository.ts";
 import { ApiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
 import { uniqueViolation } from "../lib/pg-error.ts";
@@ -81,9 +85,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         );
 
       // Land straight on the only profile; otherwise the client shows the picker.
-      const profiles = await listProfiles(account.id);
-      const profileId = profiles.length === 1 ? profiles[0]!.id : null;
-      const state = startSession(reply, account.id, profileId);
+      const state = startSession(reply, account.id, await soleProfileId(account.id));
       log.info({ account: account.id }, "Account logged in");
       return reply.code(200).send(await buildSessionPayload(reply, state));
     },
@@ -96,6 +98,14 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       clearSession(reply);
       return reply.send(await buildSessionPayload(reply, null));
     },
+  );
+
+  // Which external providers this server can sign people in with: the client only
+  // draws the buttons it lists, so a deployment without credentials shows none.
+  app.get(
+    "/auth/providers",
+    { schema: { response: { 200: z.object({ providers: z.array(z.string()) }) } } },
+    async (_req, reply) => reply.send({ providers: enabledProviders() }),
   );
 
   // The session probe: who is signed in, with which profiles.

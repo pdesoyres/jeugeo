@@ -1,0 +1,244 @@
+import { createHash } from "node:crypto";
+import oauth2 from "@fastify/oauth2";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { z } from "zod";
+import { createAccountWithIdentity, findAccountByEmail } from "../accounts/accounts-repository.ts";
+import { type FlowIntent, safeNext, setFlowCookie, takeFlowCookie } from "../auth/oauth-flow.ts";
+import { type IdpProfile, PROVIDERS } from "../auth/oauth-profiles.ts";
+import { type IdpProvider, IDP_PROVIDERS, reconcileMethod } from "../auth/methods.ts";
+import { findMethod } from "../auth/methods-repository.ts";
+import { soleProfileId } from "../auth/session-payload.ts";
+import { COOKIE_PREFIX, isFreshAuth, readSession, startSession } from "../auth/session.ts";
+import { config } from "../config.ts";
+import { ApiError } from "../lib/http-error.ts";
+import { getLogger } from "../lib/logger.ts";
+import { signupConflict } from "./auth.ts";
+
+// Signing in through Google or GitHub. This module both registers the
+// @fastify/oauth2 instances and declares the routes that use them: the plugin
+// decorates the instance it is registered on, so keeping the two together avoids
+// any cross-scope plumbing.
+//
+// Both routes are plain top-level navigations, not fetches. Everything they answer
+// is therefore a redirect to a screen of the SPA, with the outcome in the query
+// string (`?authError=<code>` / `?linked=<provider>`) — the frontend's
+// core/auth-errors.ts holds the matching copy.
+
+const log = getLogger("oauth");
+
+const StartQuery = z.object({
+  intent: z.enum(["login", "link", "reauth"]).default("login"),
+  /** Where to land afterwards. Sanitised by safeNext — never trusted as given. */
+  next: z.string().optional(),
+});
+
+/** A subject is an identifier at the provider: only a short digest reaches the logs. */
+function digest(subject: string): string {
+  return createHash("sha256").update(subject).digest("hex").slice(0, 8);
+}
+
+/**
+ * Where to send the browser when a flow fails. A login error must land on `/login`,
+ * never on the flow's `next` (which is `/` for a login, where nothing reads the
+ * query string). When the flow cookie is gone we no longer know the intent, so we
+ * go by whether anyone is signed in.
+ */
+function errorTarget(req: FastifyRequest, intent: FlowIntent | null, code: string): string {
+  const screen =
+    intent === "login" || (intent === null && !readSession(req)) ? "/login" : "/account";
+  return `${screen}?authError=${code}`;
+}
+
+/** Every answer of these routes is a redirect, and none of them may be cached. */
+function redirect(reply: FastifyReply, target: string) {
+  return reply.header("cache-control", "no-store").redirect(target, 302);
+}
+
+export const oauthRoutes: FastifyPluginAsyncZod = async (app) => {
+  for (const provider of IDP_PROVIDERS) {
+    const descriptor = PROVIDERS[provider];
+    const creds = config.auth[provider];
+    // Literal paths, one pair per provider — the console entries, character for
+    // character:
+    //   /api/auth/oauth/google/start   /api/auth/oauth/google/callback
+    //   /api/auth/oauth/github/start   /api/auth/oauth/github/callback
+    const base = `/auth/oauth/${provider}`;
+
+    // A provider with no credentials gets no plugin instance, and its two routes
+    // then answer 404 provider_disabled rather than vanishing — a missing route
+    // would be a puzzle to debug. Not awaited on purpose: the decorator is read per
+    // request, by which time the plugin has long been loaded.
+    if (creds)
+      void app.register(oauth2, {
+        name: descriptor.decorator,
+        credentials: {
+          client: { id: creds.id, secret: creds.secret },
+          auth: descriptor.auth,
+        },
+        // Must match the provider console character for character, which is why it is
+        // built from PUBLIC_BASE_URL rather than derived from the Host header (which
+        // a client can spoof). Every *other* redirection below is a relative path.
+        callbackUri: `${config.auth.publicBaseUrl}/api/auth/oauth/${provider}/callback`,
+        scope: descriptor.scope,
+        pkce: descriptor.pkce,
+        callbackUriParams: descriptor.callbackUriParams,
+        // The plugin's own defaults are only { httpOnly, sameSite } — no path and no
+        // secure — so a `__Host-` name would be rejected in silence. Hence spelling
+        // the options out. sameSite must stay "lax": the callback is a top-level
+        // cross-site GET, and "strict" would drop every cookie on it.
+        cookie: {
+          path: "/",
+          secure: config.auth.cookieSecure,
+          httpOnly: true,
+          sameSite: "lax",
+          maxAge: 600,
+        },
+        // Per-provider names, so one instance never clears the other's cookies.
+        redirectStateCookieName: stateCookie(provider),
+        verifierCookieName: `${COOKIE_PREFIX}oauth-verifier-${provider}`,
+      });
+
+    /** The plugin instance, or a 404 when this provider isn't configured. */
+    function namespace() {
+      const ns = app[descriptor.decorator];
+      if (!ns)
+        throw new ApiError(
+          404,
+          "provider_disabled",
+          `La connexion via ${descriptor.label} n'est pas configurée sur ce serveur.`,
+        );
+      return ns;
+    }
+
+    // Leaving for the provider. We own this route rather than using the plugin's
+    // startRedirectPath, because the intent cookie has to be set first.
+    app.get(`${base}/start`, { schema: { querystring: StartQuery } }, async (req, reply) => {
+      const ns = namespace();
+      const { intent } = req.query;
+      const next = safeNext(req.query.next);
+
+      if (intent === "link" || intent === "reauth") {
+        const session = readSession(req);
+        if (!session) return redirect(reply, "/login?authError=session_changed");
+        // Linking is a sensitive operation, and a navigation: the frontend can't
+        // intercept a 403, so the freshness check has to happen here and hand over
+        // to the confirmation screen, which resumes the flow afterwards.
+        if (intent === "link" && !isFreshAuth(req))
+          return redirect(
+            reply,
+            `/account/confirm?next=${encodeURIComponent(next)}&pending=link%3A${provider}`,
+          );
+        setFlowCookie(reply, { p: provider, i: intent, a: session.accountId, n: next });
+      } else {
+        setFlowCookie(reply, { p: provider, i: "login", n: next });
+      }
+
+      // Returns the URI and sets the state (and PKCE verifier) cookies on `reply`.
+      const uri = await ns.generateAuthorizationUri(req, reply);
+      return redirect(reply, uri);
+    });
+
+    // Coming back from the provider. The order below matters: the flow cookie is
+    // consumed first (so no failure can leave a replayable one behind), and the
+    // identity is only ever resolved by (provider, subject).
+    app.get(
+      `${base}/callback`,
+      {
+        schema: {
+          querystring: z
+            .object({ code: z.string().optional(), error: z.string().optional() })
+            .loose(),
+        },
+      },
+      async (req, reply) => {
+        const ns = namespace();
+        const flow = takeFlowCookie(req, reply, provider);
+        // The plugin clears its PKCE verifier cookie but never its state cookie, and
+        // both are single-use. Doing it here rather than after the token exchange
+        // covers every failure path too — the state check reads `req.cookies`, which
+        // a Set-Cookie on the reply doesn't disturb.
+        reply.clearCookie(stateCookie(provider), {
+          path: "/",
+          secure: config.auth.cookieSecure,
+        });
+
+        const fail = (code: string) => {
+          log.info({ provider, intent: flow?.i ?? null, code }, "OAuth flow failed");
+          return redirect(reply, errorTarget(req, flow?.i ?? null, code));
+        };
+
+        if (!flow) return fail("oauth_flow_expired");
+        // The user declined on the consent screen (or the provider refused).
+        if (req.query.error) return fail("oauth_denied");
+
+        let accessToken: string;
+        try {
+          const token = await ns.getAccessTokenFromAuthorizationCodeFlow(req, reply);
+          accessToken = token.token.access_token;
+        } catch (err: unknown) {
+          // The plugin throws a plain Error("Invalid state") with no statusCode.
+          const badState = err instanceof Error && err.message === "Invalid state";
+          return fail(badState ? "oauth_bad_state" : "oauth_failed");
+        }
+
+        let profile: IdpProfile;
+        try {
+          profile = await descriptor.fetchProfile(accessToken);
+        } catch (err: unknown) {
+          log.warn({ err, provider }, "Could not read the provider profile");
+          return fail("oauth_profile_failed");
+        }
+
+        // A verified e-mail is required because it becomes (or matches) the
+        // account's key. Its own code: `email_required` already means something
+        // entirely different (the legacy-account guard).
+        if (!profile.email) return fail("idp_email_missing");
+
+        const method = await findMethod(provider, profile.subject);
+        if (method) await reconcileMethod(method, profile);
+
+        if (flow.i === "login") {
+          if (method) {
+            startSession(reply, method.accountId, await soleProfileId(method.accountId));
+            log.info({ provider, subject: digest(profile.subject) }, "Signed in through an IdP");
+            return redirect(reply, flow.n);
+          }
+
+          // Unknown identity: this is a sign-up. One e-mail belongs to one account,
+          // so an address already in use is a flat refusal — no merge, no duplicate.
+          // Saying so is not a leak: the person just proved to the provider that
+          // they control that address.
+          if (await findAccountByEmail(profile.email)) return fail("email_taken");
+
+          try {
+            const account = await createAccountWithIdentity(profile.email, {
+              provider,
+              subject: profile.subject,
+              label: profile.label,
+            });
+            startSession(reply, account.id, null);
+            log.info(
+              { provider, subject: digest(profile.subject) },
+              "Account created through an IdP",
+            );
+          } catch (err: unknown) {
+            // Lost a race against a concurrent sign-up: the unique indexes decide.
+            const mapped = signupConflict(err);
+            if (mapped instanceof ApiError) return fail(mapped.code);
+            throw err;
+          }
+          // No profile yet, and the profile screen is where one is created.
+          return redirect(reply, "/profiles");
+        }
+
+        return fail("oauth_failed");
+      },
+    );
+  }
+};
+
+/** Name of the plugin's own CSRF state cookie, per provider. */
+function stateCookie(provider: IdpProvider): string {
+  return `${COOKIE_PREFIX}oauth-state-${provider}`;
+}

@@ -35,6 +35,17 @@ export type SessionPayload = z.infer<typeof SessionResponseSchema>;
 const LOGGED_OUT: SessionPayload = { account: null, profiles: [], currentProfileId: null };
 
 /**
+ * The profile to land on right after signing in: the only one there is, or none —
+ * in which case the client shows the picker. Same rule as
+ * {@link buildSessionPayload} applies when it settles the active profile, so a
+ * fresh account and a migrated legacy account never see a one-entry picker.
+ */
+export async function soleProfileId(accountId: string): Promise<string | null> {
+  const profiles = await listProfiles(accountId);
+  return profiles.length === 1 ? profiles[0]!.id : null;
+}
+
+/**
  * Resolve a session state to its public view. Clears the cookie when the account
  * no longer exists, and settles the active profile: an unknown (or missing) one
  * falls back to the only profile when there is just one — so a fresh account and
