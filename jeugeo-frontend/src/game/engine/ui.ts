@@ -9,7 +9,7 @@ import type { GqHud } from "../components/gq-hud.ts";
 import type { GqPrompt } from "../components/gq-prompt.ts";
 import { ctx, type D3Selection } from "../core/context.ts";
 import { $ } from "../lib/dom.ts";
-import { accountList, currentIndex, currentLogin } from "../core/session.ts";
+import { currentProfile, profileList } from "../core/session.ts";
 import {
   $cards,
   $gate,
@@ -92,14 +92,13 @@ export function setActiveNav(target: ActiveNav | null): void {
   $hud.setKey("activeNav", target);
 }
 
-/** Reflect the device's accounts + the active one in the header (the switcher). */
+/** Reflect the account's profiles + the one playing in the header (the switcher). */
 export function renderPlayerChip(): void {
-  // Sort the switcher by login, but keep each account's original session index so
-  // switch/remove still target the right entry server-side.
-  const accounts = accountList()
-    .map((a, index) => ({ login: a.login, index }))
-    .sort((x, y) => x.login.localeCompare(y.login, "fr", { sensitivity: "base" }));
-  $session.set({ login: currentLogin(), accounts, current: currentIndex() });
+  const active = currentProfile();
+  const profiles = profileList()
+    .map((p) => ({ id: p.id, name: p.name }))
+    .sort((x, y) => x.name.localeCompare(y.name, "fr", { sensitivity: "base" }));
+  $session.set({ name: active?.name ?? null, profiles, currentId: active?.id ?? null });
 }
 
 /** Set the personal/world record readouts (fetched from the API by callers). */

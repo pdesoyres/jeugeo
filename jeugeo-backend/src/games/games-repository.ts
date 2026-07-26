@@ -1,10 +1,11 @@
 import { desc, eq, sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
-import { games, type GameRow } from "../db/schema.ts";
+import { games, type GameRow, profiles } from "../db/schema.ts";
 import type { GameDto, RoundData } from "../domain.ts";
 
-// Data access for the games table, plus the cross-user aggregates (leaderboard,
-// records) computed in SQL.
+// Data access for the games table, plus the cross-player aggregates (leaderboard,
+// records) computed in SQL. A game belongs to a profile, not to an account: in a
+// family account everyone keeps their own stats.
 
 /** A game to persist — everything the client reports, minus the server-set id/date. */
 export type NewGame = Omit<GameDto, "id" | "date">;
@@ -27,11 +28,11 @@ function toDto(row: GameRow): GameDto {
   };
 }
 
-export async function insertGame(userId: string, g: NewGame): Promise<GameDto> {
+export async function insertGame(profileId: string, g: NewGame): Promise<GameDto> {
   const rows = await db
     .insert(games)
     .values({
-      userId,
+      profileId,
       mode: g.continent,
       kind: g.kind,
       score: g.score,
@@ -48,62 +49,62 @@ export async function insertGame(userId: string, g: NewGame): Promise<GameDto> {
   return toDto(rows[0]!);
 }
 
-/** All of a user's games, most recent first. */
-export async function listGamesByUser(userId: string): Promise<GameDto[]> {
+/** All of a profile's games, most recent first. */
+export async function listGamesByProfile(profileId: string): Promise<GameDto[]> {
   const rows = await db
     .select()
     .from(games)
-    .where(eq(games.userId, userId))
+    .where(eq(games.profileId, profileId))
     .orderBy(desc(games.playedAt));
   return rows.map(toDto);
 }
 
 export interface LeaderboardEntry {
-  login: string;
+  name: string; // the profile's name — unique across the base
   value: number; // raw best score per mode, or best efficiency (%) for "all"
   games: number;
 }
 
 /**
- * Ranking across all users. Per mode: best raw score. "all": best efficiency
+ * Ranking across all profiles. Per mode: best raw score. "all": best efficiency
  * (% of each mode's max), so different modes stay comparable.
  */
 export async function leaderboard(mode: string): Promise<LeaderboardEntry[]> {
   const rows =
     mode === "all"
       ? await db.execute(sql`
-          select u.login as login,
+          select p.name as name,
                  (max(g.score::float / nullif(g.total, 0) / 1000) * 100) as value,
                  count(g.id)::int as games
-          from ${games} g join users u on u.id = g.user_id
-          group by u.id, u.login
+          from ${games} g join ${profiles} p on p.id = g.profile_id
+          group by p.id, p.name
           order by value desc
           limit 100`)
       : await db.execute(sql`
-          select u.login as login,
+          select p.name as name,
                  max(g.score)::int as value,
                  count(g.id)::int as games
-          from ${games} g join users u on u.id = g.user_id
+          from ${games} g join ${profiles} p on p.id = g.profile_id
           where g.mode = ${mode}
-          group by u.id, u.login
+          group by p.id, p.name
           order by value desc
           limit 100`);
-  return (rows.rows as { login: string; value: number; games: number }[]).map((r) => ({
-    login: r.login,
+  return (rows.rows as { name: string; value: number; games: number }[]).map((r) => ({
+    name: r.name,
     value: Number(r.value),
     games: r.games,
   }));
 }
 
 export interface Records {
-  best: number; // this user's best score on the mode
-  bestAll: number; // best score across all users on the mode
+  best: number; // this profile's best score on the mode
+  bestAll: number; // best score across all profiles on the mode
 }
 
-export async function records(mode: string, userId: string): Promise<Records> {
+export async function records(mode: string, profileId: string): Promise<Records> {
   const rows = await db.execute(sql`
     select
-      coalesce(max(case when g.user_id = ${userId} then g.score end), 0)::int as best,
+      coalesce(max(case when g.profile_id = ${profileId} then g.score end), 0)::int as best,
       coalesce(max(g.score), 0)::int as best_all
     from ${games} g
     where g.mode = ${mode}`);

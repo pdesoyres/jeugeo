@@ -1,0 +1,70 @@
+import type { FastifyReply } from "fastify";
+import { z } from "zod";
+import { findAccountById } from "../accounts/accounts-repository.ts";
+import { listProfiles } from "../profiles/profiles-repository.ts";
+import { clearSession, type SessionState, writeSession } from "./session.ts";
+
+// The public view of a session: the signed-in account, its profiles, and which
+// profile is playing. Every auth/account route answers with this exact shape, so
+// one round-trip always leaves the client fully in sync.
+//
+// The account's id never leaves the server; profiles are addressed by their id
+// (they are not secrets — a profile name is public on the leaderboard anyway).
+
+export const ProfileSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  options: z.object({ attempts: z.number(), lockSolved: z.boolean() }),
+});
+
+export const SessionResponseSchema = z.object({
+  account: z
+    .object({
+      email: z.string().nullable(),
+      // The pre-e-mail pseudo, still set while the account hasn't claimed an
+      // e-mail: the client shows it on the "claim your e-mail" screen.
+      legacyLogin: z.string().nullable(),
+    })
+    .nullable(),
+  profiles: z.array(ProfileSchema),
+  currentProfileId: z.string().nullable(),
+});
+
+export type SessionPayload = z.infer<typeof SessionResponseSchema>;
+
+const LOGGED_OUT: SessionPayload = { account: null, profiles: [], currentProfileId: null };
+
+/**
+ * Resolve a session state to its public view. Clears the cookie when the account
+ * no longer exists, and settles the active profile: an unknown (or missing) one
+ * falls back to the only profile when there is just one — so a fresh account and
+ * a migrated legacy account never see the profile picker.
+ */
+export async function buildSessionPayload(
+  reply: FastifyReply,
+  state: SessionState | null,
+): Promise<SessionPayload> {
+  if (!state) return LOGGED_OUT;
+
+  const account = await findAccountById(state.accountId);
+  if (!account) {
+    clearSession(reply);
+    return LOGGED_OUT;
+  }
+
+  const profiles = await listProfiles(account.id);
+  let currentProfileId = profiles.some((p) => p.id === state.profileId) ? state.profileId : null;
+  if (!currentProfileId && profiles.length === 1) currentProfileId = profiles[0]!.id;
+  if (currentProfileId !== state.profileId)
+    writeSession(reply, { accountId: account.id, profileId: currentProfileId });
+
+  return {
+    account: { email: account.email, legacyLogin: account.legacyLogin },
+    profiles: profiles.map((p) => ({
+      id: p.id,
+      name: p.name,
+      options: { attempts: p.attempts, lockSolved: p.lockSolved },
+    })),
+    currentProfileId,
+  };
+}

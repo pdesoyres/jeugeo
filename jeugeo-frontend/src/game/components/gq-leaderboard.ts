@@ -7,7 +7,7 @@ import { apiLeaderboard } from "../core/api.ts";
 import { CONTINENTS } from "../data/continents.ts";
 import { continentLabel, MODES } from "../data/modes.ts";
 import { navigate, paths } from "../core/router.ts";
-import { currentLogin } from "../core/session.ts";
+import { currentProfileName } from "../core/session.ts";
 import type { LeaderboardEntry } from "../core/types.ts";
 import { GqScreen } from "./gq-screen.ts";
 
@@ -32,7 +32,7 @@ export class GqLeaderboard extends GqScreen {
   override render() {
     const filter = this.mode;
     const cross = filter === "all";
-    const me = currentLogin();
+    const me = currentProfileName();
     const fmt = (v: number): string => (cross ? Math.round(v) + "%" : Math.round(v) + " pts");
     const filterKeys = [...CONTINENTS.map((c) => c.key), ...Object.keys(MODES)];
 
@@ -46,9 +46,9 @@ export class GqLeaderboard extends GqScreen {
       body = html`<div class="rank-list">
         ${this.board.map(
           (o, i) => html`
-            <div class="rank-row ${o.login === me ? "me" : ""}">
+            <div class="rank-row ${o.name === me ? "me" : ""}">
               <span class="rank">${i < 3 ? MEDALS[i] : i + 1}</span>
-              <span class="rname">${o.login}</span>
+              <span class="rname">${o.name}</span>
               <span class="rgames">${o.games} partie${o.games > 1 ? "s" : ""}</span>
               <span class="rscore">${fmt(o.value)}</span>
             </div>

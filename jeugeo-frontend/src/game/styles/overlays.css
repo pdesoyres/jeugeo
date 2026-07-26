@@ -169,6 +169,106 @@ button.primary {
   display: block;
   margin: 16px auto 0;
 }
+.account-section {
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 600;
+  margin: 4px 0 2px;
+}
+.account-hint {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 10px;
+}
+
+/* profiles: the "Qui joue ?" picker (grid of cards) and the account screen's
+   management list (one row per profile). */
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.profile-card {
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-weight: 600;
+  transition:
+    transform 0.1s,
+    background 0.15s,
+    border-color 0.15s;
+}
+.profile-card:hover:not(:disabled) {
+  background: var(--line);
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.profile-card:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.profile-avatar {
+  font-size: 26px;
+  line-height: 1;
+}
+.profile-name {
+  overflow-wrap: anywhere;
+}
+.profile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.profile-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+.profile-row .profile-avatar {
+  font-size: 16px;
+}
+.profile-row .profile-name {
+  font-weight: 600;
+}
+.profile-row .tick {
+  color: var(--accent);
+}
+/* Push the actions to the right of the row (the name grows, the buttons don't). */
+.profile-row .link-btn:first-of-type {
+  margin-left: auto;
+}
+.profile-row input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 8px 10px;
+}
+.profile-row input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.link-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 
 /* Full-page overlay screens (leaderboard / stats / options). Unlike the centered
    dialog cards, these fill the overlay with their own solid background and a tab

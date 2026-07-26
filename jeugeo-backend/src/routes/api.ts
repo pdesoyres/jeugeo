@@ -1,8 +1,9 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { requireAuth } from "../auth/session.ts";
+import { requireAuth, requireProfile } from "../auth/guards.ts";
 import { pingDb } from "../db/client.ts";
 import { getLogger } from "../lib/logger.ts";
+import { accountRoutes } from "./account.ts";
 import { authRoutes } from "./auth.ts";
 import { gameRoutes } from "./games.ts";
 
@@ -30,9 +31,17 @@ export const apiRoutes: FastifyPluginAsyncZod = async (app) => {
   await app.register(authRoutes);
 
   // Authenticated context: an encapsulated child where the session guard runs on
-  // every request. Game data routes inherit it, so none repeats the guard.
+  // every request, so no route repeats it. Account & profile management lives at
+  // this level — an account must be able to claim an e-mail and pick a profile.
   await app.register(async (authenticated) => {
     authenticated.addHook("preHandler", requireAuth);
-    await authenticated.register(gameRoutes);
+    await authenticated.register(accountRoutes);
+
+    // Playing context: a nested child that additionally demands a claimed e-mail
+    // and an actual profile, because game data hangs off the profile.
+    await authenticated.register(async (playing) => {
+      playing.addHook("preHandler", requireProfile);
+      await playing.register(gameRoutes);
+    });
   });
 };

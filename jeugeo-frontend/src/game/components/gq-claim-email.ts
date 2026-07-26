@@ -1,0 +1,80 @@
+// The migration screen for accounts created before e-mail logins. It is blocking
+// on purpose (no close button — the router sends you back here, and the API
+// refuses game data with `email_required` until it is done): the e-mail becomes
+// the account's key, and the old pseudo lives on as its first profile.
+import { html } from "lit";
+import { customElement, state } from "lit/decorators.js";
+import { ApiError } from "../core/api.ts";
+import { renderPlayerChip } from "../engine/ui.ts";
+import { navigate, paths } from "../core/router.ts";
+import { claimEmail, currentAccount, hasProfile, logout } from "../core/session.ts";
+import { GqScreen } from "./gq-screen.ts";
+
+@customElement("gq-claim-email")
+export class GqClaimEmail extends GqScreen {
+  @state() private error: string | null = null;
+  @state() private busy = false;
+
+  private async submit(e: Event): Promise<void> {
+    e.preventDefault();
+    const form = e.target as HTMLFormElement;
+    const email = (form.elements.namedItem("email") as HTMLInputElement).value.trim();
+    if (!email.includes("@")) return void (this.error = "Saisissez une adresse e-mail valide.");
+
+    this.busy = true;
+    this.error = null;
+    try {
+      await claimEmail(email);
+      renderPlayerChip();
+      navigate(hasProfile() ? paths.menu : paths.profiles);
+    } catch (err) {
+      this.error = err instanceof ApiError ? err.message : "Une erreur est survenue. Réessayez.";
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async doLogout(): Promise<void> {
+    await logout();
+    renderPlayerChip();
+    navigate(paths.login);
+  }
+
+  override render() {
+    const pseudo = currentAccount()?.legacyLogin ?? "";
+    return html`
+      <div class="card">
+        <h2>Une adresse e-mail, s'il vous plaît</h2>
+        <p>
+          Votre compte se connecte encore avec le pseudo <b>${pseudo}</b>. Désormais l'adresse
+          e-mail identifie le compte : ajoutez la vôtre pour continuer à jouer.
+        </p>
+        <form class="auth-form" @submit=${(e: Event) => void this.submit(e)}>
+          <input
+            name="email"
+            type="email"
+            maxlength="200"
+            placeholder="Adresse e-mail"
+            autocomplete="email"
+            autofocus
+          />
+          ${this.error ? html`<div class="auth-error">${this.error}</div>` : ""}
+          <button class="primary" type="submit" ?disabled=${this.busy}>
+            ${this.busy ? "…" : "Enregistrer mon e-mail"}
+          </button>
+        </form>
+        <p class="hint">
+          Rien n'est perdu : <b>${pseudo}</b> devient votre premier profil, avec toutes ses parties
+          et ses records. Vous pourrez ajouter d'autres profils ensuite, un par joueur.
+        </p>
+        <button class="link-btn" @click=${() => void this.doLogout()}>Se déconnecter</button>
+      </div>
+    `;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "gq-claim-email": GqClaimEmail;
+  }
+}

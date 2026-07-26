@@ -1,17 +1,23 @@
-// Login / registration screen (shown when logged out). On success it refreshes
-// the HUD and routes to the menu.
+// Login / registration screen (shown when logged out). The account is keyed by
+// e-mail; signing up also names the first profile, since a profile is who actually
+// plays. Accounts created before the e-mail migration can still sign in with their
+// old pseudo — they land on <gq-claim-email> right after. On success it refreshes
+// the HUD and routes on to whatever the session still needs.
 import { html } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, state } from "lit/decorators.js";
 import { ApiError } from "../core/api.ts";
 import { renderPlayerChip } from "../engine/ui.ts";
 import { navigate, paths } from "../core/router.ts";
-import { login as doLogin, register as doRegister } from "../core/session.ts";
+import {
+  hasProfile,
+  login as doLogin,
+  needsEmail,
+  register as doRegister,
+} from "../core/session.ts";
 import { GqScreen } from "./gq-screen.ts";
 
 @customElement("gq-auth")
 export class GqAuth extends GqScreen {
-  /** When set, this is the "add another account" flow (already logged in elsewhere). */
-  @property({ type: Boolean }) add = false;
   @state() private mode: "login" | "register" = "login";
   @state() private error: string | null = null;
   @state() private busy = false;
@@ -24,17 +30,28 @@ export class GqAuth extends GqScreen {
   private async submit(e: Event): Promise<void> {
     e.preventDefault();
     const form = e.target as HTMLFormElement;
-    const login = (form.elements.namedItem("login") as HTMLInputElement).value.trim();
+    const field = (name: string): string =>
+      (form.elements.namedItem(name) as HTMLInputElement | null)?.value.trim() ?? "";
+    const identifier = field("identifier");
     const password = (form.elements.namedItem("password") as HTMLInputElement).value;
-    if (login.length < 3) return void (this.error = "Pseudo : 3 caractères minimum.");
+    const profileName = field("profileName");
+
+    if (this.mode === "register" && !identifier.includes("@"))
+      return void (this.error = "Saisissez une adresse e-mail valide.");
+    if (identifier.length < 3) return void (this.error = "Identifiant : 3 caractères minimum.");
     if (password.length < 6) return void (this.error = "Mot de passe : 6 caractères minimum.");
+    if (this.mode === "register" && profileName.length < 3)
+      return void (this.error = "Pseudo : 3 caractères minimum.");
 
     this.busy = true;
     this.error = null;
     try {
-      await (this.mode === "login" ? doLogin(login, password) : doRegister(login, password));
+      if (this.mode === "login") await doLogin(identifier, password);
+      else await doRegister(identifier, password, profileName);
       renderPlayerChip();
-      navigate(paths.menu);
+      // A legacy account still owes us an e-mail; an account with several profiles
+      // still has to say who is playing.
+      navigate(needsEmail() ? paths.claimEmail : hasProfile() ? paths.menu : paths.profiles);
     } catch (err) {
       this.error = err instanceof ApiError ? err.message : "Une erreur est survenue. Réessayez.";
     } finally {
@@ -44,35 +61,21 @@ export class GqAuth extends GqScreen {
 
   override render() {
     const isLogin = this.mode === "login";
-    const title = this.add
-      ? isLogin
-        ? "Ajouter un compte"
-        : "Nouveau compte"
-      : isLogin
-        ? "Connexion"
-        : "Inscription";
     return html`
       <div class="card">
-        ${this.add
-          ? html`<div class="card-head">
-              <h2>${title}</h2>
-              <button class="link-btn" @click=${() => navigate(paths.menu)}>✕ Fermer</button>
-            </div>`
-          : html`<h2>${title}</h2>`}
+        <h2>${isLogin ? "Connexion" : "Inscription"}</h2>
         <p>
-          ${this.add
-            ? "Connectez-vous à un autre compte pour l'ajouter à cet appareil."
-            : isLogin
-              ? "Connectez-vous pour jouer."
-              : "Créez un compte pour jouer et apparaître au classement."}
+          ${isLogin
+            ? "Connectez-vous pour jouer."
+            : "Créez un compte : une adresse e-mail, et le pseudo du premier joueur."}
         </p>
         <form class="auth-form" @submit=${(e: Event) => void this.submit(e)}>
           <input
-            name="login"
-            type="text"
-            maxlength="24"
-            placeholder="Pseudo"
-            autocomplete="username"
+            name="identifier"
+            type=${isLogin ? "text" : "email"}
+            maxlength="200"
+            placeholder=${isLogin ? "E-mail (ou ancien pseudo)" : "Adresse e-mail"}
+            autocomplete=${isLogin ? "username" : "email"}
             autofocus
           />
           <input
@@ -82,11 +85,26 @@ export class GqAuth extends GqScreen {
             placeholder="Mot de passe"
             autocomplete=${isLogin ? "current-password" : "new-password"}
           />
+          ${isLogin
+            ? ""
+            : html`<input
+                name="profileName"
+                type="text"
+                maxlength="24"
+                placeholder="Pseudo du premier profil"
+                autocomplete="nickname"
+              />`}
           ${this.error ? html`<div class="auth-error">${this.error}</div>` : ""}
           <button class="primary" type="submit" ?disabled=${this.busy}>
             ${this.busy ? "…" : isLogin ? "Se connecter" : "Créer le compte"}
           </button>
         </form>
+        ${isLogin
+          ? ""
+          : html`<p class="hint">
+              Un compte peut réunir plusieurs profils (toute la famille), chacun avec ses propres
+              statistiques.
+            </p>`}
         <button class="link-btn" @click=${() => this.toggle()}>
           ${isLogin ? "Pas de compte ? Inscrivez-vous" : "Déjà un compte ? Connectez-vous"}
         </button>

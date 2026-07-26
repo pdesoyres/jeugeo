@@ -8,6 +8,20 @@
       "when": 1784315517471,
       "tag": "0000_crazy_nekra",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1785060456321,
+      "tag": "0001_classy_thunderbolt",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1785060505080,
+      "tag": "0002_last_wind_dancer",
+      "breakpoints": true
     }
   ]
 }

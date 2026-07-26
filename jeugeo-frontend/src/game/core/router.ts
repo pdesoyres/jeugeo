@@ -9,7 +9,10 @@ export const paths = {
   menu: "/",
   login: "/login",
   account: "/account",
-  addAccount: "/account/add",
+  /** Blocking screen for accounts that still sign in with their old pseudo. */
+  claimEmail: "/account/email",
+  /** "Qui joue ?" — the profile picker. */
+  profiles: "/profiles",
   options: "/options",
   stats: (mode = "all"): string => `/stats/${encodeURIComponent(mode)}`,
   leaderboard: (mode = "all"): string => `/leaderboard/${encodeURIComponent(mode)}`,

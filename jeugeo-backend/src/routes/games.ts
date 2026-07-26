@@ -1,13 +1,11 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { AccountsResponseSchema, buildAccountsPayload } from "../auth/accounts.ts";
-import { readSession, removeAccount } from "../auth/session.ts";
-import { insertGame, leaderboard, listGamesByUser, records } from "../games/games-repository.ts";
-import { deleteUser, updateUserOptions } from "../users/users-repository.ts";
+import { insertGame, leaderboard, listGamesByProfile, records } from "../games/games-repository.ts";
+import { updateProfileOptions } from "../profiles/profiles-repository.ts";
 
-// Authenticated game data: the current user's games, the cross-user leaderboard
-// and records, and the per-user options. Mounted behind requireAuth, so every
-// handler can trust `req.userId`.
+// Game data for the profile currently playing: its games, the cross-profile
+// leaderboard and records, and its own options. Mounted behind requireProfile, so
+// every handler can trust `req.profileId`.
 
 const RoundSchema = z.object({
   code: z.string().nullable(),
@@ -42,20 +40,20 @@ const OptionsSchema = z.object({
 
 export const gameRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/games", { schema: { response: { 200: z.array(GameSchema) } } }, async (req) => {
-    return listGamesByUser(req.userId!);
+    return listGamesByProfile(req.profileId!);
   });
 
   app.post(
     "/games",
     { schema: { body: NewGameSchema, response: { 201: GameSchema } } },
     async (req, reply) => {
-      const game = await insertGame(req.userId!, req.body);
+      const game = await insertGame(req.profileId!, req.body);
       return reply.code(201).send(game);
     },
   );
 
   const LeaderboardEntrySchema = z.object({
-    login: z.string(),
+    name: z.string(),
     value: z.number(),
     games: z.number(),
   });
@@ -78,28 +76,17 @@ export const gameRoutes: FastifyPluginAsyncZod = async (app) => {
         response: { 200: z.object({ best: z.number(), bestAll: z.number() }) },
       },
     },
-    async (req) => records(req.query.mode, req.userId!),
+    async (req) => records(req.query.mode, req.profileId!),
   );
 
+  // Options belong to the profile: in a family account everyone gets their own
+  // difficulty.
   app.put(
     "/options",
     { schema: { body: OptionsSchema, response: { 200: OptionsSchema } } },
     async (req) => {
-      await updateUserOptions(req.userId!, req.body.attempts, req.body.lockSolved);
+      await updateProfileOptions(req.profileId!, req.body.attempts, req.body.lockSolved);
       return req.body;
-    },
-  );
-
-  // Delete the active account (its games cascade), remove it from this device and
-  // fall back to another logged-in account if there is one.
-  app.delete(
-    "/account",
-    { schema: { response: { 200: AccountsResponseSchema } } },
-    async (req, reply) => {
-      const s = readSession(req);
-      await deleteUser(req.userId!);
-      const state = s ? removeAccount(req, reply, s.cur) : { ids: [], cur: -1 };
-      return reply.send(await buildAccountsPayload(reply, state));
     },
   );
 };

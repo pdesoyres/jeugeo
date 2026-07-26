@@ -4,7 +4,7 @@
 // nothing pushes properties into the components anymore. engine/ui.ts is the
 // only writer of these stores from game logic; the components are readers.
 import { atom, map } from "nanostores";
-import type { AccountEntry, ActiveNav, FeedbackKind, GameState, RecapData } from "./types.ts";
+import type { ActiveNav, FeedbackKind, GameState, ProfileEntry, RecapData } from "./types.ts";
 
 // ---------- domain: the game in progress ----------
 
@@ -51,16 +51,18 @@ export const $hud = map<HudState>({
   activeNav: null,
 });
 
-// ---------- account switcher (gq-hud) ----------
-// A view mirror of core/session, so the header re-renders when accounts change.
+// ---------- profile switcher (gq-hud) ----------
+// A view mirror of core/session, so the header re-renders when the profiles or the
+// active one change. `name` is null when nobody is playing yet (logged out, or an
+// account that still has to claim an e-mail / pick a profile).
 
 export interface SessionView {
-  login: string | null;
-  accounts: AccountEntry[];
-  current: number;
+  name: string | null;
+  profiles: ProfileEntry[];
+  currentId: string | null;
 }
 
-export const $session = map<SessionView>({ login: null, accounts: [], current: -1 });
+export const $session = map<SessionView>({ name: null, profiles: [], currentId: null });
 
 // ---------- question card (gq-prompt) ----------
 // lives / maxLives derive from $game; the text below is set by the turn loop.

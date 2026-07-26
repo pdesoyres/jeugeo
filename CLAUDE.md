@@ -28,9 +28,18 @@ pnpm workspace monorepo (`type: module`):
 - `jeugeo-frontend` — Vite frontend (built via `pnpm build`). Home of the
   GéoQuizz game.
 
-The game requires an account: players register / log in, and their games,
-records and the cross-user leaderboard are stored in Postgres. Sessions use a
-signed cookie; passwords are hashed with scrypt.
+The game requires an account, and an account holds several **profiles** (family
+style: one account, one player per profile). The e-mail is the account's unique
+key; the profile name is unique across the whole base and is the identity shown
+on the leaderboard. Games, records and the per-player options belong to the
+**profile**, not to the account. Sessions use a signed cookie holding
+`{ accountId, profileId }`; passwords are hashed with scrypt.
+
+Accounts created before the e-mail migration still sign in with their old pseudo
+(`users.login`) until they claim an e-mail on a blocking screen — the API refuses
+game data with `email_required` until they do. Their pseudo became their first
+profile. Once every account has claimed one, that login branch and the `login`
+column can go.
 
 The game's frontend modules (`jeugeo-frontend/src/game`) are layered:
 
@@ -74,7 +83,10 @@ Env is loaded by mise from `.env` (committed, non-secret) and `.env.local`
 and `SESSION_SECRET` (signs the session cookie; has a dev default, set it in prod).
 
 The DB schema lives in `jeugeo-backend/src/db/schema.ts` (drizzle); migrations
-are generated into `src/db/migrations` and applied at startup.
+are generated into `src/db/migrations` and applied at startup. Note the physical
+table behind `accounts` is still named `users` (renaming it would make drizzle-kit
+emit a destructive DROP/CREATE, and production migrates unattended at boot) —
+only the TypeScript names carry the account/profile vocabulary.
 
 ## Toolchain
 

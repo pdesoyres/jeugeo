@@ -124,25 +124,35 @@ export interface RoundData {
   points: number;
 }
 
-/** Per-user game options. */
+/** Per-profile game options. */
 export interface Options {
   attempts: number;
   lockSolved: boolean;
 }
 
-/** The current authenticated user (login is also the display name). */
-export interface User {
-  login: string;
+/** A player inside an account: the display name (unique base-wide) and its options. */
+export interface Profile {
+  id: string;
+  name: string;
   options: Options;
 }
 
-/** The accounts logged in on this device and the index of the active one. */
-export interface AccountsPayload {
-  accounts: User[];
-  current: number;
+/** The signed-in account: credentials only, no display name. */
+export interface Account {
+  /** null while a pre-e-mail account hasn't claimed one yet. */
+  email: string | null;
+  /** The old pseudo of a not-yet-migrated account (null once the e-mail is claimed). */
+  legacyLogin: string | null;
 }
 
-/** A finished game, as stored/returned by the API (owned by a user). */
+/** The session as the API sees it: one account, its profiles, and who is playing. */
+export interface SessionPayload {
+  account: Account | null;
+  profiles: Profile[];
+  currentProfileId: string | null;
+}
+
+/** A finished game, as stored/returned by the API (owned by a profile). */
 export interface Game {
   id: string;
   date: number; // epoch ms
@@ -159,9 +169,9 @@ export interface Game {
   rounds: RoundData[];
 }
 
-/** One row of a leaderboard: a user's best value on a mode (or efficiency). */
+/** One row of a leaderboard: a profile's best value on a mode (or efficiency). */
 export interface LeaderboardEntry {
-  login: string;
+  name: string;
   value: number;
   games: number;
 }
@@ -169,10 +179,10 @@ export interface LeaderboardEntry {
 /** Which primary-nav tab is the current page (the underlined one), or null. */
 export type ActiveNav = "menu" | "rank" | "stats" | "options";
 
-/** One row of the account switcher: a login and its index in the session (for switch/remove). */
-export interface AccountEntry {
-  login: string;
-  index: number;
+/** One row of the profile switcher in the header. */
+export interface ProfileEntry {
+  id: string;
+  name: string;
 }
 
 /** Feedback tone on the question card: colours the message (empty = neutral/hidden). */
@@ -194,7 +204,7 @@ export interface RecapData {
   record: RecapRecord;
   /** The mode leaderboard rows (pre-sorted by the API). */
   board: LeaderboardEntry[];
-  /** The current player's login, to highlight their row. */
+  /** The current profile's name, to highlight their row. */
   me: string;
   /** The mode key, carried in the replay/stats events so the app can route. */
   continent: string;

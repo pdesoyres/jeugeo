@@ -9,7 +9,7 @@ import { ctx } from "../core/context.ts";
 import { launchConfetti, launchFireworks } from "../lib/fx.ts";
 import { pulseRecord, setRecap, setRecords } from "./ui.ts";
 import { labelMissed } from "./labels.ts";
-import { currentLogin } from "../core/session.ts";
+import { currentProfileName } from "../core/session.ts";
 import type { Game, GameState } from "../core/types.ts";
 
 /** Build the game payload (server sets id/date). */
@@ -93,7 +93,7 @@ export async function showEndScreen(): Promise<void> {
     sub,
     record,
     board,
-    me: currentLogin() ?? "",
+    me: currentProfileName() ?? "",
     continent,
   });
   labelMissed();

@@ -162,9 +162,9 @@ export class GqRecap extends LitElement {
         <ol>
           ${board.map(
             (o, i) => html`
-              <li class=${o.login === me ? "me" : ""}>
+              <li class=${o.name === me ? "me" : ""}>
                 <span class="rk">${i < 3 ? MEDALS[i] : i + 1}</span>
-                <span class="nm">${o.login}</span>
+                <span class="nm">${o.name}</span>
                 <span class="sc">${o.value}</span>
               </li>
             `,

@@ -14,7 +14,7 @@ export type NavTarget = "player" | "rank" | "stats" | "options";
 @customElement("gq-hud")
 export class GqHud extends LitElement {
   // Re-render whenever the game (score/progress), the HUD readouts (records,
-  // timer, label, active tab) or the account switcher change. $gameTick fires on
+  // timer, label, active tab) or the profile switcher change. $gameTick fires on
   // the turn loop's in-place mutations to the game (score, idx…).
   private stores = new MultiStoreController(this, [$game, $gameTick, $hud, $session]);
   @state() private menuOpen = false;
@@ -109,23 +109,6 @@ export class GqHud extends LitElement {
     .account-pick .tick {
       margin-left: auto;
       color: var(--accent);
-    }
-    .account-remove {
-      flex: none;
-      width: 26px;
-      height: 26px;
-      font: inherit;
-      font-size: 16px;
-      line-height: 1;
-      cursor: pointer;
-      background: transparent;
-      color: var(--muted);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-    }
-    .account-remove:hover {
-      border-color: #e0575b;
-      color: #e0575b;
     }
     .account-sep {
       width: 100%;
@@ -252,7 +235,7 @@ export class GqHud extends LitElement {
     super.disconnectedCallback();
   }
 
-  // Close the account menu on an outside click or Escape.
+  // Close the profile menu on an outside click or Escape.
   private onDocClick = (e: MouseEvent): void => {
     if (this.menuOpen && !e.composedPath().includes(this)) this.menuOpen = false;
   };
@@ -276,14 +259,9 @@ export class GqHud extends LitElement {
     }
   };
 
-  private pickAccount(index: number): void {
+  private pickProfile(id: string): void {
     this.menuOpen = false;
-    if (index !== $session.get().current) this.emit("gq-switch", index);
-  }
-  private removeAccount(e: Event, index: number): void {
-    e.stopPropagation();
-    this.menuOpen = false;
-    this.emit("gq-remove", index);
+    if (id !== $session.get().currentId) this.emit("gq-switch", id);
   }
 
   /** Restart the pulse animation on a record readout when a new best is set. */
@@ -301,24 +279,17 @@ export class GqHud extends LitElement {
     this.bestAllEl?.classList.remove("record");
   }
 
-  private renderAccountMenu() {
-    const { accounts, current } = $session.get();
+  /** The profiles of the signed-in account: pick who plays, or manage the account. */
+  private renderProfileMenu() {
+    const { profiles, currentId } = $session.get();
     return html`
       <div class="account-menu" role="menu">
-        ${accounts.map(
-          ({ login, index }) => html`
+        ${profiles.map(
+          ({ id, name }) => html`
             <div class="account-row">
-              <button class="account-pick" role="menuitem" @click=${() => this.pickAccount(index)}>
-                <span class="avatar">👤</span><span>${login}</span>
-                ${index === current ? html`<span class="tick">✓</span>` : nothing}
-              </button>
-              <button
-                class="account-remove"
-                title="Retirer ce compte de cet appareil"
-                aria-label=${`Retirer ${login}`}
-                @click=${(e: Event) => this.removeAccount(e, index)}
-              >
-                −
+              <button class="account-pick" role="menuitem" @click=${() => this.pickProfile(id)}>
+                <span class="avatar">👤</span><span>${name}</span>
+                ${id === currentId ? html`<span class="tick">✓</span>` : nothing}
               </button>
             </div>
           `,
@@ -327,10 +298,10 @@ export class GqHud extends LitElement {
           class="account-action"
           @click=${() => {
             this.menuOpen = false;
-            this.emit("gq-add-account");
+            this.emit("gq-new-profile");
           }}
         >
-          ＋ Ajouter un compte
+          ＋ Nouveau profil
         </button>
         <hr class="account-sep" />
         <button
@@ -340,7 +311,7 @@ export class GqHud extends LitElement {
             this.nav("player");
           }}
         >
-          ⚙️ Gérer ce compte
+          ⚙️ Mon compte
         </button>
       </div>
     `;
@@ -348,8 +319,8 @@ export class GqHud extends LitElement {
 
   override render() {
     const [game, , hud, session] = this.stores.values;
-    // Logged out (login screen): show only the title.
-    if (!session.login) {
+    // No profile playing (login / claim-email / profile picker): only the title.
+    if (!session.name) {
       return html`<header>
         <h1>
           <img class="logo" src="/logo-mark.svg" alt="" aria-hidden="true" />
@@ -425,14 +396,14 @@ export class GqHud extends LitElement {
         <div class="account">
           <button
             class="chip"
-            title="Changer de compte"
+            title="Changer de profil"
             aria-haspopup="menu"
             aria-expanded=${this.menuOpen}
             @click=${() => (this.menuOpen = !this.menuOpen)}
           >
-            <span class="avatar">👤</span><span>${session.login}</span><span class="caret">▾</span>
+            <span class="avatar">👤</span><span>${session.name}</span><span class="caret">▾</span>
           </button>
-          ${this.menuOpen ? this.renderAccountMenu() : nothing}
+          ${this.menuOpen ? this.renderProfileMenu() : nothing}
         </div>
       </header>
     `;

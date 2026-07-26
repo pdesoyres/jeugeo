@@ -16,7 +16,7 @@ import { drawMap, placeCapital } from "./engine/map.ts";
 import { drawPlaceMap } from "./engine/place.ts";
 import { runCountdown, startGame } from "./engine/play.ts";
 import { navigate, paths, reloadRoute } from "./core/router.ts";
-import { isAuthed, removeAccount, switchAccount } from "./core/session.ts";
+import { selectProfile } from "./core/session.ts";
 
 // ---------- header nav (gq-hud → routes) ----------
 const NAV: Record<NavTarget, string> = {
@@ -30,28 +30,20 @@ document.addEventListener("gq-nav", (e) => navigate(NAV[(e as CustomEvent<NavTar
 // Clicking the HUD title returns to the menu (home).
 document.addEventListener("gq-home", () => navigate(paths.menu));
 
-// ---------- account switcher (gq-hud dropdown) ----------
-// Re-resolve the menu so its options-dependent copy reflects the active account.
+// ---------- profile switcher (gq-hud dropdown) ----------
+// Re-resolve the menu so its options-dependent copy reflects the active profile.
 function refreshMenu(): void {
   if (location.pathname === paths.menu) reloadRoute();
   else navigate(paths.menu);
 }
 document.addEventListener("gq-switch", (e) => {
   void (async () => {
-    await switchAccount((e as CustomEvent<number>).detail);
+    await selectProfile((e as CustomEvent<string>).detail);
     renderPlayerChip();
     refreshMenu();
   })();
 });
-document.addEventListener("gq-remove", (e) => {
-  void (async () => {
-    await removeAccount((e as CustomEvent<number>).detail);
-    renderPlayerChip();
-    if (isAuthed()) refreshMenu();
-    else navigate(paths.login);
-  })();
-});
-document.addEventListener("gq-add-account", () => navigate(paths.addAccount));
+document.addEventListener("gq-new-profile", () => navigate(paths.profiles));
 
 // The start gate's "Commencer" button (gq-gate) kicks off the countdown.
 document.addEventListener("gq-start", () => runCountdown());

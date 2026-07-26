@@ -10,17 +10,26 @@ import { loadWorldData } from "../data/data.ts";
 import { renderPlayerChip, setActiveNav } from "../engine/ui.ts";
 import { startGame } from "../engine/play.ts";
 import { paths, navigate, setRouter } from "../core/router.ts";
-import { isAuthed, loadSession } from "../core/session.ts";
+import { hasProfile, isAuthed, loadSession, needsEmail } from "../core/session.ts";
 import { enterMenuSurface, enterOverlaySurface } from "../engine/surface.ts";
 import type { ActiveNav } from "../core/types.ts";
 import { GqScreen } from "./gq-screen.ts";
 // Screen components (registered as a side effect of importing them).
 import "./gq-menu.ts";
 import "./gq-auth.ts";
+import "./gq-claim-email.ts";
+import "./gq-profiles.ts";
 import "./gq-account.ts";
 import "./gq-stats.ts";
 import "./gq-options.ts";
 import "./gq-leaderboard.ts";
+
+/**
+ * How far along the sign-in ladder we are. Playing requires all three rungs: an
+ * account, an e-mail on it (pre-e-mail accounts have to claim one), and a profile
+ * to play as.
+ */
+type Stage = "login" | "email" | "profile" | "ok";
 
 @customElement("gq-app")
 export class GqApp extends GqScreen {
@@ -28,10 +37,35 @@ export class GqApp extends GqScreen {
   @state() private error: string | null = null;
   @state() private inGame = false;
 
-  /** Redirect to the login screen when not authenticated. Returns false if it did. */
-  private ensureAuthed(): boolean {
-    if (isAuthed()) return true;
-    navigate(paths.login);
+  private stage(): Stage {
+    if (!isAuthed()) return "login";
+    if (needsEmail()) return "email";
+    if (!hasProfile()) return "profile";
+    return "ok";
+  }
+
+  private static stagePath(stage: Stage): string {
+    switch (stage) {
+      case "login":
+        return paths.login;
+      case "email":
+        return paths.claimEmail;
+      case "profile":
+        return paths.profiles;
+      case "ok":
+        return paths.menu;
+    }
+  }
+
+  /**
+   * Gate a route on the sign-in ladder: allow it at the listed stages, otherwise
+   * send the visitor to the screen their current stage demands. Returns false if
+   * it redirected.
+   */
+  private ensureStage(...allowed: Stage[]): boolean {
+    const stage = this.stage();
+    if (allowed.includes(stage)) return true;
+    navigate(GqApp.stagePath(stage));
     return false;
   }
 
@@ -40,7 +74,7 @@ export class GqApp extends GqScreen {
   // session is loaded) can't redirect and clobber the deep-linked URL; the real
   // resolve happens via goto() once data + session are in.
   private menuEnter = (): boolean => {
-    if (!this.ready || !this.ensureAuthed()) return false;
+    if (!this.ready || !this.ensureStage("ok")) return false;
     enterMenuSurface();
     this.inGame = false;
     setActiveNav("menu");
@@ -52,32 +86,43 @@ export class GqApp extends GqScreen {
   private overlayEnter =
     (section: ActiveNav | null = null) =>
     (): boolean => {
-      if (!this.ready || !this.ensureAuthed()) return false;
+      if (!this.ready || !this.ensureStage("ok")) return false;
       enterOverlaySurface();
       this.inGame = false;
       setActiveNav(section);
       return true;
     };
-  private loginEnter = (): boolean => {
-    if (!this.ready) return false;
-    if (isAuthed()) {
-      navigate(paths.menu);
-      return false;
-    }
-    enterOverlaySurface();
-    this.inGame = false;
-    setActiveNav(null);
-    return true;
-  };
+  // The three sign-in screens: each only shows at its own rung of the ladder (the
+  // picker doubles as "switch profile", so it also opens once everything is fine).
+  private gateEnter =
+    (...allowed: Stage[]) =>
+    (): boolean => {
+      if (!this.ready || !this.ensureStage(...allowed)) return false;
+      enterOverlaySurface();
+      this.inGame = false;
+      setActiveNav(null);
+      return true;
+    };
 
   private router = new Router(this, [
     { path: paths.menu, enter: this.menuEnter, render: () => html`<gq-menu></gq-menu>` },
-    { path: paths.login, enter: this.loginEnter, render: () => html`<gq-auth></gq-auth>` },
     {
-      // Add another account while already logged in (requires an active session).
-      path: paths.addAccount,
-      enter: this.overlayEnter(),
-      render: () => html`<gq-auth add></gq-auth>`,
+      path: paths.login,
+      enter: this.gateEnter("login"),
+      render: () => html`<gq-auth></gq-auth>`,
+    },
+    {
+      // Blocking: a pre-e-mail account has to claim an e-mail before playing.
+      path: paths.claimEmail,
+      enter: this.gateEnter("email"),
+      render: () => html`<gq-claim-email></gq-claim-email>`,
+    },
+    {
+      // "Qui joue ?" — mandatory when no profile is active, and reachable at any
+      // time from the header to switch player.
+      path: paths.profiles,
+      enter: this.gateEnter("profile", "ok"),
+      render: () => html`<gq-profiles></gq-profiles>`,
     },
     {
       path: paths.account,
@@ -113,7 +158,7 @@ export class GqApp extends GqScreen {
     {
       path: "/play/:mode",
       enter: ({ mode }) => {
-        if (!this.ready || !this.ensureAuthed()) return false;
+        if (!this.ready || !this.ensureStage("ok")) return false;
         this.inGame = true;
         setActiveNav(null);
         startGame(decodeURIComponent(mode ?? ""));

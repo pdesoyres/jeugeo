@@ -1,8 +1,9 @@
-// Game options: attempts per zone, and whether played zones stay locked. Saved
-// to the current user's account via the API.
+// Game options: attempts per zone, and whether played zones stay locked. They
+// belong to the profile playing (not to the account), so everyone in a family can
+// pick their own difficulty; saved via the API.
 import { html } from "lit";
 import { customElement } from "lit/decorators.js";
-import { getOptions, setOptions } from "../core/session.ts";
+import { currentProfileName, getOptions, setOptions } from "../core/session.ts";
 import { GqScreen } from "./gq-screen.ts";
 
 @customElement("gq-options")
@@ -23,7 +24,7 @@ export class GqOptions extends GqScreen {
       <div class="page">
         <div class="page-inner">
           <h2 class="page-title">⚙️ Options</h2>
-          <p class="page-sub">Réglages de la partie</p>
+          <p class="page-sub">Réglages du profil <b>${currentProfileName() ?? ""}</b></p>
           <div class="opt-row">
             <div class="opt-label">
               <b>Nombre d'essais</b><small>Tentatives autorisées par pays</small>

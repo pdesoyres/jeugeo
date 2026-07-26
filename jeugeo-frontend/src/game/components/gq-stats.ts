@@ -8,7 +8,7 @@ import { BASE_POINTS } from "../core/constants.ts";
 import { CONTINENTS } from "../data/continents.ts";
 import { continentLabel, MODES } from "../data/modes.ts";
 import { navigate, paths } from "../core/router.ts";
-import { currentLogin } from "../core/session.ts";
+import { currentProfileName } from "../core/session.ts";
 import type { Game } from "../core/types.ts";
 import { GqScreen } from "./gq-screen.ts";
 
@@ -31,7 +31,7 @@ export class GqStats extends GqScreen {
     const filterKeys = [...CONTINENTS.map((c) => c.key), ...Object.keys(MODES)];
     const header = html`
       <h2 class="page-title">📊 Stats</h2>
-      <p class="page-sub">Statistiques de <b>${currentLogin() ?? ""}</b></p>
+      <p class="page-sub">Statistiques de <b>${currentProfileName() ?? ""}</b></p>
       <div class="filter-row">
         <label for="st-filter">Mode :</label>
         <select
