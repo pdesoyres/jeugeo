@@ -41,6 +41,73 @@ game data with `email_required` until they do. Their pseudo became their first
 profile. Once every account has claimed one, that login branch and the `login`
 column can go.
 
+### Proving the e-mail
+
+**An address is the account's key only once someone has proved to read it.**
+Claiming one — by signing up, or by a legacy account migrating — mails an
+activation link and leaves `users.email_verified_at` null; `requireVerified` then
+refuses with `403 email_unverified`, exactly as it refuses a legacy account with
+`email_required`. So the sign-in ladder has five rungs, and `core/session.ts` holds
+the single definition of it (`stage()` / `stagePath()`, which the shell gates routes
+with and the pages navigate by): _login → email → verify → profile → ok_.
+
+The API is laid out as that same ladder — one encapsulated Fastify child per rung
+in `routes/api.ts`, each adding its guard once so no handler repeats it and nothing
+can be registered at the wrong depth by accident:
+
+| Rung          | Guard             | What lives there                                                                |
+| ------------- | ----------------- | ------------------------------------------------------------------------------- |
+| public        | —                 | `/auth/{register,login,logout,session,providers,verify}`, the OAuth round-trips |
+| authenticated | `requireAuth`     | `/auth/email(/resend)`, `/account/{methods,password,reauth}`, `DELETE /account` |
+| verified      | `requireVerified` | `/profiles` — create, select, rename, delete                                    |
+| playing       | `requireProfile`  | `/games`, `/records`, `/leaderboard`, `/options`                                |
+
+**The profiles sit behind verification, and that is the point of the middle rung.**
+A profile name is unique across the whole base and is the identity the leaderboard
+shows, so letting an unproved address create six of them would turn sign-up into a
+name-reservation service. Signing up already reserves one — inherent to creating the
+account before proving it — but nothing has to multiply that. What deliberately
+stays at the `requireAuth` rung is only what an account owes us _before_ it can get
+anywhere: settling its e-mail, the sign-in methods (linking an IdP is the other way
+of settling it, and `/account/confirm` reads `/account/methods` on the way), and
+leaving — nobody should have to prove an address to stop existing.
+
+- **The account is created first, unverified.** It holds the address against
+  `users_email_lower_idx` from that moment — the price of existing early enough to
+  own a session, a profile and a pending link. The consequence is that a typo, or a
+  stranger, reserves an address nobody proved; that is what `POST /auth/email`
+  answers, by letting any account whose address is _unverified_ replace it.
+- **The pseudo of a legacy account survives its claim.** It is retired only when
+  the link is followed (`commitVerification`), so a mistyped address can never lock
+  an account out of itself.
+- **The token is a bearer credential**: 32 random bytes, only its sha256 stored,
+  one row per account (asking for another link kills the previous one), **one hour**,
+  single use, and bound to the address the account held when it went out. Following
+  it grants **no session** — a forwarded mail must not be a way in. On the device
+  that signed up the app simply re-probes its session; elsewhere the link lands on
+  `/login?verified=1`. An expired link is never a dead end: signing in still works
+  on an unverified account, which is how one gets back to the screen that mails
+  another.
+- **`POST /auth/email/resend` is throttled** (one a minute, `verification_throttled`):
+  the address is by definition not proved to be the asker's, so an unthrottled
+  button is a way of flooding someone else's inbox. Correcting the address is not
+  throttled — a typo has to be fixable at once.
+- **An IdP is never sent an activation link, and must not be.** The mail exists to
+  prove someone reads the address; the provider has already proved exactly that, and
+  we only ever accept an address it declares verified (`email_verified === true` for
+  Google, the `verified` flag on GitHub's `/user/emails` — see `oauth-profiles.ts`,
+  and `idp_email_missing` when neither holds). Mailing on top of that would cost a
+  round-trip for no proof gained. Which is why linking Google/GitHub to an account
+  whose address isn't verified **settles it outright**: the provider's address takes
+  over and is marked proved, through the very branch that migrates a legacy account
+  (`linkIdentityAndClaimEmail`), since in both cases nothing had vouched for what the
+  account held.
+- **Sending is all-or-nothing** (`config.mail`), and checked _before_ anything
+  durable: with no relay configured, sign-up answers `503 mail_unavailable` rather
+  than creating an account nobody could ever activate. A relay that fails _after_
+  the account exists is only logged — the screen it lands on offers another link,
+  which is the fix either way.
+
 ### Signing in
 
 An account can be reached several ways, and each one is a row in `auth_methods`
@@ -74,9 +141,9 @@ keeping in mind:
   issued before this existed read as `at: 0` — stale, never signed out. Anything
   that rewrites the cookie without authenticating must carry `at` over.
 - An IdP must declare the e-mail **verified**, or the flow fails with
-  `idp_email_missing`: that address is about to become an account key. (Our own
-  sign-up still verifies nothing — a known gap, and a prerequisite for any future
-  "forgot my password".)
+  `idp_email_missing`: that address is about to become an account key. Our own
+  sign-up proves it with an activation link instead — see **Proving the e-mail**
+  above.
 
 Cookies, all `HttpOnly` + `SameSite=Lax` + `Path=/`: `__Host-session`,
 `__Host-oauth-flow` (signed, carries the intent of a round-trip),
@@ -267,7 +334,29 @@ copy for a failure (the OAuth round-trips report the same codes in a query strin
 - a failure about the form as a whole → a `<gq-message>` inside it;
 - anything general — a 500, a lost network, a code nobody here knows — → a toast,
   through `toast()` / `toastError(err)`, which is also how the screens with no form
-  at all (a game that could not be saved, an option that would not stick) speak up.
+  at all (a game that could not be saved, an option that would not stick) speak up;
+- a guard saying this device is no longer entitled to the screen it is on → **the
+  screen the ladder demands**, not a message. `unauthorized`, `email_required`,
+  `email_unverified` and `profile_required` are all of them a rung the server took
+  back, so `resyncLadder()` (core/session.ts) re-reads the session and navigates to
+  `stagePath()` — which, when the session is simply gone, _is_ the forced sign-out.
+  The message is still toasted, because a screen changing under one's feet has to
+  say why. `reauth_required` is deliberately not in that set, though it is a 403
+  too: it asks for a step-up, and needs the very session a sign-out would lose.
+
+**Nothing tells the app when any of this changes.** The mirror in `core/session.ts`
+only knows what _this_ client did, so an account signed out, deleted or left
+unproved elsewhere goes unnoticed for as long as nothing is asked of the server —
+and a screen the visitor merely looks at asks for nothing at all (the header's
+profile menu draws a list it already holds; picking the profile already playing
+sends no request). The shell therefore asks on its own: `<gq-app>` re-probes the
+session **on entering a route** and **when the tab comes back to the foreground**
+(`focus` / `visibilitychange`), then re-checks the current route against the ladder.
+Fire-and-forget on purpose — blocking every click on a round-trip would stall the
+app for a demotion that almost never happened — and rate-limited to one probe a
+second, so a resync and the navigation it causes ask once. That is also why
+`<gq-profiles>` and `<gq-account>` no longer need to be the only pages paying for
+the truth, though they still probe on entry: they draw the profile list itself.
 
 A toast appears far from what the visitor was doing and leaves on its own, so
 `<gq-toast>` follows what Clever Cloud's `<cc-toaster>` settled on: **one** live
@@ -304,9 +393,12 @@ Env is loaded by mise from `.env` (committed, non-secret) and `.env.local`
 - `DATABASE_URL` — Postgres; local docker-compose, prod = Clever Cloud add-on URI.
 - `SESSION_SECRET` — signs the session cookie and the OAuth flow cookie. Has a dev
   default; set it in prod.
-- `PUBLIC_BASE_URL` — the app's public origin, used **only** to build the OAuth
-  `redirect_uri`, which providers compare character for character. Every other
-  redirection is a relative path, so nothing else depends on it.
+- `PUBLIC_BASE_URL` — the app's public origin. The two things that have to be
+  absolute are built from it, because both are followed from outside the app: the
+  OAuth `redirect_uri` (which providers compare character for character) and the
+  activation links that go out by e-mail. Every other redirection is a relative
+  path. Get it wrong and sign-up still "works" — the link in the mailbox just
+  points nowhere.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID` /
   `GITHUB_CLIENT_SECRET` — a provider is enabled only when **both** halves are
   set, which `config.ts` is the single judge of. Without them the buttons don't
@@ -317,6 +409,14 @@ Env is loaded by mise from `.env` (committed, non-secret) and `.env.local`
   environment). Scopes: `openid email profile` for Google (all non-sensitive, no
   verification review), `read:user user:email` for GitHub (the second is required —
   `GET /user` hides a private address).
+- `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `MAIL_FROM` (+
+  `MAIL_FROM_NAME`) — the relay the activation links go through, Brevo in
+  production (`smtp-relay.brevo.com:587`, STARTTLS; 465 would be implicit TLS).
+  Enabled only when host, user, password and from are **all** set — and unlike the
+  OAuth providers, this one is not optional: without it `POST /auth/register` and
+  `POST /auth/email` answer `503 mail_unavailable`, so **no account can be created
+  at all**. `MAIL_FROM` must be a sender validated at the relay, and the Brevo
+  password is an SMTP key, never the account password.
 - `AUTH_REAUTH_MAX_AGE_S` — how long an authentication stays fresh (default 900).
   Set it to `10` to exercise the step-up path in dev.
 - `COOKIE_SECURE` — `false` only for dev over plain http; it drops the `Secure`
@@ -348,6 +448,8 @@ on boot). `CC_HEALTH_CHECK_PATH=/api/health` (see `.env`). Set `DATABASE_URL` to
 the add-on's `POSTGRESQL_ADDON_URI` and `SESSION_SECRET` to a long random string.
 Link the app with `clever link` to generate `.clever.json`.
 
-For the IdP sign-ins, also set `PUBLIC_BASE_URL` to the production domain and the
-four provider credentials (`clever env set`). Leave `COOKIE_SECURE` alone — the
-default `true` is the right one everywhere but local http.
+Set `PUBLIC_BASE_URL` to the production domain and the SMTP credentials
+(`clever env set`) — without a relay nobody can create an account, and with the
+wrong base URL every activation link points elsewhere. The four IdP provider
+credentials are genuinely optional. Leave `COOKIE_SECURE` alone — the default
+`true` is the right one everywhere but local http.

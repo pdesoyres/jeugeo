@@ -69,13 +69,24 @@ export const API_ERRORS = {
 
   // Identity rules
   email_taken: [409, "This e-mail address already belongs to an account."],
-  email_already_set: [409, "This account already has an e-mail address."],
+  email_already_set: [409, "This account already has a verified e-mail address."],
   email_required: [403, "Add an e-mail address to your account to continue."],
+  email_unverified: [403, "Confirm your e-mail address to continue."],
   identity_taken: [409, "This external account is already linked to another account."],
   provider_already_linked: [409, "This account is already linked to that provider."],
   password_already_set: [409, "This account already has a password."],
   method_not_linked: [404, "This sign-in method is not linked to this account."],
   last_auth_method: [409, "An account must keep at least one sign-in method."],
+
+  // Proving an e-mail address: the activation link, and the relay that carries it.
+  mail_unavailable: [503, "This server cannot send e-mail: no SMTP relay is configured."],
+  mail_send_failed: [502, "The activation e-mail could not be sent. Try again."],
+  verification_invalid: [400, "This activation link is not valid."],
+  verification_expired: [410, "This activation link has expired."],
+  verification_throttled: [
+    429,
+    "An e-mail was just sent. Wait a moment before asking for another.",
+  ],
 
   // Profiles
   profile_required: [403, "Choose a profile to play."],

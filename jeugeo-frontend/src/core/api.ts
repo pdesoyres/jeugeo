@@ -67,9 +67,16 @@ export const apiLogin = (identifier: string, password: string): Promise<SessionP
   apiFetch("/api/auth/login", jsonBody("POST", { identifier, password }));
 export const apiLogout = (): Promise<SessionPayload> =>
   apiFetch("/api/auth/logout", { method: "POST" });
-/** Migrate a pre-e-mail account: attach an e-mail, retire its old pseudo. */
-export const apiClaimEmail = (email: string): Promise<SessionPayload> =>
-  apiFetch("/api/auth/claim-email", jsonBody("POST", { email }));
+/**
+ * Claim an address for the signed-in account — a legacy one attaching its first, or
+ * one correcting the address it typed wrong. Either way an activation link goes out
+ * and the account stays unverified until it is followed.
+ */
+export const apiSetEmail = (email: string): Promise<SessionPayload> =>
+  apiFetch("/api/auth/email", jsonBody("POST", { email }));
+/** Send the pending activation link again (throttled server-side). */
+export const apiResendVerification = (): Promise<{ email: string }> =>
+  apiFetch("/api/auth/email/resend", { method: "POST" });
 export const apiCreateProfile = (name: string): Promise<SessionPayload> =>
   apiFetch("/api/profiles", jsonBody("POST", { name }));
 export const apiSelectProfile = (profileId: string): Promise<SessionPayload> =>

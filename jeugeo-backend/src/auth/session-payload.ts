@@ -21,6 +21,10 @@ export const SessionResponseSchema = z.object({
   account: z
     .object({
       email: z.string().nullable(),
+      // Whether anyone ever proved to read that address. False means an activation
+      // link is pending: the client shows the "check your mailbox" screen, and the
+      // game routes refuse everything (see auth/guards.ts).
+      emailVerified: z.boolean(),
       // The pre-e-mail pseudo, still set while the account hasn't claimed an
       // e-mail: the client shows it on the "claim your e-mail" screen.
       legacyLogin: z.string().nullable(),
@@ -72,7 +76,11 @@ export async function buildSessionPayload(
     writeSession(reply, { accountId: account.id, profileId: currentProfileId, at: state.at });
 
   return {
-    account: { email: account.email, legacyLogin: account.legacyLogin },
+    account: {
+      email: account.email,
+      emailVerified: account.emailVerifiedAt !== null,
+      legacyLogin: account.legacyLogin,
+    },
     profiles: profiles.map((p) => ({
       id: p.id,
       name: p.name,

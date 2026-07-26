@@ -13,11 +13,16 @@
 //   · a failure about the form as a whole       → in the form (<gq-message>)
 //   · anything general — a 500, a lost network,
 //     a code no one here knows about            → a toast
+//   · a guard saying we are no longer entitled
+//     to this screen                            → the screen the ladder demands
 //
 // A screen states the first case by naming, per code, the field it belongs to;
-// everything else follows from the code alone.
+// everything else follows from the code alone. The last one is the reason nothing
+// here is ever the end of the story: a refused round-trip can also mean the session
+// moved (or died) behind our back, and then the answer is a screen, not a sentence.
 import { toast } from "../design-system/components/gq-toast.ts";
 import { ApiError } from "./api.ts";
+import { isLadderFailure, resyncLadder } from "./session.ts";
 import type { AuthProvider } from "./types.ts";
 
 /** Provider names as we show them. */
@@ -59,8 +64,20 @@ const MESSAGES: Record<string, string> = {
     "Votre compte Google / GitHub doit avoir une adresse e-mail vérifiée pour être utilisé ici.",
   email_taken:
     "Un compte utilise déjà cette adresse e-mail. Connectez-vous à ce compte, puis ajoutez ce mode de connexion depuis Mon compte.",
-  email_already_set: "Ce compte a déjà une adresse e-mail.",
+  email_already_set: "Ce compte a déjà une adresse e-mail confirmée.",
   email_required: "Ajoutez une adresse e-mail à votre compte pour continuer.",
+  email_unverified: "Confirmez votre adresse e-mail pour continuer.",
+
+  // L'activation par e-mail
+  mail_unavailable:
+    "L'envoi d'e-mails n'est pas configuré sur ce serveur : la création de compte est indisponible.",
+  mail_send_failed: "L'e-mail n'a pas pu être envoyé. Réessayez dans un instant.",
+  verification_invalid:
+    "Ce lien d'activation n'est pas valide. Il a peut-être déjà servi : demandez-en un nouveau.",
+  verification_expired:
+    "Ce lien d'activation a expiré (il ne vaut qu'une heure). Demandez-en un nouveau ci-dessous.",
+  verification_throttled:
+    "Un e-mail vient d'être envoyé. Patientez une minute avant d'en redemander un.",
   identity_taken: "Ce compte Google / GitHub est déjà lié à un autre compte GéoQuizz.",
   provider_already_linked: "Ce mode de connexion est déjà associé à votre compte.",
   wrong_identity: "Ce n'est pas l'identité associée à votre compte.",
@@ -111,8 +128,38 @@ export function errorMessage(err: unknown): string {
   return MESSAGES[errorCode(err)] ?? FALLBACK;
 }
 
+/**
+ * A refusal that says the server put this device lower on the sign-in ladder than
+ * the screen it is looking at: not something to display, something to leave (see
+ * core/session.ts). Whether it lands on the login screen, the claim-e-mail screen,
+ * the "check your mailbox" one or the profile picker is the ladder's business.
+ *
+ * The message is still spoken, because a screen changing under one's feet has to say
+ * why — and the copy for those codes is written for exactly that moment ("Votre
+ * session a expiré", "Confirmez votre adresse e-mail pour continuer"). Returns true
+ * when it took the failure over, leaving the caller with nothing to show.
+ */
+function ladderMoved(err: unknown, code: string): boolean {
+  if (!isLadderFailure(code)) return false;
+  logUnknown(err);
+  toast(errorMessage(err), "error");
+  void resyncLadder();
+  return true;
+}
+
+/**
+ * The word said when the app sends someone back to the login screen of its own
+ * accord — a revalidation that found the session gone (see <gq-app>). The other rungs
+ * of the ladder land on screens that explain themselves; this one would read as a bug
+ * without a reason given.
+ */
+export function toastSessionExpired(): void {
+  toast(messageForCode("unauthorized") ?? FALLBACK, "error");
+}
+
 /** Show a failure that belongs to no form. */
 export function toastError(err: unknown): void {
+  if (ladderMoved(err, errorCode(err))) return;
   logUnknown(err);
   toast(errorMessage(err), "error");
 }
@@ -133,9 +180,13 @@ export interface Failure {
  * Sort a failure out: toast it if it is general and return null, otherwise hand it
  * back for the form to place. `fields` names, per code, the field it is about — and
  * claiming a code that way keeps even a general one inside the form.
+ *
+ * A ladder failure is settled before any of that: no field of a form we are about to
+ * leave can be about it, so a screen cannot claim one.
  */
 export function reportFailure(err: unknown, fields: FieldMap = {}): Failure | null {
   const code = errorCode(err);
+  if (ladderMoved(err, code)) return null;
   const claim = fields[code];
   const claimed = typeof claim === "string" ? { field: claim } : claim;
   const message = claimed?.message ?? errorMessage(err);
@@ -164,6 +215,15 @@ function logUnknown(err: unknown): void {
   else console.warn("Request failed", err);
 }
 
+/**
+ * The success message for a `?verified=1`: the activation link was followed on a
+ * device where nobody is signed in (the mail opened on a phone, typically), so the
+ * account still has to sign in — and deserves to know its address is now settled.
+ */
+function verifiedMessage(value: string | null): string | null {
+  return value ? "Votre adresse e-mail est confirmée. Connectez-vous pour jouer." : null;
+}
+
 /** The success message for a `?linked=` value. */
 export function linkedMessage(value: string | null): string | null {
   if (!value) return null;
@@ -184,7 +244,8 @@ export function takeUrlOutcome(
 ): { message: string; kind: "error" | "ok" } | null {
   const params = new URLSearchParams(location.search);
   const error = messageForCode(params.get("authError"));
-  const message = error ?? linkedMessage(params.get("linked"));
+  const message =
+    error ?? linkedMessage(params.get("linked")) ?? verifiedMessage(params.get("verified"));
   if (!message) return null;
   history.replaceState({}, "", cleanPath);
   return { message, kind: error ? "error" : "ok" };

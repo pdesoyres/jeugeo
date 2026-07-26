@@ -17,7 +17,15 @@ import {
 import { profileNameError } from "../core/validation.ts";
 import { emit } from "../lib/dom.ts";
 import { navigate, paths } from "../core/router.ts";
-import { createProfile, hasProfile, profileList, selectProfile } from "../core/session.ts";
+import {
+  createProfile,
+  hasProfile,
+  loadSession,
+  profileList,
+  selectProfile,
+  stage,
+  stagePath,
+} from "../core/session.ts";
 import { cardText } from "./components/gq-card.ts";
 import { fieldValue } from "../design-system/components/gq-input.ts";
 import "../design-system/components/gq-button.ts";
@@ -87,8 +95,31 @@ export class GqProfiles extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    // Nothing to pick yet (a fresh account): go straight to creating a profile.
+    // Draw at once from the mirror, then correct it from the server.
     if (profileList().length === 0) this.adding = true;
+    void this.refresh();
+  }
+
+  /**
+   * Re-read the session from the server on the way in.
+   *
+   * There is no `GET /profiles`: the list travels inside the session payload every
+   * auth/account route answers, so the mirror in core/session.ts is refreshed by
+   * everything *this* client does — and by nothing else. Another device signed into
+   * the same account (a family has several) can have added or renamed a profile
+   * since this app loaded. Every other screen can live with that; the one whose
+   * whole subject is the list cannot, so it pays one round-trip on entry.
+   */
+  private async refresh(): Promise<void> {
+    await loadSession();
+    emit(this, "gq-session-changed"); // the header draws the same list
+    // The account may also have moved rung meanwhile (deleted elsewhere, an e-mail
+    // left unproved): the ladder then says which screen is the right one. Same two
+    // stages the shell admits here — see <gq-app>.
+    const now = stage();
+    if (now !== "profile" && now !== "ok") return void navigate(stagePath(now));
+    if (profileList().length === 0) this.adding = true;
+    this.requestUpdate(); // render() reads the module, not a reactive field
   }
 
   // Picking is a click on a tile, not a form: there is no field to blame and no

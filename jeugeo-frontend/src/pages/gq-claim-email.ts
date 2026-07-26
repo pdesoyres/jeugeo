@@ -2,6 +2,11 @@
 // on purpose (no close button — the router sends you back here, and the API
 // refuses game data with `email_required` until it is done): the e-mail becomes
 // the account's key, and the old pseudo lives on as its first profile.
+//
+// Giving the address doesn't finish the migration, it starts it: a link goes out to
+// prove the address is really this account's, and <gq-verify-email> is where the
+// next step waits. The old pseudo keeps working until that link is followed, so a
+// typo here can't lock anyone out of their own account.
 import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
@@ -18,7 +23,7 @@ import {
 import { emailError } from "../core/validation.ts";
 import { emit } from "../lib/dom.ts";
 import { navigate, paths } from "../core/router.ts";
-import { claimEmail, currentAccount, hasProfile, logout } from "../core/session.ts";
+import { currentAccount, logout, setEmail, stagePath } from "../core/session.ts";
 import type { AuthProvider } from "../core/types.ts";
 import { cardText } from "./components/gq-card.ts";
 import { fieldValue } from "../design-system/components/gq-input.ts";
@@ -59,9 +64,11 @@ export class GqClaimEmail extends LitElement {
     this.busy = true;
     this.failure = null;
     try {
-      await claimEmail(email);
+      await setEmail(email);
       emit(this, "gq-session-changed");
-      navigate(hasProfile() ? paths.menu : paths.profiles);
+      // Straight on to "vérifiez votre boîte mail": the account now holds an address
+      // it hasn't proved, which is exactly the rung <gq-verify-email> stands on.
+      navigate(stagePath());
     } catch (err) {
       this.failure = reportFailure(err, CLAIM_FIELDS);
     } finally {
@@ -82,7 +89,8 @@ export class GqClaimEmail extends LitElement {
         <h2>Une adresse e-mail, s'il vous plaît</h2>
         <p>
           Votre compte se connecte encore avec le pseudo <b>${pseudo}</b>. Désormais l'adresse
-          e-mail identifie le compte : ajoutez la vôtre pour continuer à jouer.
+          e-mail identifie le compte : ajoutez la vôtre pour continuer à jouer. Nous y enverrons un
+          lien de confirmation.
         </p>
         <form class="stack" @submit=${(e: Event) => void this.submit(e)}>
           <gq-input
@@ -98,7 +106,7 @@ export class GqClaimEmail extends LitElement {
             ? html`<gq-message>${formError(this.failure)}</gq-message>`
             : nothing}
           <gq-button variant="primary" type="submit" ?disabled=${this.busy}>
-            ${this.busy ? "…" : "Enregistrer mon e-mail"}
+            ${this.busy ? "…" : "M'envoyer le lien de confirmation"}
           </gq-button>
         </form>
         <gq-provider-buttons

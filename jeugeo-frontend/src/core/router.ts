@@ -17,6 +17,8 @@ export const paths = {
   accountDelete: "/account/delete",
   /** Blocking screen for accounts that still sign in with their old pseudo. */
   claimEmail: "/account/email",
+  /** Blocking screen for an address claimed but never proved: the activation link. */
+  verifyEmail: "/account/verify",
   /** "Confirmez votre identité" — the step-up screen sensitive operations route to. */
   confirmIdentity: "/account/confirm",
   /** "Qui joue ?" — the profile picker. */

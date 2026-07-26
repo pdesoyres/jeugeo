@@ -284,7 +284,7 @@ export const oauthRoutes: FastifyPluginAsyncZod = async (app) => {
         if (!account) return fail("session_changed");
 
         try {
-          if (account.email) {
+          if (account.emailVerifiedAt) {
             // The IdP's address may well differ from the account's, and that is
             // fine: `accounts.email` is the account's key and this never touches it.
             await insertMethod({
@@ -296,9 +296,13 @@ export const oauthRoutes: FastifyPluginAsyncZod = async (app) => {
               lastUsedAt: new Date(),
             });
           } else {
-            // A legacy account: one click both links the identity and finishes the
-            // e-mail migration it was stuck on.
-            if (await findAccountByEmail(profile.email)) return fail("email_taken");
+            // An account whose address isn't proved — a legacy one with none at all,
+            // or one still waiting on its activation link. Either way nothing has
+            // vouched for what it holds, so the provider's verified address takes
+            // over and settles it: one click instead of a mailbox round-trip.
+            // Refused only if that address is *someone else's* key.
+            const owner = await findAccountByEmail(profile.email);
+            if (owner && owner.id !== account.id) return fail("email_taken");
             await linkIdentityAndClaimEmail(account.id, profile.email, {
               provider,
               subject: profile.subject,

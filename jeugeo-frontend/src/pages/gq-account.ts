@@ -38,8 +38,11 @@ import {
   deleteProfile,
   hasProfile,
   isAuthed,
+  loadSession,
   profileList,
   renameProfile,
+  stage,
+  stagePath,
 } from "../core/session.ts";
 import type { AuthMethodsPayload, AuthProvider } from "../core/types.ts";
 import { fieldValue, type GqInput } from "../design-system/components/gq-input.ts";
@@ -246,7 +249,23 @@ export class GqAccount extends LitElement {
     // from the address bar, it has said all it had to say.
     this.focusNew = new URLSearchParams(location.search).has("new");
     if (this.focusNew) history.replaceState({}, "", paths.account);
-    await this.loadMethods();
+    // Two independent round-trips, so they go together.
+    await Promise.all([this.loadMethods(), this.refreshSession()]);
+  }
+
+  /**
+   * Re-read the session from the server on the way in — same reason as the profile
+   * picker (see <gq-profiles>): the profile list rides inside the session payload,
+   * so the mirror only knows what this client did, and this page draws that list.
+   * A round-trip on entry is what makes it authoritative rather than merely likely.
+   */
+  private async refreshSession(): Promise<void> {
+    await loadSession();
+    emit(this, "gq-session-changed");
+    // Signed out, deleted elsewhere, an e-mail left unproved: this page only exists
+    // at the top of the ladder, so anything else routes away.
+    if (stage() !== "ok") return void navigate(stagePath());
+    this.requestUpdate(); // the tabs read profileList(), not a reactive field
   }
 
   override updated(): void {

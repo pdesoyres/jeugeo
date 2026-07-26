@@ -23,12 +23,7 @@ import {
 import { emailError, MIN_PASSWORD, passwordError, profileNameError } from "../core/validation.ts";
 import { emit } from "../lib/dom.ts";
 import { navigate, paths } from "../core/router.ts";
-import {
-  hasProfile,
-  login as doLogin,
-  needsEmail,
-  register as doRegister,
-} from "../core/session.ts";
+import { login as doLogin, register as doRegister, stagePath } from "../core/session.ts";
 import type { AuthProvider } from "../core/types.ts";
 import { cardText } from "./components/gq-card.ts";
 import { fieldValue } from "../design-system/components/gq-input.ts";
@@ -57,15 +52,19 @@ export class GqAuth extends LitElement {
 
   @state() private mode: "login" | "register" = "login";
   @state() private failure: Failure | null = null;
+  /** Good news arriving by URL: an activation link followed on another device. */
+  @state() private notice: string | null = null;
   @state() private busy = false;
   /** External providers this server offers; empty when none is configured. */
   @state() private providers: AuthProvider[] = [];
 
   override async connectedCallback(): Promise<void> {
     super.connectedCallback();
-    // A failed OAuth round-trip comes back here with its reason in the query string.
+    // A failed OAuth round-trip comes back here with its reason in the query string,
+    // and so does an activation link followed where nobody is signed in.
     const outcome = takeUrlOutcome(paths.login);
-    if (outcome) this.failure = { field: null, message: outcome.message };
+    if (outcome?.kind === "error") this.failure = { field: null, message: outcome.message };
+    if (outcome?.kind === "ok") this.notice = outcome.message;
     try {
       this.providers = (await apiProviders()).providers;
     } catch {
@@ -76,6 +75,7 @@ export class GqAuth extends LitElement {
   private toggle(): void {
     this.mode = this.mode === "login" ? "register" : "login";
     this.failure = null;
+    this.notice = null;
   }
 
   /** Refuse on a field of this form, without going anywhere near the API. */
@@ -112,9 +112,10 @@ export class GqAuth extends LitElement {
       if (register) await doRegister(identifier, password, profileName);
       else await doLogin(identifier, password);
       emit(this, "gq-session-changed");
-      // A legacy account still owes us an e-mail; an account with several profiles
-      // still has to say who is playing.
-      navigate(needsEmail() ? paths.claimEmail : hasProfile() ? paths.menu : paths.profiles);
+      // Wherever the sign-in ladder now stands: a brand-new account owes us the
+      // activation link it was just sent, a legacy one still owes us an e-mail, and
+      // an account with several profiles has to say who is playing.
+      navigate(stagePath());
     } catch (err) {
       this.failure = reportFailure(err, register ? SIGNUP_FIELDS : {});
     } finally {
@@ -131,8 +132,9 @@ export class GqAuth extends LitElement {
         <p>
           ${isLogin
             ? "Connectez-vous pour jouer."
-            : "Créez un compte : une adresse e-mail, et le pseudo du premier joueur."}
+            : "Créez un compte : une adresse e-mail, et le pseudo du premier joueur. Un lien d'activation vous y sera envoyé."}
         </p>
+        ${this.notice ? html`<gq-message kind="notice">${this.notice}</gq-message>` : nothing}
         <form class="stack" @submit=${(e: Event) => void this.submit(e)}>
           <gq-input
             name="identifier"

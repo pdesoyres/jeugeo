@@ -1,7 +1,12 @@
 import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { claimEmail, deleteAccount, findAccountById } from "../accounts/accounts-repository.ts";
+import {
+  deleteAccount,
+  findAccountById,
+  setPendingEmail,
+} from "../accounts/accounts-repository.ts";
+import { RESEND_COOLDOWN_S, resendCooldown, sendVerification } from "../auth/email-verification.ts";
 import {
   AUTH_PROVIDERS,
   type AuthMethodsPayload,
@@ -14,133 +19,93 @@ import { findPasswordMethod, upsertPasswordMethod } from "../auth/methods-reposi
 import { hashPassword, verifyPasswordOrDecoy } from "../auth/password.ts";
 import { buildSessionPayload, SessionResponseSchema } from "../auth/session-payload.ts";
 import {
-  authAt,
   clearSession,
   isFreshAuth,
   readSession,
   requireFreshAuth,
   touchAuth,
-  writeSession,
 } from "../auth/session.ts";
-import {
-  createProfile,
-  deleteProfile,
-  findProfileForAccount,
-  listProfiles,
-  renameProfile,
-} from "../profiles/profiles-repository.ts";
+import { requireMail } from "../mail/mailer.ts";
 import { apiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
-import { EmailSchema, PasswordSchema, ProfileNameSchema, signupConflict } from "./auth.ts";
+import { EmailSchema, PasswordSchema, signupConflict } from "./auth.ts";
 
-// Managing the signed-in account and its profiles. Mounted behind requireAuth
-// only (not requireProfile): claiming an e-mail and picking a profile are exactly
-// what an account has to do *before* it is allowed near the game routes.
+// The account itself: the address that identifies it, the ways of signing into it,
+// and closing it. Mounted behind requireAuth **only** — everything here is what an
+// account has to be able to do *before* it has proved anything. Settling the e-mail
+// is the obvious one; the sign-in methods are there because linking an IdP is the
+// other way of settling it, and reads /account/methods on the way through; and
+// leaving must never require proving an address first.
+//
+// Its profiles live one rung further in, in routes/profiles.ts, behind
+// requireVerified: a profile name is a base-wide unique identity on the leaderboard,
+// and an unproved address does not get to reserve those.
 
 const log = getLogger("account");
 
-/** Enough for a family; keeps the picker readable and the leaderboard honest. */
-const MAX_PROFILES = 6;
-
-const IdParams = z.object({ id: z.uuid() });
-
 export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
-  // Migration of a pre-e-mail account: attach an e-mail, retire the old pseudo
-  // (it lives on as the account's first profile).
+  // --- The account's e-mail address ---------------------------------------
+  // Two screens land here, and they are the same operation: a pre-e-mail account
+  // claiming one for the first time, and an account fixing the address it typed
+  // wrong before its link ever arrived. Both leave the address *claimed* — an
+  // activation link goes out and only following it proves anything.
+  //
+  // A verified address, on the other hand, is the account's key and stays put:
+  // `email_already_set`. Changing it would need proving the new one before
+  // releasing the old, which is a flow of its own and doesn't exist yet.
+
   app.post(
-    "/auth/claim-email",
+    "/auth/email",
     {
       schema: { body: z.object({ email: EmailSchema }), response: { 200: SessionResponseSchema } },
     },
     async (req, reply) => {
       const account = await findAccountById(req.accountId!);
       if (!account) throw apiError("unauthorized");
-      if (account.email) throw apiError("email_already_set");
+      if (account.emailVerifiedAt) throw apiError("email_already_set");
+      requireMail();
 
-      await claimEmail(account.id, req.body.email).catch((err: unknown) => {
+      await setPendingEmail(account.id, req.body.email).catch((err: unknown) => {
         throw signupConflict(err);
       });
-      log.info({ account: account.id }, "Account claimed an e-mail");
+      // Same bargain as signing up: the address is recorded, so a relay that fails
+      // now costs a click on "send it again", not the whole operation.
+      try {
+        await sendVerification(account.id, req.body.email);
+      } catch (err: unknown) {
+        log.error({ err, account: account.id }, "Could not send the activation e-mail");
+      }
+      log.info({ account: account.id }, "Account claimed an e-mail, awaiting verification");
       return reply.send(await buildSessionPayload(reply, readSession(req)));
     },
   );
 
+  // Send the pending link again — the answer to "nothing arrived". Throttled per
+  // account: without it, a held-down button is a way of flooding someone else's
+  // inbox, since the address is by definition not proved to be the sender's.
   app.post(
-    "/profiles",
-    {
-      schema: {
-        body: z.object({ name: ProfileNameSchema }),
-        response: { 201: SessionResponseSchema },
-      },
-    },
+    "/auth/email/resend",
+    { schema: { response: { 200: z.object({ email: z.string() }) } } },
     async (req, reply) => {
-      const accountId = req.accountId!;
-      const existing = await listProfiles(accountId);
-      if (existing.length >= MAX_PROFILES)
-        throw apiError("too_many_profiles", `An account is limited to ${MAX_PROFILES} profiles.`);
+      const account = await findAccountById(req.accountId!);
+      if (!account) throw apiError("unauthorized");
+      if (!account.email) throw apiError("email_required");
+      if (account.emailVerifiedAt) throw apiError("email_already_set");
+      requireMail();
 
-      const profile = await createProfile(accountId, req.body.name).catch((err: unknown) => {
-        throw signupConflict(err);
+      const wait = await resendCooldown(account.id);
+      if (wait > 0)
+        throw apiError(
+          "verification_throttled",
+          `Another e-mail can be sent in ${wait}s (one every ${RESEND_COOLDOWN_S}s).`,
+        );
+
+      // Nothing durable to protect this time, so a relay failure is the answer.
+      await sendVerification(account.id, account.email).catch((err: unknown) => {
+        log.error({ err, account: account.id }, "Could not resend the activation e-mail");
+        throw apiError("mail_send_failed");
       });
-      // A brand-new profile takes over: you create it to play with it. Switching
-      // profile is not an authentication, so `at` is carried over as it is.
-      const state = writeSession(reply, { accountId, profileId: profile.id, at: authAt(req) });
-      return reply.code(201).send(await buildSessionPayload(reply, state));
-    },
-  );
-
-  // Switch to another profile of this account (no password: family style).
-  app.post(
-    "/profiles/select",
-    {
-      schema: {
-        body: z.object({ profileId: z.uuid() }),
-        response: { 200: SessionResponseSchema },
-      },
-    },
-    async (req, reply) => {
-      const accountId = req.accountId!;
-      const profile = await findProfileForAccount(req.body.profileId, accountId);
-      if (!profile) throw apiError("no_such_profile");
-      const state = writeSession(reply, { accountId, profileId: profile.id, at: authAt(req) });
-      return reply.send(await buildSessionPayload(reply, state));
-    },
-  );
-
-  app.patch(
-    "/profiles/:id",
-    {
-      schema: {
-        params: IdParams,
-        body: z.object({ name: ProfileNameSchema }),
-        response: { 200: SessionResponseSchema },
-      },
-    },
-    async (req, reply) => {
-      const profile = await findProfileForAccount(req.params.id, req.accountId!);
-      if (!profile) throw apiError("no_such_profile");
-      await renameProfile(profile.id, req.body.name).catch((err: unknown) => {
-        throw signupConflict(err);
-      });
-      return reply.send(await buildSessionPayload(reply, readSession(req)));
-    },
-  );
-
-  // Delete a profile and everything it played. The active profile is re-resolved
-  // by buildSessionPayload (it falls back to the last remaining one).
-  app.delete(
-    "/profiles/:id",
-    { schema: { params: IdParams, response: { 200: SessionResponseSchema } } },
-    async (req, reply) => {
-      const accountId = req.accountId!;
-      const profile = await findProfileForAccount(req.params.id, accountId);
-      if (!profile) throw apiError("no_such_profile");
-      const all = await listProfiles(accountId);
-      if (all.length <= 1) throw apiError("last_profile");
-
-      await deleteProfile(profile.id);
-      log.info({ account: accountId, profile: profile.id }, "Profile deleted");
-      return reply.send(await buildSessionPayload(reply, readSession(req)));
+      return reply.send({ email: account.email });
     },
   );
 

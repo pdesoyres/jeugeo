@@ -20,6 +20,11 @@ import type { RoundData } from "../domain.ts";
 // NULLs as distinct, so the unique indexes accept any number of accounts that lack
 // one of them.
 //
+// `emailVerifiedAt` is when someone proved to read that address, by following the
+// link we mailed to it (or by signing in through an IdP that vouched for it). Until
+// then the address is *claimed*, not owned: it reserves the key, but the account
+// can't reach the game routes, and an IdP link is allowed to overwrite it.
+//
 // The physical table is still named "users" (renaming it would make drizzle-kit
 // generate a destructive DROP/CREATE, and production migrates unattended at
 // boot); only the TypeScript names carry the new vocabulary.
@@ -28,6 +33,7 @@ export const accounts = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     email: text("email"),
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     legacyLogin: text("login"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -82,6 +88,35 @@ export const authMethods = pgTable(
   ],
 );
 
+// A pending proof that someone reads the address an account claimed: the activation
+// link we mailed, waiting to be followed. At most one row per account — asking for
+// another link replaces it, so the previous one dies at once — and the row is
+// deleted the moment it is used or the address changes.
+//
+// Only the token's sha256 lives here: the link that went out is a bearer credential,
+// and a leaked backup must not be one. `email` is the address the link proves, so a
+// link mailed to an address the account has since changed can be told apart from one
+// that still applies.
+export const emailVerifications = pgTable(
+  "email_verifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    /** sha256 hex of the token in the link. The token itself is never stored. */
+    tokenHash: text("token_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("email_verifications_token_idx").on(t.tokenHash),
+    // One pending link per account, enforced rather than merely intended.
+    uniqueIndex("email_verifications_account_idx").on(t.accountId),
+  ],
+);
+
 // A player within an account — one account, several profiles (family style). The
 // name is what the leaderboard shows and is unique across the whole base (matched
 // case-insensitively), and the game options belong to the profile so everyone in
@@ -131,6 +166,7 @@ export const games = pgTable(
 
 export type AccountRow = typeof accounts.$inferSelect;
 export type AuthMethodRow = typeof authMethods.$inferSelect;
+export type EmailVerificationRow = typeof emailVerifications.$inferSelect;
 export type ProfileRow = typeof profiles.$inferSelect;
 export type GameRow = typeof games.$inferSelect;
 export type NewGameRow = typeof games.$inferInsert;

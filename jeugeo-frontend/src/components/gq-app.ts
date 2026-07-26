@@ -18,16 +18,17 @@ import { customElement, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
 import { loadWorldData } from "../game/data/data.ts";
 import { MODES, modeGroup } from "../game/data/modes.ts";
+import { toastError, toastSessionExpired } from "../core/errors.ts";
 import { paths, navigate, reloadRoute, setRouter } from "../core/router.ts";
 import {
   currentProfile,
-  hasProfile,
-  isAuthed,
   loadSession,
   logout,
-  needsEmail,
   profileList,
   selectProfile,
+  type Stage,
+  stage,
+  stagePath,
 } from "../core/session.ts";
 import {
   EMPTY_STATS,
@@ -42,6 +43,7 @@ import "./gq-hud.ts";
 import "../pages/gq-menu.ts";
 import "../pages/gq-auth.ts";
 import "../pages/gq-claim-email.ts";
+import "../pages/gq-verify-email.ts";
 import "../pages/gq-profiles.ts";
 import "../pages/gq-account.ts";
 import "../pages/gq-confirm.ts";
@@ -49,13 +51,6 @@ import "../pages/gq-stats.ts";
 import "../pages/gq-options.ts";
 import "../pages/gq-leaderboard.ts";
 import "../pages/gq-play.ts";
-
-/**
- * How far along the sign-in ladder we are. Playing requires all three rungs: an
- * account, an e-mail on it (pre-e-mail accounts have to claim one), and a profile
- * to play as.
- */
-type Stage = "login" | "email" | "profile" | "ok";
 
 /**
  * The mode key a route's parameters spell out. A key is `<groupe>/<mode>`, and
@@ -131,37 +126,64 @@ export class GqApp extends LitElement {
   @state() private pulse: Pulse<"best" | "bestAll"> | null = null;
   private pulses = 0;
 
-  private stage(): Stage {
-    if (!isAuthed()) return "login";
-    if (needsEmail()) return "email";
-    if (!hasProfile()) return "profile";
-    return "ok";
-  }
+  /** The stages the route being shown admits — what {@link revalidate} re-checks. */
+  private allowed: Stage[] = [];
+  /** When the session was last probed, so a burst of navigations only asks once. */
+  private probedAt = 0;
 
-  private static stagePath(stage: Stage): string {
-    switch (stage) {
-      case "login":
-        return paths.login;
-      case "email":
-        return paths.claimEmail;
-      case "profile":
-        return paths.profiles;
-      case "ok":
-        return paths.menu;
-    }
+  /**
+   * Gate a route on the sign-in ladder (see core/session.ts): allow it at the listed
+   * stages, otherwise send the visitor to the screen their current stage demands.
+   * Returns false if it redirected.
+   */
+  private ensureStage(...allowed: Stage[]): boolean {
+    this.allowed = allowed;
+    // Every route passes through here, so this is where the header catches up with
+    // a session that moved without a page saying so — a refusal that re-synced the
+    // ladder (see core/session.ts) navigates, it has no element to emit from.
+    this.readSession();
+    // Decide on the mirror, then go and check it: blocking the navigation on a
+    // round-trip would stall every click for a demotion that almost never happened.
+    this.revalidate();
+    const current = stage();
+    if (allowed.includes(current)) return true;
+    navigate(stagePath(current));
+    return false;
   }
 
   /**
-   * Gate a route on the sign-in ladder: allow it at the listed stages, otherwise
-   * send the visitor to the screen their current stage demands. Returns false if
-   * it redirected.
+   * Ask the server whether the session is still what this device thinks it is, and
+   * enforce the answer by re-checking the route against the ladder.
+   *
+   * Nothing tells an app that an account was signed out, deleted, or had its address
+   * left unproved somewhere else: the mirror in core/session.ts only knows what *this*
+   * client did. A refused round-trip is one way of finding out (see `resyncLadder`),
+   * but a screen the visitor merely looks at asks for nothing at all — the profile
+   * menu of the header draws a list it already holds — so the shell asks on its own:
+   * on entering a route, and when the tab comes back to the foreground.
+   *
+   * Fire-and-forget by design, and rate-limited to one probe a second so a resync
+   * followed by its navigation doesn't ask twice for the same answer.
    */
-  private ensureStage(...allowed: Stage[]): boolean {
-    const stage = this.stage();
-    if (allowed.includes(stage)) return true;
-    navigate(GqApp.stagePath(stage));
-    return false;
+  private revalidate(): void {
+    if (!this.ready || Date.now() - this.probedAt < 1000) return;
+    this.probedAt = Date.now();
+    void (async () => {
+      await loadSession();
+      this.readSession();
+      const current = stage();
+      if (this.allowed.includes(current)) return;
+      // Nobody asked for this, so it has to be explained: the blocking screens say
+      // what they want, the login screen only makes sense with the reason attached.
+      if (current === "login") toastSessionExpired();
+      navigate(stagePath(current));
+    })();
   }
+
+  /** The tab is being looked at again: whatever happened meanwhile, find out now. */
+  private onForeground = (): void => {
+    if (document.visibilityState === "visible") this.revalidate();
+  };
 
   // Enter side effects, guarded by auth where a session is required. They no-op
   // until `ready` so the router's initial auto-resolve (which fires before the
@@ -187,8 +209,8 @@ export class GqApp extends LitElement {
       this.activeNav = section;
       return true;
     };
-  // The three sign-in screens: each only shows at its own rung of the ladder (the
-  // picker doubles as "switch profile", so it also opens once everything is fine).
+  // The sign-in screens: each only shows at its own rung of the ladder (the picker
+  // doubles as "switch profile", so it also opens once everything is fine).
   private gateEnter =
     (...allowed: Stage[]) =>
     (): boolean => {
@@ -210,6 +232,14 @@ export class GqApp extends LitElement {
       path: paths.claimEmail,
       enter: this.gateEnter("email"),
       render: () => html`<gq-claim-email></gq-claim-email>`,
+    },
+    {
+      // Blocking too: an address is only the account's once someone has proved to
+      // read it. This is where the activation link is waited for, asked for again,
+      // or made pointless by linking an IdP that vouches for an address itself.
+      path: paths.verifyEmail,
+      enter: this.gateEnter("verify"),
+      render: () => html`<gq-verify-email></gq-verify-email>`,
     },
     {
       // "Qui joue ?" — mandatory when no profile is active, and reachable at any
@@ -236,9 +266,10 @@ export class GqApp extends LitElement {
     },
     {
       // Step-up: reachable as soon as an account is signed in, including one that
-      // still owes us an e-mail (linking an IdP is how it can settle that).
+      // still owes us an e-mail or hasn't proved the one it claimed (linking an IdP
+      // is how either of those can be settled).
       path: paths.confirmIdentity,
-      enter: this.gateEnter("email", "profile", "ok"),
+      enter: this.gateEnter("email", "verify", "profile", "ok"),
       render: () => html`<gq-confirm></gq-confirm>`,
     },
     {
@@ -316,10 +347,19 @@ export class GqApp extends LitElement {
       return;
     }
     await loadSession(); // sets the current user (or leaves it logged out)
+    this.probedAt = Date.now();
     this.readSession();
     this.ready = true;
+    window.addEventListener("focus", this.onForeground);
+    document.addEventListener("visibilitychange", this.onForeground);
     // Re-resolve the current URL now that data + session are available.
     await this.router.goto(location.pathname);
+  }
+
+  override disconnectedCallback(): void {
+    window.removeEventListener("focus", this.onForeground);
+    document.removeEventListener("visibilitychange", this.onForeground);
+    super.disconnectedCallback();
   }
 
   /** Mirror core/session.ts into what the header shows. */
@@ -335,10 +375,16 @@ export class GqApp extends LitElement {
   private onSessionChanged = (): void => this.readSession();
 
   // Switching player: re-resolve the menu so its options-dependent copy reflects
-  // the profile now playing.
+  // the profile now playing. The header offers this from every screen, so it is also
+  // the one place a session that died meanwhile is noticed with no form in sight:
+  // toastError() says so and, for a guard's refusal, routes where the ladder says.
   private onSwitch = (e: CustomEvent<string>): void => {
     void (async () => {
-      await selectProfile(e.detail);
+      try {
+        await selectProfile(e.detail);
+      } catch (err) {
+        return toastError(err);
+      }
       this.readSession();
       if (location.pathname === paths.menu) reloadRoute();
       else navigate(paths.menu);
@@ -346,9 +392,15 @@ export class GqApp extends LitElement {
   };
 
   // Signing out lives here only: the account page has no way out of the session.
+  // A logout that never landed leaves the session alive, so it stays put and says
+  // so — announcing the login screen we are not on would be a lie.
   private onLogout = (): void => {
     void (async () => {
-      await logout();
+      try {
+        await logout();
+      } catch (err) {
+        return toastError(err);
+      }
       this.readSession();
       navigate(paths.login);
     })();

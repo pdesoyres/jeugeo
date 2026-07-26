@@ -31,7 +31,13 @@ export interface Profile {
 export interface Account {
   /** null while a pre-e-mail account hasn't claimed one yet. */
   email: string | null;
-  /** The old pseudo of a not-yet-migrated account (null once the e-mail is claimed). */
+  /**
+   * Whether anyone ever proved to read that address. False means an activation link
+   * is waiting in a mailbox: the account can do nothing but confirm it, correct it,
+   * or sign out.
+   */
+  emailVerified: boolean;
+  /** The old pseudo of a not-yet-migrated account (null once the e-mail is verified). */
   legacyLogin: string | null;
 }
 

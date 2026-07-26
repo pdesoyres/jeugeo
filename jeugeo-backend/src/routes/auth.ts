@@ -5,6 +5,7 @@ import {
   findAccountByEmail,
   findAccountByLegacyLogin,
 } from "../accounts/accounts-repository.ts";
+import { consumeVerification, sendVerification } from "../auth/email-verification.ts";
 import { enabledProviders } from "../auth/methods.ts";
 import { findPasswordMethod } from "../auth/methods-repository.ts";
 import { hashPassword, verifyPasswordOrDecoy } from "../auth/password.ts";
@@ -14,6 +15,7 @@ import {
   soleProfileId,
 } from "../auth/session-payload.ts";
 import { clearSession, readSession, startSession } from "../auth/session.ts";
+import { requireMail } from "../mail/mailer.ts";
 import { apiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
 import { uniqueViolation } from "../lib/pg-error.ts";
@@ -47,10 +49,19 @@ const LoginBody = z.object({
 // device; every endpoint answers with the whole session view (account + profiles +
 // active profile) so the client stays in sync in a single round-trip.
 export const authRoutes: FastifyPluginAsyncZod = async (app) => {
+  // Signing up creates the account, but not a playable one: the address is claimed,
+  // not proved, and the guards refuse every game route until the link we mail is
+  // followed (see auth/email-verification.ts). The session starts all the same —
+  // it is what lets the "check your mailbox" screen ask for another link, or fix an
+  // address typed wrong.
   app.post(
     "/auth/register",
     { schema: { body: RegisterBody, response: { 201: SessionResponseSchema } } },
     async (req, reply) => {
+      // Before anything durable: an account nobody can ever activate is worse than a
+      // refused sign-up, and it would hold the address hostage on its way out.
+      requireMail();
+
       const { email, password, profileName } = req.body;
       const created = await createAccountWithProfile(
         email,
@@ -60,8 +71,43 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         throw signupConflict(err);
       });
       const state = startSession(reply, created.account.id, created.profile.id);
-      log.info({ email }, "Account registered");
+
+      // A relay that hiccups must not undo a sign-up that happened: the screen this
+      // answer lands on offers to send another link, which is the fix either way.
+      try {
+        await sendVerification(created.account.id, email);
+      } catch (err: unknown) {
+        log.error({ err, account: created.account.id }, "Could not send the activation e-mail");
+      }
+      log.info({ email }, "Account registered, awaiting e-mail verification");
       return reply.code(201).send(await buildSessionPayload(reply, state));
+    },
+  );
+
+  // Following the link from the mailbox. A top-level navigation, not a fetch, so
+  // like the OAuth callbacks it answers a redirect into the SPA and reports what
+  // happened in the query string — never a JSON error body nobody would render.
+  app.get(
+    "/auth/verify",
+    { schema: { querystring: z.object({ token: z.string().min(1).max(200) }) } },
+    async (req, reply) => {
+      const outcome = await consumeVerification(req.query.token);
+      const session = readSession(req);
+      reply.header("cache-control", "no-store");
+
+      if (!outcome.ok) {
+        log.info({ code: outcome.code }, "Activation link refused");
+        // Somebody is signed in: send them back to the screen that can mail another
+        // link. Otherwise the sign-in screen, which is where they have to start.
+        const target = session ? "/account/verify" : "/login";
+        return reply.redirect(`${target}?authError=${outcome.code}`, 302);
+      }
+
+      // Verified on the device that signed up: the app re-probes its session on load
+      // and the shell routes on by itself — the confirmation is landing in the game.
+      // Verified elsewhere (the mail was opened on a phone, say): following a link
+      // grants nothing on its own, so that device is sent to sign in, and told why.
+      return reply.redirect(session ? "/" : "/login?verified=1", 302);
     },
   );
 

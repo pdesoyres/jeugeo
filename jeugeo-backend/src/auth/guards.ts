@@ -4,12 +4,14 @@ import { findProfileForAccount } from "../profiles/profiles-repository.ts";
 import { apiError } from "../lib/http-error.ts";
 import { clearSession, readSession } from "./session.ts";
 
-// The two preHandler guards, meant to be added once on an encapsulated plugin so
-// every child route inherits them (see routes/api.ts):
+// The three preHandler guards, meant to be added once on an encapsulated plugin so
+// every child route inherits it (see routes/api.ts). They nest, one per rung of the
+// sign-in ladder, and each assumes the one outside it has already run:
 //
-//   requireAuth    — a signed-in account (cookie only, no database round-trip).
-//   requireProfile — plus a claimed e-mail and a profile actually playing. Game
-//                    data hangs off the profile, so this is what /games & co need.
+//   requireAuth     — a signed-in account (cookie only, no database round-trip).
+//   requireVerified — plus an e-mail that somebody has proved to read.
+//   requireProfile  — plus a profile of that account actually playing. Game data
+//                     hangs off the profile, so this is what /games & co need.
 
 /** Attaches `req.accountId` / `req.profileId` from the cookie, or throws 401. */
 export async function requireAuth(req: FastifyRequest): Promise<void> {
@@ -20,12 +22,21 @@ export async function requireAuth(req: FastifyRequest): Promise<void> {
 }
 
 /**
- * Attaches `req.profileId` as a *verified* profile of the signed-in account.
- * Rejects accounts that still have no e-mail (`email_required`): that is what
- * makes the migration of the old pseudo-only accounts mandatory rather than a
- * suggestion the client could skip.
+ * Demands an e-mail address somebody has proved to read: rejects an account that
+ * still has none (`email_required`, the pre-e-mail pseudos) and one that has never
+ * proved the one it claimed (`email_unverified`, the activation link). That is what
+ * makes both mandatory rather than suggestions the client could skip.
+ *
+ * It guards *more* than the game routes on purpose. A profile name is unique across
+ * the whole base and is the identity the leaderboard shows, so creating or renaming
+ * one from an unproved address would let anybody reserve as many leaderboard names
+ * as an account may hold. Signing up already reserves one — no need to let that be
+ * multiplied. What stays outside is only what an account owes us before it can get
+ * anywhere: settling its e-mail, and the sign-in methods (an IdP link is the other
+ * way of settling it). Leaving — `DELETE /account` — stays outside too: nobody
+ * should have to prove an address to stop existing.
  */
-export async function requireProfile(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+export async function requireVerified(req: FastifyRequest, reply: FastifyReply): Promise<void> {
   const account = await findAccountById(req.accountId!);
   if (!account) {
     // The account vanished (deleted elsewhere) but the cookie survived.
@@ -33,9 +44,17 @@ export async function requireProfile(req: FastifyRequest, reply: FastifyReply): 
     throw apiError("unauthorized");
   }
   if (!account.email) throw apiError("email_required");
+  if (!account.emailVerifiedAt) throw apiError("email_unverified");
+}
 
+/**
+ * Attaches `req.profileId` as an actual profile of the signed-in account. Runs
+ * inside {@link requireVerified}, which has already vouched for the account itself,
+ * so all that is left to settle is who is playing.
+ */
+export async function requireProfile(req: FastifyRequest): Promise<void> {
   const profile = req.profileId
-    ? await findProfileForAccount(req.profileId, account.id)
+    ? await findProfileForAccount(req.profileId, req.accountId!)
     : undefined;
   if (!profile) throw apiError("profile_required");
   req.profileId = profile.id;

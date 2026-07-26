@@ -1,12 +1,13 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { requireAuth, requireProfile } from "../auth/guards.ts";
+import { requireAuth, requireProfile, requireVerified } from "../auth/guards.ts";
 import { pingDb } from "../db/client.ts";
 import { getLogger } from "../lib/logger.ts";
 import { accountRoutes } from "./account.ts";
 import { authRoutes } from "./auth.ts";
 import { gameRoutes } from "./games.ts";
 import { oauthRoutes } from "./oauth.ts";
+import { profileRoutes } from "./profiles.ts";
 
 const log = getLogger("api");
 
@@ -34,18 +35,28 @@ export const apiRoutes: FastifyPluginAsyncZod = async (app) => {
   await app.register(authRoutes);
   await app.register(oauthRoutes);
 
-  // Authenticated context: an encapsulated child where the session guard runs on
-  // every request, so no route repeats it. Account & profile management lives at
-  // this level — an account must be able to claim an e-mail and pick a profile.
+  // The rest is the sign-in ladder, one encapsulated child per rung: the guard is
+  // added once and every route below inherits it, so no handler repeats it and no
+  // route can be added at the wrong depth by accident. Each guard assumes the one
+  // outside it has run (see auth/guards.ts).
+  //
+  //   authenticated — a session. Settling the e-mail, the sign-in methods, leaving:
+  //                   what an account must be able to do before proving anything.
+  //     verified    — an address somebody proved to read. The profiles live here:
+  //                   their names are base-wide identities on the leaderboard.
+  //       playing   — a profile actually playing, because game data hangs off it.
   await app.register(async (authenticated) => {
     authenticated.addHook("preHandler", requireAuth);
     await authenticated.register(accountRoutes);
 
-    // Playing context: a nested child that additionally demands a claimed e-mail
-    // and an actual profile, because game data hangs off the profile.
-    await authenticated.register(async (playing) => {
-      playing.addHook("preHandler", requireProfile);
-      await playing.register(gameRoutes);
+    await authenticated.register(async (verified) => {
+      verified.addHook("preHandler", requireVerified);
+      await verified.register(profileRoutes);
+
+      await verified.register(async (playing) => {
+        playing.addHook("preHandler", requireProfile);
+        await playing.register(gameRoutes);
+      });
     });
   });
 };

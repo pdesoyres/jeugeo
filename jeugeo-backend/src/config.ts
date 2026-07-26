@@ -60,9 +60,9 @@ const configSchema = {
   PUBLIC_BASE_URL: {
     schema: z.url().default("https://localhost:5173"),
     documentation:
-      "Public origin of the app. Used only to build the OAuth redirect_uri, which " +
-      "must match the provider console character for character. Every other " +
-      "redirection is a relative path, so nothing else depends on this.",
+      "Public origin of the app. Used to build the OAuth redirect_uri (which must " +
+      "match the provider console character for character) and the activation links " +
+      "sent by e-mail. Every other redirection is a relative path.",
     tags: ["auth"],
   },
   GOOGLE_CLIENT_ID: {
@@ -100,6 +100,42 @@ const configSchema = {
       "to exercise the step-up path.",
     tags: ["auth"],
   },
+  SMTP_HOST: {
+    schema: z.string().min(1).optional(),
+    documentation:
+      "SMTP relay host used to send the activation e-mails (Brevo: smtp-relay.brevo.com). " +
+      "Sending is enabled only when the host, the credentials and MAIL_FROM are all set.",
+    tags: ["mail"],
+  },
+  SMTP_PORT: {
+    schema: z.coerce.number().int().min(1).max(65535).default(587),
+    documentation: "SMTP port. 587 (the default) means STARTTLS; 465 switches to implicit TLS.",
+    tags: ["mail"],
+  },
+  SMTP_USER: {
+    schema: z.string().min(1).optional(),
+    documentation:
+      "SMTP login (Brevo shows it as the relay's login, e.g. b35fa1001@smtp-brevo.com).",
+    tags: ["mail"],
+  },
+  SMTP_PASSWORD: {
+    schema: z.string().min(1).optional(),
+    secret: true,
+    documentation: "SMTP password (Brevo: the SMTP key, not the account password).",
+    tags: ["mail"],
+  },
+  MAIL_FROM: {
+    schema: z.email().optional(),
+    documentation:
+      "Address the activation e-mails are sent from. Must be a sender validated at " +
+      "the provider, or every message is rejected.",
+    tags: ["mail"],
+  },
+  MAIL_FROM_NAME: {
+    schema: z.string().min(1).default("GéoQuizz"),
+    documentation: "Display name shown next to MAIL_FROM in the recipient's inbox.",
+    tags: ["mail"],
+  },
   COOKIE_SECURE: {
     schema: z.stringbool().default(true),
     documentation:
@@ -122,6 +158,17 @@ function oauthCreds(id: string | undefined, secret: string | undefined): OAuthCr
   return id && secret ? { id, secret } : null;
 }
 
+/** Everything needed to send a message, present only when the whole set is configured. */
+export interface MailConfig {
+  host: string;
+  port: number;
+  user: string;
+  password: string;
+  /** A validated sender at the relay, or every message bounces. */
+  from: string;
+  fromName: string;
+}
+
 export interface AppConfig {
   log: {
     level: LogLevel;
@@ -131,7 +178,11 @@ export interface AppConfig {
   };
   auth: {
     sessionSecret: string;
-    /** Public origin, without a trailing slash. Only used to build the OAuth redirect_uri. */
+    /**
+     * Public origin, without a trailing slash. Used to build the OAuth redirect_uri
+     * and the activation links that go out by e-mail — the two things that have to
+     * be absolute, because they are followed from outside the app.
+     */
     publicBaseUrl: string;
     reauthMaxAgeS: number;
     cookieSecure: boolean;
@@ -139,6 +190,8 @@ export interface AppConfig {
     google: OAuthCreds | null;
     github: OAuthCreds | null;
   };
+  /** null when the relay isn't configured: sign-ups are then refused, not silently dropped. */
+  mail: MailConfig | null;
   /**
    * Human-readable dump of every resolved value, with `secret` options masked.
    * Delegates to reglage's own formatting — safe to log at startup.
@@ -162,6 +215,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error("No database URL configured: set POSTGRESQL_ADDON_URI or DATABASE_URL.");
   }
 
+  // The whole set or nothing, exactly like an OAuth provider: a half-configured
+  // relay would fail on the first sign-up rather than at boot.
+  const smtpHost = resolved.get("SMTP_HOST");
+  const smtpUser = resolved.get("SMTP_USER");
+  const smtpPassword = resolved.get("SMTP_PASSWORD");
+  const mailFrom = resolved.get("MAIL_FROM");
+
   return {
     log: {
       level: resolved.get("LOG_LEVEL"),
@@ -179,6 +239,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       google: oauthCreds(resolved.get("GOOGLE_CLIENT_ID"), resolved.get("GOOGLE_CLIENT_SECRET")),
       github: oauthCreds(resolved.get("GITHUB_CLIENT_ID"), resolved.get("GITHUB_CLIENT_SECRET")),
     },
+    mail:
+      smtpHost && smtpUser && smtpPassword && mailFrom
+        ? {
+            host: smtpHost,
+            port: resolved.get("SMTP_PORT"),
+            user: smtpUser,
+            password: smtpPassword,
+            from: mailFrom,
+            fromName: resolved.get("MAIL_FROM_NAME"),
+          }
+        : null,
     toString: () => resolved.toString(),
   };
 }
