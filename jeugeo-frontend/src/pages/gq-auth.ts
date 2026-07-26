@@ -3,10 +3,12 @@
 // plays. Accounts created before the e-mail migration can still sign in with their
 // old pseudo — they land on <gq-claim-email> right after. On success it refreshes
 // the HUD and routes on to whatever the session still needs.
-import { html, nothing } from "lit";
+import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import { ApiError, apiProviders, oauthStartUrl } from "../game/core/api.ts";
-import { providerLabels, takeUrlOutcome } from "../game/core/auth-errors.ts";
+import { base } from "../design-system/styles/base.ts";
+import { buttons, fields } from "../design-system/styles/controls.ts";
+import { ApiError, apiProviders } from "../game/core/api.ts";
+import { takeUrlOutcome } from "../game/core/auth-errors.ts";
 import { renderPlayerChip } from "../game/engine/ui.ts";
 import { navigate, paths } from "../game/core/router.ts";
 import {
@@ -16,11 +18,14 @@ import {
   register as doRegister,
 } from "../game/core/session.ts";
 import type { AuthProvider } from "../game/core/types.ts";
-import { GqScreen } from "../game/components/gq-screen.ts";
-import "./components/gq-card.ts"; // the layout this screen sits in
+import { cardText } from "./components/gq-card.ts";
+import "../design-system/components/gq-message.ts";
+import "./components/gq-provider-buttons.ts";
 
 @customElement("gq-auth")
-export class GqAuth extends GqScreen {
+export class GqAuth extends LitElement {
+  static override styles = [base, buttons, fields, cardText];
+
   @state() private mode: "login" | "register" = "login";
   @state() private error: string | null = null;
   @state() private busy = false;
@@ -86,8 +91,9 @@ export class GqAuth extends GqScreen {
             ? "Connectez-vous pour jouer."
             : "Créez un compte : une adresse e-mail, et le pseudo du premier joueur."}
         </p>
-        <form class="auth-form" @submit=${(e: Event) => void this.submit(e)}>
+        <form class="stack" @submit=${(e: Event) => void this.submit(e)}>
           <input
+            class="field"
             name="identifier"
             type=${isLogin ? "text" : "email"}
             maxlength="200"
@@ -96,6 +102,7 @@ export class GqAuth extends GqScreen {
             autofocus
           />
           <input
+            class="field"
             name="password"
             type="password"
             maxlength="200"
@@ -105,42 +112,31 @@ export class GqAuth extends GqScreen {
           ${isLogin
             ? ""
             : html`<input
+                class="field"
                 name="profileName"
                 type="text"
                 maxlength="24"
                 placeholder="Pseudo du premier profil"
                 autocomplete="nickname"
               />`}
-          ${this.error ? html`<div class="auth-error">${this.error}</div>` : ""}
+          ${this.error ? html`<gq-message>${this.error}</gq-message>` : nothing}
           <button class="primary" type="submit" ?disabled=${this.busy}>
             ${this.busy ? "…" : isLogin ? "Se connecter" : "Créer le compte"}
           </button>
         </form>
-        ${this.providers.length > 0
-          ? html`
-              <div class="oauth-sep">ou</div>
-              <div class="oauth-row">
-                ${this.providers.map(
-                  (p) => html`
-                    <button
-                      class="oauth ${p}"
-                      type="button"
-                      @click=${() => (location.href = oauthStartUrl(p, "login", paths.menu))}
-                    >
-                      Continuer avec ${providerLabels[p]}
-                    </button>
-                  `,
-                )}
-              </div>
-            `
-          : nothing}
+        <gq-provider-buttons
+          separator
+          .providers=${this.providers}
+          intent="login"
+          next=${paths.menu}
+        ></gq-provider-buttons>
         ${isLogin
           ? ""
           : html`<p class="hint">
               Un compte peut réunir plusieurs profils (toute la famille), chacun avec ses propres
               statistiques.
             </p>`}
-        <button class="link-btn" @click=${() => this.toggle()}>
+        <button class="link" @click=${() => this.toggle()}>
           ${isLogin ? "Pas de compte ? Inscrivez-vous" : "Déjà un compte ? Connectez-vous"}
         </button>
       </gq-card>

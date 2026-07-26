@@ -1,13 +1,34 @@
 // The card layout: a centred, self-contained box for the short focused screens
 // (the mode menu, the sign-in ladder, the profile picker, the step-up). Long
-// screens use the `.page` layout instead — see game/styles/overlays.css.
+// screens use <gq-page> instead.
 //
 // It is a container, not a dialog: nothing opens on top of anything here, and no
-// screen dismisses. It owns its own chrome in shadow DOM; what it holds stays in
-// the light DOM of the screen that wrote it, so the shared overlay styles keep
-// applying to the content (including the `gq-card h2` / `gq-card p` typography).
+// screen dismisses. It owns its chrome; the content it holds belongs to the
+// screen that wrote it, down to the typography — hence `cardText` below, which
+// those screens include in their own styles.
 import { css, html, LitElement } from "lit";
 import { customElement, property } from "lit/decorators.js";
+
+/** A card's heading, lead paragraph and footnote, as its screen writes them. */
+export const cardText = css`
+  h2 {
+    font-family: var(--serif);
+    font-weight: 600;
+    margin: 0 0 6px;
+    font-size: 25px;
+  }
+  p {
+    color: var(--muted);
+    margin: 0 0 20px;
+    font-size: 14px;
+  }
+  /* A note at the foot of the card, quieter than the lead. */
+  .hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 14px;
+  }
+`;
 
 @customElement("gq-card")
 export class GqCard extends LitElement {

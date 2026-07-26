@@ -2,17 +2,79 @@
 // account with several players lands here after signing in), and reachable at any
 // time from the header to hand the keyboard to someone else. Picking a profile
 // needs no password: within one account, everyone is family.
-import { html, nothing } from "lit";
+import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
+import { base } from "../design-system/styles/base.ts";
+import { buttons, fields } from "../design-system/styles/controls.ts";
 import { ApiError } from "../game/core/api.ts";
 import { renderPlayerChip } from "../game/engine/ui.ts";
 import { navigate, paths } from "../game/core/router.ts";
 import { createProfile, hasProfile, profileList, selectProfile } from "../game/core/session.ts";
-import { GqScreen } from "../game/components/gq-screen.ts";
-import "./components/gq-card.ts"; // the layout this screen sits in
+import { cardText } from "./components/gq-card.ts";
+import "../design-system/components/gq-message.ts";
 
 @customElement("gq-profiles")
-export class GqProfiles extends GqScreen {
+export class GqProfiles extends LitElement {
+  static override styles = [
+    base,
+    buttons,
+    fields,
+    cardText,
+    css`
+      /* The title shares its line with the way out, when there is one. */
+      .head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 14px;
+      }
+      .head h2 {
+        margin: 0;
+        font-size: 22px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .profile {
+        font: inherit;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding: 16px 10px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--panel-2);
+        color: var(--text);
+        font-weight: 600;
+        transition:
+          transform 0.1s,
+          background 0.15s,
+          border-color 0.15s;
+      }
+      .profile:hover:not(:disabled) {
+        background: var(--line);
+        border-color: var(--accent);
+        transform: translateY(-1px);
+      }
+      .profile:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      .avatar {
+        font-size: 26px;
+        line-height: 1;
+      }
+      .name {
+        overflow-wrap: anywhere;
+      }
+    `,
+  ];
+
   @state() private adding = false;
   @state() private error: string | null = null;
   @state() private busy = false;
@@ -66,9 +128,9 @@ export class GqProfiles extends GqScreen {
     return html`
       <gq-card>
         ${closable
-          ? html`<div class="card-head">
+          ? html`<div class="head">
               <h2>Qui joue ?</h2>
-              <button class="link-btn" @click=${() => navigate(paths.menu)}>✕ Fermer</button>
+              <button class="link" @click=${() => navigate(paths.menu)}>✕ Fermer</button>
             </div>`
           : html`<h2>${first ? "Bienvenue ! Créez votre premier profil" : "Qui joue ?"}</h2>`}
         <p>
@@ -76,23 +138,20 @@ export class GqProfiles extends GqScreen {
             ? "Le profil est le joueur : c'est son pseudo qui apparaît au classement."
             : "Chaque profil garde ses propres parties, records et options."}
         </p>
-        <div class="profile-grid">
+        <div class="grid">
           ${profiles.map(
             (p) => html`
-              <button
-                class="profile-card"
-                ?disabled=${this.busy}
-                @click=${() => void this.pick(p.id)}
-              >
-                <span class="profile-avatar">👤</span><span class="profile-name">${p.name}</span>
+              <button class="profile" ?disabled=${this.busy} @click=${() => void this.pick(p.id)}>
+                <span class="avatar">👤</span><span class="name">${p.name}</span>
               </button>
             `,
           )}
         </div>
         ${this.adding
           ? html`
-              <form class="auth-form" @submit=${(e: Event) => void this.submit(e)}>
+              <form class="stack" @submit=${(e: Event) => void this.submit(e)}>
                 <input
+                  class="field"
                   name="name"
                   type="text"
                   maxlength="24"
@@ -106,11 +165,11 @@ export class GqProfiles extends GqScreen {
               </form>
             `
           : nothing}
-        ${this.error ? html`<div class="auth-error">${this.error}</div>` : ""}
+        ${this.error ? html`<gq-message>${this.error}</gq-message>` : nothing}
         ${first
           ? nothing
           : html`<button
-              class="link-btn"
+              class="link"
               @click=${() => {
                 this.adding = !this.adding;
                 this.error = null;

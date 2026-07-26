@@ -7,17 +7,22 @@
 // Two ways to confirm, offered only when the account actually has them: the
 // password, or a round-trip through an IdP already linked. `pending=link:<provider>`
 // carries the operation that was interrupted, so it resumes on its own afterwards.
-import { html, nothing } from "lit";
+import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
+import { base } from "../design-system/styles/base.ts";
+import { buttons, fields } from "../design-system/styles/controls.ts";
 import { ApiError, apiAuthMethods, apiReauthPassword, oauthStartUrl } from "../game/core/api.ts";
-import { authErrorMessage, providerLabels } from "../game/core/auth-errors.ts";
+import { authErrorMessage } from "../game/core/auth-errors.ts";
 import { navigate, paths } from "../game/core/router.ts";
 import type { AuthMethod, AuthProvider } from "../game/core/types.ts";
-import { GqScreen } from "../game/components/gq-screen.ts";
-import "./components/gq-card.ts"; // the layout this screen sits in
+import { cardText } from "./components/gq-card.ts";
+import "../design-system/components/gq-message.ts";
+import "./components/gq-provider-buttons.ts";
 
 @customElement("gq-confirm")
-export class GqConfirm extends GqScreen {
+export class GqConfirm extends LitElement {
+  static override styles = [base, buttons, fields, cardText];
+
   @state() private methods: AuthMethod[] | null = null;
   @state() private error: string | null = null;
   @state() private busy = false;
@@ -89,8 +94,9 @@ export class GqConfirm extends GqScreen {
         </p>
         ${this.hasPassword()
           ? html`
-              <form class="auth-form" @submit=${(e: Event) => void this.submit(e)}>
+              <form class="stack" @submit=${(e: Event) => void this.submit(e)}>
                 <input
+                  class="field"
                   name="password"
                   type="password"
                   maxlength="200"
@@ -104,25 +110,14 @@ export class GqConfirm extends GqScreen {
               </form>
             `
           : nothing}
-        ${idps.length > 0
-          ? html`
-              <div class="oauth-row">
-                ${idps.map(
-                  (p) => html`
-                    <button
-                      class="oauth ${p}"
-                      type="button"
-                      @click=${() => (location.href = oauthStartUrl(p, "reauth", this.next))}
-                    >
-                      Confirmer avec ${providerLabels[p]}
-                    </button>
-                  `,
-                )}
-              </div>
-            `
-          : nothing}
-        ${this.error ? html`<div class="auth-error">${this.error}</div>` : ""}
-        <button class="link-btn" @click=${() => navigate(this.next)}>Annuler</button>
+        <gq-provider-buttons
+          .providers=${idps}
+          intent="reauth"
+          next=${this.next}
+          verb="Confirmer avec"
+        ></gq-provider-buttons>
+        ${this.error ? html`<gq-message>${this.error}</gq-message>` : nothing}
+        <button class="link" @click=${() => navigate(this.next)}>Annuler</button>
       </gq-card>
     `;
   }

@@ -2,19 +2,24 @@
 // on purpose (no close button — the router sends you back here, and the API
 // refuses game data with `email_required` until it is done): the e-mail becomes
 // the account's key, and the old pseudo lives on as its first profile.
-import { html, nothing } from "lit";
+import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import { ApiError, apiProviders, oauthStartUrl } from "../game/core/api.ts";
-import { providerLabels, takeUrlOutcome } from "../game/core/auth-errors.ts";
+import { base } from "../design-system/styles/base.ts";
+import { buttons, fields } from "../design-system/styles/controls.ts";
+import { ApiError, apiProviders } from "../game/core/api.ts";
+import { takeUrlOutcome } from "../game/core/auth-errors.ts";
 import { renderPlayerChip } from "../game/engine/ui.ts";
 import { navigate, paths } from "../game/core/router.ts";
 import { claimEmail, currentAccount, hasProfile, logout } from "../game/core/session.ts";
 import type { AuthProvider } from "../game/core/types.ts";
-import { GqScreen } from "../game/components/gq-screen.ts";
-import "./components/gq-card.ts"; // the layout this screen sits in
+import { cardText } from "./components/gq-card.ts";
+import "../design-system/components/gq-message.ts";
+import "./components/gq-provider-buttons.ts";
 
 @customElement("gq-claim-email")
-export class GqClaimEmail extends GqScreen {
+export class GqClaimEmail extends LitElement {
+  static override styles = [base, buttons, fields, cardText];
+
   @state() private error: string | null = null;
   @state() private busy = false;
   @state() private providers: AuthProvider[] = [];
@@ -65,8 +70,9 @@ export class GqClaimEmail extends GqScreen {
           Votre compte se connecte encore avec le pseudo <b>${pseudo}</b>. Désormais l'adresse
           e-mail identifie le compte : ajoutez la vôtre pour continuer à jouer.
         </p>
-        <form class="auth-form" @submit=${(e: Event) => void this.submit(e)}>
+        <form class="stack" @submit=${(e: Event) => void this.submit(e)}>
           <input
+            class="field"
             name="email"
             type="email"
             maxlength="200"
@@ -74,38 +80,27 @@ export class GqClaimEmail extends GqScreen {
             autocomplete="email"
             autofocus
           />
-          ${this.error ? html`<div class="auth-error">${this.error}</div>` : ""}
+          ${this.error ? html`<gq-message>${this.error}</gq-message>` : nothing}
           <button class="primary" type="submit" ?disabled=${this.busy}>
             ${this.busy ? "…" : "Enregistrer mon e-mail"}
           </button>
         </form>
-        ${this.providers.length > 0
-          ? html`
-              <div class="oauth-sep">ou</div>
-              <p class="hint">
-                Terminez la migration en liant un compte Google ou GitHub : son adresse deviendra
-                celle de votre compte, et vous pourrez ensuite vous connecter d'un clic.
-              </p>
-              <div class="oauth-row">
-                ${this.providers.map(
-                  (p) => html`
-                    <button
-                      class="oauth ${p}"
-                      type="button"
-                      @click=${() => (location.href = oauthStartUrl(p, "link", paths.claimEmail))}
-                    >
-                      Continuer avec ${providerLabels[p]}
-                    </button>
-                  `,
-                )}
-              </div>
-            `
-          : nothing}
+        <gq-provider-buttons
+          separator
+          .providers=${this.providers}
+          intent="link"
+          next=${paths.claimEmail}
+        >
+          <p class="hint">
+            Terminez la migration en liant un compte Google ou GitHub : son adresse deviendra celle
+            de votre compte, et vous pourrez ensuite vous connecter d'un clic.
+          </p>
+        </gq-provider-buttons>
         <p class="hint">
           Rien n'est perdu : <b>${pseudo}</b> devient votre premier profil, avec toutes ses parties
           et ses records. Vous pourrez ajouter d'autres profils ensuite, un par joueur.
         </p>
-        <button class="link-btn" @click=${() => void this.doLogout()}>Se déconnecter</button>
+        <button class="link" @click=${() => void this.doLogout()}>Se déconnecter</button>
       </gq-card>
     `;
   }
