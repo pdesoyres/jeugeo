@@ -6,7 +6,7 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
-import { buttons, fields } from "../design-system/styles/controls.ts";
+import { fields } from "../design-system/styles/controls.ts";
 import { ApiError, apiProviders } from "../game/core/api.ts";
 import { takeUrlOutcome } from "../game/core/auth-errors.ts";
 import { renderPlayerChip } from "../game/engine/ui.ts";
@@ -19,12 +19,14 @@ import {
 } from "../game/core/session.ts";
 import type { AuthProvider } from "../game/core/types.ts";
 import { cardText } from "./components/gq-card.ts";
+import "../design-system/components/gq-button.ts";
+import "../design-system/components/gq-link.ts";
 import "../design-system/components/gq-message.ts";
 import "./components/gq-provider-buttons.ts";
 
 @customElement("gq-auth")
 export class GqAuth extends LitElement {
-  static override styles = [base, buttons, fields, cardText];
+  static override styles = [base, fields, cardText];
 
   @state() private mode: "login" | "register" = "login";
   @state() private error: string | null = null;
@@ -120,9 +122,9 @@ export class GqAuth extends LitElement {
                 autocomplete="nickname"
               />`}
           ${this.error ? html`<gq-message>${this.error}</gq-message>` : nothing}
-          <button class="primary" type="submit" ?disabled=${this.busy}>
+          <gq-button variant="primary" type="submit" ?disabled=${this.busy}>
             ${this.busy ? "…" : isLogin ? "Se connecter" : "Créer le compte"}
-          </button>
+          </gq-button>
         </form>
         <gq-provider-buttons
           separator
@@ -136,9 +138,9 @@ export class GqAuth extends LitElement {
               Un compte peut réunir plusieurs profils (toute la famille), chacun avec ses propres
               statistiques.
             </p>`}
-        <button class="link" @click=${() => this.toggle()}>
+        <gq-link @click=${() => this.toggle()}>
           ${isLogin ? "Pas de compte ? Inscrivez-vous" : "Déjà un compte ? Connectez-vous"}
-        </button>
+        </gq-link>
       </gq-card>
     `;
   }

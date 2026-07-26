@@ -1,15 +1,16 @@
 // The top HUD as a Lit component: the title, the player/nav chips, and the live
 // stat readouts. It subscribes to the game/HUD/session stores (see core/stores.ts)
-// and re-renders itself; the nav chips emit a bubbling `gq-nav` event the app
-// listens for. The two record readouts pulse via `pulse()` (a purely visual
-// effect the game flow calls directly through engine/ui.ts).
+// and re-renders itself. Everything that changes page is a link — the title, the
+// primary nav, two of the profile menu's entries — so the app has nothing to wire
+// for them; what is left emits an event (switching profile, signing out). The two
+// record readouts pulse via `pulse()` (a purely visual effect the game flow calls
+// directly through engine/ui.ts).
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators.js";
 import { MultiStoreController } from "@nanostores/lit";
+import { paths } from "../core/router.ts";
 import { $game, $gameTick, $hud, $session } from "../core/stores.ts";
-
-/** Where a nav chip points; carried in the `gq-nav` event detail. */
-export type NavTarget = "player" | "rank" | "stats" | "options";
+import "../../design-system/components/gq-button.ts";
 
 @customElement("gq-hud")
 export class GqHud extends LitElement {
@@ -52,16 +53,12 @@ export class GqHud extends LitElement {
     h1 span {
       color: var(--accent);
     }
-    h1.home {
-      cursor: pointer;
+    /* The title is the way home. */
+    .home::part(control) {
+      display: block;
     }
-    h1.home:hover span {
+    .home:hover h1 span {
       color: var(--accent-soft);
-    }
-    h1.home:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 3px;
-      border-radius: 4px;
     }
     .account {
       position: relative;
@@ -86,24 +83,22 @@ export class GqHud extends LitElement {
       align-items: center;
       gap: 6px;
     }
-    .account-pick,
-    .account-action {
+    .account-pick {
       flex: 1;
+    }
+    .account-pick::part(control),
+    .account-action::part(control) {
       display: flex;
-      align-items: center;
+      justify-content: flex-start;
       gap: 8px;
-      font: inherit;
       font-size: 13px;
       text-align: left;
-      cursor: pointer;
-      background: transparent;
       color: var(--text);
-      border: 0;
       border-radius: 8px;
       padding: 8px 10px;
     }
-    .account-pick:hover,
-    .account-action:hover {
+    .account-pick:hover::part(control),
+    .account-action:hover::part(control) {
       background: var(--line);
     }
     .account-pick .tick {
@@ -137,23 +132,17 @@ export class GqHud extends LitElement {
       border-color: var(--accent);
       background: var(--line);
     }
-    /* Primary navigation as tabs: Menu / Classement / Stats / Options. The open
-       page's tab is underlined in accent. */
+    /* Primary navigation: Menu / Classement / Stats / Options. Four links, the
+       open page's underlined in accent — a tab strip in looks only. */
     .nav-tabs {
       display: flex;
       align-items: stretch;
       gap: 4px;
     }
-    .tab {
-      font: inherit;
+    .tab::part(control) {
       font-size: 14px;
       font-weight: 600;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
       gap: 6px;
-      background: none;
-      border: none;
       color: var(--muted);
       padding: 8px 6px;
       border-bottom: 2px solid transparent;
@@ -161,17 +150,12 @@ export class GqHud extends LitElement {
         color 0.15s,
         border-color 0.15s;
     }
-    .tab:hover {
+    .tab:hover::part(control) {
       color: var(--text);
     }
-    .tab.active {
+    .tab[current]::part(control) {
       color: var(--text);
       border-bottom-color: var(--accent);
-    }
-    .tab:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-      border-radius: 4px;
     }
     .chip .avatar {
       font-size: 14px;
@@ -247,18 +231,6 @@ export class GqHud extends LitElement {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
 
-  private nav(target: NavTarget): void {
-    this.emit("gq-nav", target);
-  }
-
-  // Activate the "home" title with the keyboard (it's a role=link, not a button).
-  private onHomeKey = (e: KeyboardEvent): void => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      this.emit("gq-home");
-    }
-  };
-
   private pickProfile(id: string): void {
     this.menuOpen = false;
     if (id !== $session.get().currentId) this.emit("gq-switch", id);
@@ -279,49 +251,54 @@ export class GqHud extends LitElement {
     this.bestAllEl?.classList.remove("record");
   }
 
-  /** The profiles of the signed-in account: pick who plays, or manage the account. */
+  /** The profiles of the signed-in account: pick who plays, or manage the account.
+   *  Its entries are `menuitem`s of the menu, links or buttons underneath. */
   private renderProfileMenu() {
     const { profiles, currentId } = $session.get();
+    const close = (): void => void (this.menuOpen = false);
     return html`
       <div class="account-menu" role="menu">
         ${profiles.map(
           ({ id, name }) => html`
             <div class="account-row">
-              <button class="account-pick" role="menuitem" @click=${() => this.pickProfile(id)}>
+              <gq-button
+                class="account-pick"
+                control-role="menuitem"
+                @click=${() => this.pickProfile(id)}
+              >
                 <span class="avatar">👤</span><span>${name}</span>
                 ${id === currentId ? html`<span class="tick">✓</span>` : nothing}
-              </button>
+              </gq-button>
             </div>
           `,
         )}
-        <button
+        <gq-button
           class="account-action"
-          @click=${() => {
-            this.menuOpen = false;
-            this.emit("gq-new-profile");
-          }}
+          control-role="menuitem"
+          href=${paths.profiles}
+          @click=${close}
         >
           ＋ Nouveau profil
-        </button>
+        </gq-button>
         <hr class="account-sep" />
-        <button
+        <gq-button
           class="account-action"
-          @click=${() => {
-            this.menuOpen = false;
-            this.nav("player");
-          }}
+          control-role="menuitem"
+          href=${paths.account}
+          @click=${close}
         >
           ⚙️ Mon compte
-        </button>
-        <button
+        </gq-button>
+        <gq-button
           class="account-action"
+          control-role="menuitem"
           @click=${() => {
-            this.menuOpen = false;
+            close();
             this.emit("gq-logout");
           }}
         >
           🚪 Se déconnecter
-        </button>
+        </gq-button>
       </div>
     `;
   }
@@ -344,54 +321,45 @@ export class GqHud extends LitElement {
     const { progressLabel, timer, best, bestAll, activeNav } = hud;
     return html`
       <header>
-        <h1
-          class="home"
-          role="link"
-          tabindex="0"
-          title="Retour au menu"
-          @click=${() => this.emit("gq-home")}
-          @keydown=${this.onHomeKey}
-        >
-          <img class="logo" src="/logo-mark.svg" alt="" aria-hidden="true" />
-          Géo<span>Quizz</span>
-        </h1>
-        <nav class="nav-tabs" role="tablist">
-          <button
-            class="tab ${activeNav === "menu" ? "active" : ""}"
-            role="tab"
-            aria-selected=${activeNav === "menu"}
+        <gq-button class="home" href=${paths.menu} title="Retour au menu">
+          <h1>
+            <img class="logo" src="/logo-mark.svg" alt="" aria-hidden="true" />
+            Géo<span>Quizz</span>
+          </h1>
+        </gq-button>
+        <nav class="nav-tabs" aria-label="Navigation principale">
+          <gq-button
+            class="tab"
+            href=${paths.menu}
+            ?current=${activeNav === "menu"}
             title="Choisir un mode de jeu"
-            @click=${() => this.emit("gq-home")}
           >
             🎮 Jouer
-          </button>
-          <button
-            class="tab ${activeNav === "rank" ? "active" : ""}"
-            role="tab"
-            aria-selected=${activeNav === "rank"}
+          </gq-button>
+          <gq-button
+            class="tab"
+            href=${paths.leaderboard("all")}
+            ?current=${activeNav === "rank"}
             title="Scores et classements des joueurs"
-            @click=${() => this.nav("rank")}
           >
             🏆 Classement
-          </button>
-          <button
-            class="tab ${activeNav === "stats" ? "active" : ""}"
-            role="tab"
-            aria-selected=${activeNav === "stats"}
+          </gq-button>
+          <gq-button
+            class="tab"
+            href=${paths.stats("all")}
+            ?current=${activeNav === "stats"}
             title="Voir les statistiques"
-            @click=${() => this.nav("stats")}
           >
             📊 Stats
-          </button>
-          <button
-            class="tab ${activeNav === "options" ? "active" : ""}"
-            role="tab"
-            aria-selected=${activeNav === "options"}
+          </gq-button>
+          <gq-button
+            class="tab"
+            href=${paths.options}
+            ?current=${activeNav === "options"}
             title="Options de jeu"
-            @click=${() => this.nav("options")}
           >
             ⚙️ Options
-          </button>
+          </gq-button>
         </nav>
         <div class="stats">
           <div class="stat"><b>${progress}</b><small>${progressLabel}</small></div>
@@ -403,6 +371,8 @@ export class GqHud extends LitElement {
           </div>
         </div>
         <div class="account">
+          <!-- Native: this one opens the menu below it, and aria-expanded has to
+               sit on the button itself, not on a wrapper around it. -->
           <button
             class="chip"
             title="Changer de profil"

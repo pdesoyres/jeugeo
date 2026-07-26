@@ -11,7 +11,7 @@
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
-import { buttons, fields } from "../design-system/styles/controls.ts";
+import { fields } from "../design-system/styles/controls.ts";
 import {
   ApiError,
   apiAuthMethods,
@@ -35,6 +35,8 @@ import {
   renameProfile,
 } from "../game/core/session.ts";
 import type { AuthMethodsPayload, AuthProvider } from "../game/core/types.ts";
+import "../design-system/components/gq-button.ts";
+import "../design-system/components/gq-link.ts";
 import "../design-system/components/gq-message.ts";
 import "../design-system/components/gq-tabs.ts";
 import "./components/gq-page.ts";
@@ -42,11 +44,11 @@ import "./components/gq-page.ts";
 /** Which sub-page of the account is showing; the router sets it from the URL. */
 export type AccountTab = "profiles" | "connections" | "delete";
 
-/** The tab strip, in order. */
-const TABS: { key: AccountTab; path: string; label: string }[] = [
-  { key: "profiles", path: paths.account, label: "👤 Profils" },
-  { key: "connections", path: paths.accountConnections, label: "🔑 Connexions" },
-  { key: "delete", path: paths.accountDelete, label: "🗑 Supprimer" },
+/** The tab strip, in order — one URL each, so the strip is a strip of links. */
+const TABS: { key: AccountTab; href: string; label: string }[] = [
+  { key: "profiles", href: paths.account, label: "👤 Profils" },
+  { key: "connections", href: paths.accountConnections, label: "🔑 Connexions" },
+  { key: "delete", href: paths.accountDelete, label: "🗑 Supprimer" },
 ];
 
 /** Human date for the "added on …" line. */
@@ -60,7 +62,6 @@ const WRONG_CURRENT_PASSWORD =
 export class GqAccount extends LitElement {
   static override styles = [
     base,
-    buttons,
     fields,
     css`
       .hint {
@@ -138,9 +139,9 @@ export class GqAccount extends LitElement {
       .tick {
         color: var(--accent);
       }
-      /* Push the actions to the right of the row (the name grows, the buttons
-         don't). */
-      .profile-row button:first-of-type {
+      /* Push the actions to the right of the row (the name grows, they don't).
+         While renaming, the field takes the space instead. */
+      .profile-row gq-link:first-of-type {
         margin-left: auto;
       }
       .profile-row .field {
@@ -189,7 +190,7 @@ export class GqAccount extends LitElement {
 
   /** The URL of the tab showing — where a round-trip through an IdP comes back. */
   private tabPath(): string {
-    return TABS.find((t) => t.key === this.tab)?.path ?? paths.account;
+    return TABS.find((t) => t.key === this.tab)?.href ?? paths.account;
   }
 
   private async loadMethods(): Promise<void> {
@@ -276,8 +277,8 @@ export class GqAccount extends LitElement {
       <div class="method-row">
         <span class="mname">${providerLabels[provider]}</span>
         <span class="mmeta">${meta}</span>
-        <button
-          class="link danger"
+        <gq-link
+          danger
           title=${canRemove
             ? "Retirer ce mode de connexion"
             : "Un compte garde au moins un mode de connexion"}
@@ -285,7 +286,7 @@ export class GqAccount extends LitElement {
           @click=${() => void this.doUnlink(provider)}
         >
           🗑 Retirer
-        </button>
+        </gq-link>
       </div>
     `;
   }
@@ -322,12 +323,10 @@ export class GqAccount extends LitElement {
           placeholder="Confirmer le nouveau mot de passe"
           autocomplete="new-password"
         />
-        <button class="primary" type="submit">
+        <gq-button variant="primary" type="submit">
           ${setting ? "Définir le mot de passe" : "Changer le mot de passe"}
-        </button>
-        <button class="link" type="button" @click=${() => (this.passwordForm = null)}>
-          Annuler
-        </button>
+        </gq-button>
+        <gq-link @click=${() => (this.passwordForm = null)}>Annuler</gq-link>
       </form>
     `;
   }
@@ -361,21 +360,14 @@ export class GqAccount extends LitElement {
             <div class="method-actions">
               ${auth.linkable.map(
                 (p) => html`
-                  <button
-                    class="link"
-                    @click=${() =>
-                      (location.href = oauthStartUrl(p, "link", paths.accountConnections))}
-                  >
+                  <gq-link external href=${oauthStartUrl(p, "link", paths.accountConnections)}>
                     ＋ Lier ${providerLabels[p]}
-                  </button>
+                  </gq-link>
                 `,
               )}
-              <button
-                class="link"
-                @click=${() => (this.passwordForm = hasPassword ? "change" : "set")}
-              >
+              <gq-link @click=${() => (this.passwordForm = hasPassword ? "change" : "set")}>
                 ${hasPassword ? "🔑 Changer le mot de passe" : "＋ Définir un mot de passe"}
-              </button>
+              </gq-link>
             </div>
           `}
     `;
@@ -422,8 +414,8 @@ export class GqAccount extends LitElement {
             .value=${name}
             autofocus
           />
-          <button class="link" type="submit">Enregistrer</button>
-          <button class="link" type="button" @click=${() => (this.editing = null)}>Annuler</button>
+          <gq-link type="submit">Enregistrer</gq-link>
+          <gq-link @click=${() => (this.editing = null)}>Annuler</gq-link>
         </form>
       `;
     const active = currentProfile()?.id === id;
@@ -432,17 +424,15 @@ export class GqAccount extends LitElement {
         <span class="profile-avatar">👤</span>
         <span class="profile-name">${name}</span>
         ${active ? html`<span class="tick">✓</span>` : nothing}
-        <button class="link" title="Renommer" @click=${() => (this.editing = id)}>
-          ✏️ Renommer
-        </button>
-        <button
-          class="link danger"
+        <gq-link title="Renommer" @click=${() => (this.editing = id)}>✏️ Renommer</gq-link>
+        <gq-link
+          danger
           title=${alone ? "Un compte garde au moins un profil" : "Supprimer ce profil"}
           ?disabled=${alone}
           @click=${() => void this.doDeleteProfile(id, name)}
         >
           🗑 Supprimer
-        </button>
+        </gq-link>
       </div>
     `;
   }
@@ -469,12 +459,10 @@ export class GqAccount extends LitElement {
                 autocomplete="nickname"
                 autofocus
               />
-              <button class="primary" type="submit">Créer le profil</button>
+              <gq-button variant="primary" type="submit">Créer le profil</gq-button>
             </form>
           `
-        : html`<button class="link" @click=${() => (this.adding = true)}>
-            ＋ Nouveau profil
-          </button>`}
+        : html`<gq-link @click=${() => (this.adding = true)}>＋ Nouveau profil</gq-link>`}
     `;
   }
 
@@ -495,9 +483,9 @@ export class GqAccount extends LitElement {
         profil${profiles.length > 1 ? "s" : ""} et toutes leurs parties, records et options. Les
         scores disparaissent du classement. Cette action est définitive.
       </p>
-      <button class="destructive" @click=${() => void this.doDelete()}>
+      <gq-button variant="destructive" @click=${() => void this.doDelete()}>
         🗑 Supprimer mon compte et toutes les parties
-      </button>
+      </gq-button>
     `;
   }
 
@@ -518,12 +506,7 @@ export class GqAccount extends LitElement {
         heading="⚙️ Mon compte"
         .sub=${html`Connecté avec <b>${currentAccount()?.email ?? ""}</b>`}
       >
-        <gq-tabs
-          .tabs=${TABS}
-          current=${this.tab}
-          @select=${(e: CustomEvent<string>) =>
-            navigate(TABS.find((t) => t.key === e.detail)?.path ?? paths.account)}
-        ></gq-tabs>
+        <gq-tabs aria-label="Sections de votre compte" .tabs=${TABS} current=${this.tab}></gq-tabs>
         ${this.notice ? html`<gq-message kind="notice">${this.notice}</gq-message>` : nothing}
         ${this.error ? html`<gq-message kind="error">${this.error}</gq-message>` : nothing}
         ${this.renderTab()}

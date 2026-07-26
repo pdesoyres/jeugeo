@@ -10,18 +10,20 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
-import { buttons, fields } from "../design-system/styles/controls.ts";
+import { fields } from "../design-system/styles/controls.ts";
 import { ApiError, apiAuthMethods, apiReauthPassword, oauthStartUrl } from "../game/core/api.ts";
 import { authErrorMessage } from "../game/core/auth-errors.ts";
 import { navigate, paths } from "../game/core/router.ts";
 import type { AuthMethod, AuthProvider } from "../game/core/types.ts";
 import { cardText } from "./components/gq-card.ts";
+import "../design-system/components/gq-button.ts";
+import "../design-system/components/gq-link.ts";
 import "../design-system/components/gq-message.ts";
 import "./components/gq-provider-buttons.ts";
 
 @customElement("gq-confirm")
 export class GqConfirm extends LitElement {
-  static override styles = [base, buttons, fields, cardText];
+  static override styles = [base, fields, cardText];
 
   @state() private methods: AuthMethod[] | null = null;
   @state() private error: string | null = null;
@@ -104,9 +106,9 @@ export class GqConfirm extends LitElement {
                   autocomplete="current-password"
                   autofocus
                 />
-                <button class="primary" type="submit" ?disabled=${this.busy}>
+                <gq-button variant="primary" type="submit" ?disabled=${this.busy}>
                   ${this.busy ? "…" : "Confirmer"}
-                </button>
+                </gq-button>
               </form>
             `
           : nothing}
@@ -117,7 +119,7 @@ export class GqConfirm extends LitElement {
           verb="Confirmer avec"
         ></gq-provider-buttons>
         ${this.error ? html`<gq-message>${this.error}</gq-message>` : nothing}
-        <button class="link" @click=${() => navigate(this.next)}>Annuler</button>
+        <gq-link href=${this.next}>Annuler</gq-link>
       </gq-card>
     `;
   }

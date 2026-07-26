@@ -1,14 +1,17 @@
 // The end-of-game recap as a Lit component, shown inside the question cartouche:
 // the final score, per-mode stat lines, records, the mode leaderboard and the
 // replay/menu/stats actions. It subscribes to the $recap store (filled by the
-// game flow in engine/end.ts) and re-renders itself; the action buttons emit
-// bubbling events the app wires to the router.
+// game flow in engine/end.ts) and re-renders itself. Two of its three actions are
+// links (the menu, the mode's stats); replaying emits a bubbling event, since it
+// starts a game rather than opening a page.
 import { css, html, LitElement, nothing } from "lit";
 import { customElement } from "lit/decorators.js";
 import { MultiStoreController } from "@nanostores/lit";
+import { paths } from "../core/router.ts";
 import { $cards, $recap } from "../core/stores.ts";
 import type { RecapData } from "../core/types.ts";
 import { cartouche } from "./cartouche.ts";
+import "../../design-system/components/gq-button.ts";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
 
@@ -108,10 +111,8 @@ export class GqRecap extends LitElement {
         justify-content: center;
         margin-top: 10px;
       }
-      .rc-actions button {
-        font: inherit;
+      .rc-actions gq-button::part(control) {
         font-size: 13px;
-        cursor: pointer;
         border: 1px solid var(--line);
         background: var(--panel-2);
         color: var(--text);
@@ -119,12 +120,12 @@ export class GqRecap extends LitElement {
         padding: 7px 11px;
         font-weight: 600;
       }
-      .rc-actions button.go {
+      .rc-actions gq-button.go::part(control) {
         background: var(--accent);
         color: var(--on-accent);
         border: none;
       }
-      .rc-actions button:hover {
+      .rc-actions gq-button:hover::part(control) {
         border-color: var(--accent);
       }
     `,
@@ -172,10 +173,12 @@ export class GqRecap extends LitElement {
         </ol>
       </div>
       <div class="rc-actions">
-        <button class="go" @click=${() => this.emit("gq-replay", continent)}>↻ Rejouer</button>
-        <!-- "≡ Continent" leaves the game back to the menu: reuse the toolbar's gq-quit. -->
-        <button @click=${() => this.emit("gq-quit")}>≡ Continent</button>
-        <button @click=${() => this.emit("gq-recap-stats", continent)}>📊 Stats</button>
+        <!-- Replaying restarts the mode in place; the two others leave for a page. -->
+        <gq-button class="go" @click=${() => this.emit("gq-replay", continent)}>
+          ↻ Rejouer
+        </gq-button>
+        <gq-button href=${paths.menu}>≡ Continent</gq-button>
+        <gq-button href=${paths.stats(continent)}>📊 Stats</gq-button>
       </div>
     `;
   }

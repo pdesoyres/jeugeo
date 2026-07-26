@@ -1,15 +1,22 @@
-// Secondary navigation inside a page: a strip of tabs, the open one underlined.
+// Secondary navigation inside a page: a strip of links, the open one underlined.
 // Styled like the header's primary tabs, one notch quieter.
 //
-// It reports the tab that was picked and nothing else — whether that means
-// navigating, swapping a panel or anything else is the page's business.
+// They look like tabs but they are not a tab widget: each one has its own URL, so
+// each one is a link and the strip is a navigation landmark. (A `role="tablist"`
+// would promise a keyboard model — arrows moving between panels of one page —
+// that nothing here implements, and would hide from assistive technology the one
+// thing that is true: these change the page.) Give the host an `aria-label` to say
+// which navigation it is.
 import { css, html, LitElement } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { base } from "../styles/base.ts";
+import "./gq-button.ts";
 
 export interface Tab {
   key: string;
   label: string;
+  /** The tab's own URL. */
+  href: string;
 }
 
 @customElement("gq-tabs")
@@ -27,13 +34,9 @@ export class GqTabs extends LitElement {
         border-bottom: 1px solid var(--line);
         margin: 0 0 18px;
       }
-      button {
-        font: inherit;
+      gq-button::part(control) {
         font-size: 14px;
         font-weight: 600;
-        cursor: pointer;
-        background: none;
-        border: none;
         color: var(--muted);
         padding: 9px 12px;
         margin-bottom: -1px; /* the underline sits on the strip's own border */
@@ -42,10 +45,10 @@ export class GqTabs extends LitElement {
           color 0.15s,
           border-color 0.15s;
       }
-      button:hover {
+      gq-button:hover::part(control) {
         color: var(--text);
       }
-      button[aria-selected="true"] {
+      gq-button[current]::part(control) {
         color: var(--text);
         border-bottom-color: var(--accent);
       }
@@ -54,22 +57,13 @@ export class GqTabs extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.setAttribute("role", "tablist");
-  }
-
-  private pick(key: string): void {
-    if (key === this.current) return;
-    this.dispatchEvent(
-      new CustomEvent<string>("select", { detail: key, bubbles: true, composed: true }),
-    );
+    this.setAttribute("role", "navigation");
   }
 
   override render() {
     return this.tabs.map(
       (t) => html`
-        <button role="tab" aria-selected=${t.key === this.current} @click=${() => this.pick(t.key)}>
-          ${t.label}
-        </button>
+        <gq-button href=${t.href} ?current=${t.key === this.current}>${t.label}</gq-button>
       `,
     );
   }

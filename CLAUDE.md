@@ -122,11 +122,29 @@ knows nothing of this game: the tokens + reset (a global stylesheet — custom
 properties are what crosses a shadow boundary), `styles/base.ts` and
 `styles/controls.ts` (shared `css` modules, the pattern `cartouche.ts` set), and
 the primitives with behaviour of their own (`<gq-message>`, `<gq-tabs>`,
-`<gq-toggle>`, `<gq-segmented>`). Buttons and form fields stay _native_ elements
-styled from `controls.ts`: an `<input>` slotted into a component leaves its
-`<form>`, so `form.elements.namedItem(...)` — which every form here reads —
-returns null, and a submit button inside a shadow root neither submits the outer
-form nor gives the Enter key anything to press.
+`<gq-toggle>`, `<gq-segmented>`), plus the two controls everything clicks
+through: `<gq-button>` (looks like a button) and `<gq-link>` (looks like a link).
+Both render an `<a>` the moment they are given an `href` and a `<button>`
+otherwise — **anything that changes page takes an href**, never a `@click` that
+calls `navigate()`. Their `part="control"` is how a screen with a look of its own
+dresses them (`gq-button.tab::part(control) { … }`); the shared looks
+(`variant="primary" | "tile" | "provider" | "destructive"`, and `<gq-link>`'s own)
+live in the components. Leaving the app — the OAuth round-trip — needs `external`,
+which sets `rel="external"` so the router lets the browser go.
+
+They are **form-associated** (`static formAssociated`), so `type="submit"` sends
+the form they sit in through `internals.form.requestSubmit()`. The click is the
+easy half; the Enter key is not, and `control.ts` handles it explicitly: a
+form-associated element never counts as a form's "default button" (the spec picks
+only among `<button type=submit>` / `<input type=submit|image>`), so without a
+`keydown` listener **on the form** a two-field form would ignore Enter. That
+listener calls `preventDefault()` before submitting — on a one-field form the
+browser would otherwise submit by itself as well, and one keypress would send two.
+
+The fields themselves stay _native_ elements styled from `controls.ts`, and that
+one is a platform constraint that no component can lift: an `<input>` slotted into
+a component leaves its `<form>`, so `form.elements.namedItem(...)` — which every
+form here reads — returns null.
 
 What is left global under `game/styles` is the d3 map (d3 owns that DOM) and the
 celebrations canvas.

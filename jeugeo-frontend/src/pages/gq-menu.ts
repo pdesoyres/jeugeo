@@ -1,21 +1,20 @@
-// Start menu: pick a continent or a France / US mode. Each choice deep-links to
-// /play/:mode via the router.
+// Start menu: pick a continent or a France / US mode. Every tile is a link to
+// /play/:mode — a mode is a page, sharable and openable in a new tab.
 import { css, html, LitElement } from "lit";
 import { customElement } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
-import { buttons } from "../design-system/styles/controls.ts";
 import { CONTINENTS, isSovereign } from "../game/data/continents.ts";
 import { ctx } from "../game/core/context.ts";
 import { MODES } from "../game/data/modes.ts";
-import { paths, navigate } from "../game/core/router.ts";
+import { paths } from "../game/core/router.ts";
 import { getOptions } from "../game/core/session.ts";
 import { cardText } from "./components/gq-card.ts";
+import "../design-system/components/gq-button.ts";
 
 @customElement("gq-menu")
 export class GqMenu extends LitElement {
   static override styles = [
     base,
-    buttons,
     cardText,
     css`
       /* A labelled rule between two groups of modes. */
@@ -62,7 +61,7 @@ export class GqMenu extends LitElement {
 
   override render() {
     const counts = this.counts();
-    const play = (key: string) => () => navigate(paths.play(key));
+    const play = (key: string): string => paths.play(key);
     return html`
       <gq-card wide>
         <h2>Choisissez un mode</h2>
@@ -74,57 +73,57 @@ export class GqMenu extends LitElement {
         <div class="modes">
           ${CONTINENTS.map(
             (c) => html`
-              <button class="tile" @click=${play(c.key)}>
+              <gq-button variant="tile" href=${play(c.key)}>
                 ${c.label}<small>${counts[c.key]} pays</small>
-              </button>
+              </gq-button>
             `,
           )}
         </div>
         <div class="group">Frontières — cliquez sur la zone</div>
         <div class="modes">
-          <button class="tile" @click=${play("fr-regions")}>
+          <gq-button variant="tile" href=${play("fr-regions")}>
             Régions de France<small>${MODES["fr-regions"]!.count} régions</small>
-          </button>
-          <button class="tile" @click=${play("fr-departements")}>
+          </gq-button>
+          <gq-button variant="tile" href=${play("fr-departements")}>
             Départements de France<small>${MODES["fr-departements"]!.count} départements</small>
-          </button>
-          <button class="tile" @click=${play("us-etats")}>
+          </gq-button>
+          <gq-button variant="tile" href=${play("us-etats")}>
             États des États-Unis<small>${MODES["us-etats"]!.count} états</small>
-          </button>
+          </gq-button>
         </div>
         <div class="group">France — Villes (placez la ville)</div>
         <div class="modes">
-          <button class="tile" @click=${play("fr-villes-junior")}>
+          <gq-button variant="tile" href=${play("fr-villes-junior")}>
             Villes — Junior<small>${MODES["fr-villes-junior"]!.count} villes faciles</small>
-          </button>
-          <button class="tile" @click=${play("fr-villes")}>
+          </gq-button>
+          <gq-button variant="tile" href=${play("fr-villes")}>
             Villes — Confirmé<small>${MODES["fr-villes"]!.count} villes</small>
-          </button>
+          </gq-button>
         </div>
         <div class="group">Mers & océans — cliquez sur l'étendue d'eau</div>
         <div class="modes">
-          <button class="tile" @click=${play("mers-junior")}>
+          <gq-button variant="tile" href=${play("mers-junior")}>
             Mers & océans — Junior
             <small>${MODES["mers-junior"]!.count} mers et océans à connaître</small>
-          </button>
-          <button class="tile" @click=${play("mers")}>
+          </gq-button>
+          <gq-button variant="tile" href=${play("mers")}>
             Mers & océans — Confirmé
             <small>${MODES["mers"]!.count} mers, océans et golfes</small>
-          </button>
+          </gq-button>
         </div>
         <div class="group">Fleuves & rivières — cliquez sur le cours d'eau</div>
         <div class="modes">
-          <button class="tile" @click=${play("riv-fr-junior")}>
+          <gq-button variant="tile" href=${play("riv-fr-junior")}>
             France — Junior<small>${MODES["riv-fr-junior"]!.count} fleuves à connaître</small>
-          </button>
-          <button class="tile" @click=${play("riv-fr")}>
+          </gq-button>
+          <gq-button variant="tile" href=${play("riv-fr")}>
             France — Confirmé<small>${MODES["riv-fr"]!.count} fleuves et rivières</small>
-          </button>
+          </gq-button>
           ${CONTINENTS.map(
             (c) => html`
-              <button class="tile" @click=${play("riv-" + c.key)}>
+              <gq-button variant="tile" href=${play("riv-" + c.key)}>
                 ${c.label}<small>${MODES["riv-" + c.key]!.count} cours d'eau</small>
-              </button>
+              </gq-button>
             `,
           )}
         </div>
@@ -132,9 +131,9 @@ export class GqMenu extends LitElement {
         <div class="modes">
           ${CONTINENTS.map(
             (c) => html`
-              <button class="tile" @click=${play("cap-" + c.key)}>
+              <gq-button variant="tile" href=${play("cap-" + c.key)}>
                 ${c.label}<small>${MODES["cap-" + c.key]!.count} capitales</small>
-              </button>
+              </gq-button>
             `,
           )}
         </div>
@@ -142,9 +141,9 @@ export class GqMenu extends LitElement {
         <div class="modes">
           ${CONTINENTS.map(
             (c) => html`
-              <button class="tile" @click=${play("flag-" + c.key)}>
+              <gq-button variant="tile" href=${play("flag-" + c.key)}>
                 ${c.label}<small>${MODES["flag-" + c.key]!.count} drapeaux</small>
-              </button>
+              </gq-button>
             `,
           )}
         </div>

@@ -9,6 +9,7 @@ import { customElement } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { StoreController } from "@nanostores/lit";
 import { $gate } from "../core/stores.ts";
+import "../../design-system/components/gq-button.ts";
 
 @customElement("gq-gate")
 export class GqGate extends LitElement {
@@ -28,13 +29,10 @@ export class GqGate extends LitElement {
     :host([hidden]) {
       display: none;
     }
-    .gate-btn {
-      font-family: inherit;
+    .gate-btn::part(control) {
       font-size: 17px;
       font-weight: 700;
       letter-spacing: 0.3px;
-      cursor: pointer;
-      border: none;
       border-radius: 8px;
       padding: 15px 40px;
       background: var(--accent);
@@ -44,11 +42,11 @@ export class GqGate extends LitElement {
         background 0.15s,
         box-shadow 0.15s;
     }
-    .gate-btn:hover {
+    .gate-btn:hover::part(control) {
       background: var(--accent-soft);
       box-shadow: 0 0 0 7px rgba(227, 162, 59, 0.22);
     }
-    .gate-btn:active {
+    .gate-btn:active::part(control) {
       background: var(--accent);
     }
     .gate-count {
@@ -93,13 +91,13 @@ export class GqGate extends LitElement {
     const count = this.gate.value.count;
     // A fresh keyed element per count value replays the pop animation.
     if (count) return keyed(count, html`<div class="gate-count">${count}</div>`);
-    return html`<button
+    return html`<gq-button
       class="gate-btn"
       @click=${() =>
         this.dispatchEvent(new CustomEvent("gq-start", { bubbles: true, composed: true }))}
     >
       ▶ Commencer
-    </button>`;
+    </gq-button>`;
   }
 }
 

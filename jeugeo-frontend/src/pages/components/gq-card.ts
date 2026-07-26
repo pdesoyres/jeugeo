@@ -12,7 +12,7 @@
 //
 //   <gq-card>
 //     <h2 slot="head">Qui joue ?</h2>
-//     <button slot="head" class="link">✕ Fermer</button>
+//     <gq-link slot="head" href="/">✕ Fermer</gq-link>
 //     …
 //
 // The card lays that row out; what the two ends look like stays the screen's

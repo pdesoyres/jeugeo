@@ -7,7 +7,6 @@ import "./components/gq-prompt.ts"; // registers <gq-prompt> (live question card
 import "./components/gq-recap.ts"; // registers <gq-recap> (end-of-game recap)
 import "./components/gq-gate.ts"; // registers <gq-gate> (start gate + countdown)
 import "./components/gq-app.ts"; // registers <gq-app> (+ the screen components)
-import type { NavTarget } from "./components/gq-hud.ts";
 import { playFanfare } from "./lib/audio.ts";
 import { ctx } from "./core/context.ts";
 import { fxResize, launchFireworks } from "./lib/fx.ts";
@@ -18,17 +17,9 @@ import { runCountdown, startGame } from "./engine/play.ts";
 import { navigate, paths, reloadRoute } from "./core/router.ts";
 import { logout, selectProfile } from "./core/session.ts";
 
-// ---------- header nav (gq-hud → routes) ----------
-const NAV: Record<NavTarget, string> = {
-  player: paths.account,
-  rank: paths.leaderboard("all"),
-  stats: paths.stats("all"),
-  options: paths.options,
-};
-document.addEventListener("gq-nav", (e) => navigate(NAV[(e as CustomEvent<NavTarget>).detail]));
-
-// Clicking the HUD title returns to the menu (home).
-document.addEventListener("gq-home", () => navigate(paths.menu));
+// Nothing to wire for navigation: everything that changes page (the header title
+// and its nav, the toolbar's "Quitter", the recap's two ways out, every mode tile)
+// is a link, and the router picks those up on its own.
 
 // ---------- profile switcher (gq-hud dropdown) ----------
 // Re-resolve the menu so its options-dependent copy reflects the active profile.
@@ -43,7 +34,6 @@ document.addEventListener("gq-switch", (e) => {
     refreshMenu();
   })();
 });
-document.addEventListener("gq-new-profile", () => navigate(paths.profiles));
 // Signing out lives here only: the account page has no way out of the session.
 document.addEventListener("gq-logout", () => {
   void (async () => {
@@ -56,14 +46,9 @@ document.addEventListener("gq-logout", () => {
 // The start gate's "Commencer" button (gq-gate) kicks off the countdown.
 document.addEventListener("gq-start", () => runCountdown());
 
-// ---------- toolbar (gq-toolbar) + end-of-game recap (gq-recap) ----------
-// gq-quit (toolbar "Quitter" and the recap's "Continent") returns to the menu.
-document.addEventListener("gq-quit", () => navigate(paths.menu));
-// The recap's replay/stats buttons carry the mode key so the app can route them.
+// ---------- end-of-game recap (gq-recap) ----------
+// "Rejouer" restarts the mode in place — the only recap action that isn't a link.
 document.addEventListener("gq-replay", (e) => startGame((e as CustomEvent<string>).detail));
-document.addEventListener("gq-recap-stats", (e) =>
-  navigate(paths.stats((e as CustomEvent<string>).detail)),
-);
 
 // Escape quits an in-progress game back to the menu. The overlay screens
 // (classement / stats / options) are full pages, not dialogs, so Escape does not

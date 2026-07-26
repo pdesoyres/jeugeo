@@ -1,10 +1,12 @@
-// The in-game action bar (bottom-left): a single "Quitter" button. Shown only
-// while the $toolbar store is set (i.e. during a game). Emits a bubbling
-// `gq-quit` event when pressed.
+// The in-game action bar (bottom-left): a single "Quitter" link back to the
+// menu, the same place Escape goes. Shown only while the $toolbar store is set
+// (i.e. during a game).
 import { css, html, LitElement } from "lit";
 import { customElement } from "lit/decorators.js";
 import { StoreController } from "@nanostores/lit";
+import { paths } from "../core/router.ts";
 import { $toolbar } from "../core/stores.ts";
+import "../../design-system/components/gq-button.ts";
 
 @customElement("gq-toolbar")
 export class GqToolbar extends LitElement {
@@ -19,17 +21,15 @@ export class GqToolbar extends LitElement {
       gap: 8px;
       z-index: 10;
     }
-    button {
-      font: inherit;
+    gq-button::part(control) {
       font-size: 13px;
-      cursor: pointer;
       background: rgba(10, 33, 41, 0.9);
       color: var(--text);
       border: 1px solid var(--line);
       border-radius: 8px;
       padding: 8px 12px;
     }
-    button:hover {
+    gq-button:hover::part(control) {
       border-color: var(--accent);
     }
   `;
@@ -38,12 +38,7 @@ export class GqToolbar extends LitElement {
     if (!this.toolbar.value) return html``;
     return html`
       <div class="toolbar">
-        <button
-          @click=${() =>
-            this.dispatchEvent(new CustomEvent("gq-quit", { bubbles: true, composed: true }))}
-        >
-          ✕ Quitter (Échap)
-        </button>
+        <gq-button href=${paths.menu}>✕ Quitter (Échap)</gq-button>
       </div>
     `;
   }

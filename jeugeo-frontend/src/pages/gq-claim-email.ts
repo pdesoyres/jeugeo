@@ -5,7 +5,7 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
-import { buttons, fields } from "../design-system/styles/controls.ts";
+import { fields } from "../design-system/styles/controls.ts";
 import { ApiError, apiProviders } from "../game/core/api.ts";
 import { takeUrlOutcome } from "../game/core/auth-errors.ts";
 import { renderPlayerChip } from "../game/engine/ui.ts";
@@ -13,12 +13,14 @@ import { navigate, paths } from "../game/core/router.ts";
 import { claimEmail, currentAccount, hasProfile, logout } from "../game/core/session.ts";
 import type { AuthProvider } from "../game/core/types.ts";
 import { cardText } from "./components/gq-card.ts";
+import "../design-system/components/gq-button.ts";
+import "../design-system/components/gq-link.ts";
 import "../design-system/components/gq-message.ts";
 import "./components/gq-provider-buttons.ts";
 
 @customElement("gq-claim-email")
 export class GqClaimEmail extends LitElement {
-  static override styles = [base, buttons, fields, cardText];
+  static override styles = [base, fields, cardText];
 
   @state() private error: string | null = null;
   @state() private busy = false;
@@ -81,9 +83,9 @@ export class GqClaimEmail extends LitElement {
             autofocus
           />
           ${this.error ? html`<gq-message>${this.error}</gq-message>` : nothing}
-          <button class="primary" type="submit" ?disabled=${this.busy}>
+          <gq-button variant="primary" type="submit" ?disabled=${this.busy}>
             ${this.busy ? "…" : "Enregistrer mon e-mail"}
-          </button>
+          </gq-button>
         </form>
         <gq-provider-buttons
           separator
@@ -100,7 +102,7 @@ export class GqClaimEmail extends LitElement {
           Rien n'est perdu : <b>${pseudo}</b> devient votre premier profil, avec toutes ses parties
           et ses records. Vous pourrez ajouter d'autres profils ensuite, un par joueur.
         </p>
-        <button class="link" @click=${() => void this.doLogout()}>Se déconnecter</button>
+        <gq-link @click=${() => void this.doLogout()}>Se déconnecter</gq-link>
       </gq-card>
     `;
   }

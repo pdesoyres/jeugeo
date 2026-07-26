@@ -5,19 +5,20 @@
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
-import { buttons, fields } from "../design-system/styles/controls.ts";
+import { fields } from "../design-system/styles/controls.ts";
 import { ApiError } from "../game/core/api.ts";
 import { renderPlayerChip } from "../game/engine/ui.ts";
 import { navigate, paths } from "../game/core/router.ts";
 import { createProfile, hasProfile, profileList, selectProfile } from "../game/core/session.ts";
 import { cardText } from "./components/gq-card.ts";
+import "../design-system/components/gq-button.ts";
+import "../design-system/components/gq-link.ts";
 import "../design-system/components/gq-message.ts";
 
 @customElement("gq-profiles")
 export class GqProfiles extends LitElement {
   static override styles = [
     base,
-    buttons,
     fields,
     cardText,
     css`
@@ -33,12 +34,11 @@ export class GqProfiles extends LitElement {
         gap: 10px;
         margin-bottom: 14px;
       }
-      .profile {
-        font: inherit;
-        cursor: pointer;
+      /* Picking a profile is an action, not a navigation (it switches who the
+         session plays as), so these stay buttons — dressed here. */
+      .profile::part(control) {
         display: flex;
         flex-direction: column;
-        align-items: center;
         gap: 6px;
         padding: 16px 10px;
         border: 1px solid var(--line);
@@ -51,14 +51,13 @@ export class GqProfiles extends LitElement {
           background 0.15s,
           border-color 0.15s;
       }
-      .profile:hover:not(:disabled) {
+      .profile:not([disabled]):hover::part(control) {
         background: var(--line);
         border-color: var(--accent);
         transform: translateY(-1px);
       }
-      .profile:disabled {
+      .profile[disabled]::part(control) {
         opacity: 0.6;
-        cursor: default;
       }
       .avatar {
         font-size: 26px;
@@ -125,9 +124,7 @@ export class GqProfiles extends LitElement {
         ${closable
           ? html`
               <h2 slot="head">Qui joue ?</h2>
-              <button slot="head" class="link" @click=${() => navigate(paths.menu)}>
-                ✕ Fermer
-              </button>
+              <gq-link slot="head" href=${paths.menu}>✕ Fermer</gq-link>
             `
           : html`<h2>${first ? "Bienvenue ! Créez votre premier profil" : "Qui joue ?"}</h2>`}
         <p>
@@ -138,9 +135,13 @@ export class GqProfiles extends LitElement {
         <div class="grid">
           ${profiles.map(
             (p) => html`
-              <button class="profile" ?disabled=${this.busy} @click=${() => void this.pick(p.id)}>
+              <gq-button
+                class="profile"
+                ?disabled=${this.busy}
+                @click=${() => void this.pick(p.id)}
+              >
                 <span class="avatar">👤</span><span class="name">${p.name}</span>
-              </button>
+              </gq-button>
             `,
           )}
         </div>
@@ -156,24 +157,23 @@ export class GqProfiles extends LitElement {
                   autocomplete="nickname"
                   autofocus
                 />
-                <button class="primary" type="submit" ?disabled=${this.busy}>
+                <gq-button variant="primary" type="submit" ?disabled=${this.busy}>
                   ${this.busy ? "…" : "Créer le profil"}
-                </button>
+                </gq-button>
               </form>
             `
           : nothing}
         ${this.error ? html`<gq-message>${this.error}</gq-message>` : nothing}
         ${first
           ? nothing
-          : html`<button
-              class="link"
+          : html`<gq-link
               @click=${() => {
                 this.adding = !this.adding;
                 this.error = null;
               }}
             >
               ${this.adding ? "Annuler" : "＋ Nouveau profil"}
-            </button>`}
+            </gq-link>`}
       </gq-card>
     `;
   }
