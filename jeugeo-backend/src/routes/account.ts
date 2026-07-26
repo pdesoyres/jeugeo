@@ -2,7 +2,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { claimEmail, deleteAccount, findAccountById } from "../accounts/accounts-repository.ts";
 import { buildSessionPayload, SessionResponseSchema } from "../auth/session-payload.ts";
-import { clearSession, readSession, writeSession } from "../auth/session.ts";
+import { authAt, clearSession, readSession, writeSession } from "../auth/session.ts";
 import {
   createProfile,
   deleteProfile,
@@ -68,8 +68,9 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       const profile = await createProfile(accountId, req.body.name).catch((err: unknown) => {
         throw signupConflict(err);
       });
-      // A brand-new profile takes over: you create it to play with it.
-      const state = writeSession(reply, { accountId, profileId: profile.id });
+      // A brand-new profile takes over: you create it to play with it. Switching
+      // profile is not an authentication, so `at` is carried over as it is.
+      const state = writeSession(reply, { accountId, profileId: profile.id, at: authAt(req) });
       return reply.code(201).send(await buildSessionPayload(reply, state));
     },
   );
@@ -87,7 +88,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       const accountId = req.accountId!;
       const profile = await findProfileForAccount(req.body.profileId, accountId);
       if (!profile) throw new ApiError(403, "no_such_profile", "Ce profil n'existe pas.");
-      const state = writeSession(reply, { accountId, profileId: profile.id });
+      const state = writeSession(reply, { accountId, profileId: profile.id, at: authAt(req) });
       return reply.send(await buildSessionPayload(reply, state));
     },
   );

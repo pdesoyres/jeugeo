@@ -55,8 +55,10 @@ export async function buildSessionPayload(
   const profiles = await listProfiles(account.id);
   let currentProfileId = profiles.some((p) => p.id === state.profileId) ? state.profileId : null;
   if (!currentProfileId && profiles.length === 1) currentProfileId = profiles[0]!.id;
+  // Carry `at` over untouched: this runs on every session probe, so refreshing it
+  // here would silently keep the step-up window open forever.
   if (currentProfileId !== state.profileId)
-    writeSession(reply, { accountId: account.id, profileId: currentProfileId });
+    writeSession(reply, { accountId: account.id, profileId: currentProfileId, at: state.at });
 
   return {
     account: { email: account.email, legacyLogin: account.legacyLogin },
