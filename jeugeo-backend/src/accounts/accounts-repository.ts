@@ -88,6 +88,31 @@ export async function claimEmail(id: string, email: string): Promise<void> {
   await db.update(accounts).set({ email, legacyLogin: null }).where(eq(accounts.id, id));
 }
 
+/**
+ * Link an external identity to a legacy account *and* let the provider's address
+ * finish its migration, in one transaction: a legacy account has no e-mail, so
+ * linking alone would leave it stuck on the "claim your e-mail" screen. If the
+ * address turns out to belong to someone else, the unique index rejects it and
+ * nothing is linked either.
+ */
+export async function linkIdentityAndClaimEmail(
+  accountId: string,
+  email: string,
+  identity: { provider: string; subject: string; label: string | null },
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.insert(authMethods).values({
+      accountId,
+      provider: identity.provider,
+      subject: identity.subject,
+      email,
+      label: identity.label,
+      lastUsedAt: new Date(),
+    });
+    await tx.update(accounts).set({ email, legacyLogin: null }).where(eq(accounts.id, accountId));
+  });
+}
+
 /** Delete an account; its profiles and their games cascade. */
 export async function deleteAccount(id: string): Promise<void> {
   await db.delete(accounts).where(eq(accounts.id, id));

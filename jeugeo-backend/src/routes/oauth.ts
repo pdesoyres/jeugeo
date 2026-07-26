@@ -3,13 +3,24 @@ import oauth2 from "@fastify/oauth2";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { createAccountWithIdentity, findAccountByEmail } from "../accounts/accounts-repository.ts";
-import { type FlowIntent, safeNext, setFlowCookie, takeFlowCookie } from "../auth/oauth-flow.ts";
+import {
+  createAccountWithIdentity,
+  findAccountByEmail,
+  findAccountById,
+  linkIdentityAndClaimEmail,
+} from "../accounts/accounts-repository.ts";
+import { type FlowState, safeNext, setFlowCookie, takeFlowCookie } from "../auth/oauth-flow.ts";
 import { type IdpProfile, PROVIDERS } from "../auth/oauth-profiles.ts";
 import { type IdpProvider, IDP_PROVIDERS, reconcileMethod } from "../auth/methods.ts";
-import { findMethod } from "../auth/methods-repository.ts";
+import { findMethod, insertMethod } from "../auth/methods-repository.ts";
 import { soleProfileId } from "../auth/session-payload.ts";
-import { COOKIE_PREFIX, isFreshAuth, readSession, startSession } from "../auth/session.ts";
+import {
+  COOKIE_PREFIX,
+  isFreshAuth,
+  readSession,
+  startSession,
+  touchAuth,
+} from "../auth/session.ts";
 import { config } from "../config.ts";
 import { ApiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
@@ -38,16 +49,25 @@ function digest(subject: string): string {
   return createHash("sha256").update(subject).digest("hex").slice(0, 8);
 }
 
+/** Add an outcome to a return path that may already carry a query string. */
+function withParam(path: string, key: string, value: string): string {
+  return `${path}${path.includes("?") ? "&" : "?"}${key}=${encodeURIComponent(value)}`;
+}
+
 /**
- * Where to send the browser when a flow fails. A login error must land on `/login`,
- * never on the flow's `next` (which is `/` for a login, where nothing reads the
- * query string). When the flow cookie is gone we no longer know the intent, so we
- * go by whether anyone is signed in.
+ * Where to send the browser when a flow fails.
+ *
+ * A login error lands on `/login` and never on the flow's `next` (which is `/` for
+ * a login, where nothing reads the query string). A link or reauth error goes back
+ * where it started — `/account`, but also `/account/email` for a legacy account
+ * finishing its migration, which would lose the message if sent to `/account`.
+ * With no flow cookie left we no longer know the intent, so we go by whether
+ * anyone is signed in.
  */
-function errorTarget(req: FastifyRequest, intent: FlowIntent | null, code: string): string {
-  const screen =
-    intent === "login" || (intent === null && !readSession(req)) ? "/login" : "/account";
-  return `${screen}?authError=${code}`;
+function errorTarget(req: FastifyRequest, flow: FlowState | null, code: string): string {
+  if (flow && flow.i !== "login") return withParam(flow.n, "authError", code);
+  if (flow || !readSession(req)) return `/login?authError=${code}`;
+  return `/account?authError=${code}`;
 }
 
 /** Every answer of these routes is a redirect, and none of them may be cached. */
@@ -165,7 +185,7 @@ export const oauthRoutes: FastifyPluginAsyncZod = async (app) => {
 
         const fail = (code: string) => {
           log.info({ provider, intent: flow?.i ?? null, code }, "OAuth flow failed");
-          return redirect(reply, errorTarget(req, flow?.i ?? null, code));
+          return redirect(reply, errorTarget(req, flow, code));
         };
 
         if (!flow) return fail("oauth_flow_expired");
@@ -232,7 +252,70 @@ export const oauthRoutes: FastifyPluginAsyncZod = async (app) => {
           return redirect(reply, "/profiles");
         }
 
-        return fail("oauth_failed");
+        // Both remaining intents act on the account the flow was started for, and
+        // only that one: someone may have signed out, or signed in as someone else,
+        // in another tab while the consent screen was open.
+        const session = readSession(req);
+        if (!session || session.accountId !== flow.a) return fail("session_changed");
+
+        if (flow.i === "reauth") {
+          // Prove you still own an identity *already* linked to this account. It
+          // creates nothing, links nothing and claims nothing.
+          if (!method || method.accountId !== session.accountId) return fail("wrong_identity");
+          touchAuth(req, reply);
+          log.info({ provider, account: session.accountId }, "Re-authenticated through an IdP");
+          return redirect(reply, flow.n);
+        }
+
+        // flow.i === "link": attach this identity to the signed-in account.
+        // Belt and braces — /start already refused a stale session, and the flow
+        // cookie's 10 minutes are shorter than the freshness window, so this can't
+        // fire spuriously.
+        if (!isFreshAuth(req)) return fail("reauth_required");
+
+        if (method) {
+          // Already linked here: harmless, so say so and move on. Linked elsewhere:
+          // an identity belongs to one account and is never moved or merged.
+          if (method.accountId === session.accountId)
+            return redirect(reply, withParam(flow.n, "linked", "already"));
+          return fail("identity_taken");
+        }
+
+        const account = await findAccountById(session.accountId);
+        if (!account) return fail("session_changed");
+
+        try {
+          if (account.email) {
+            // The IdP's address may well differ from the account's, and that is
+            // fine: `accounts.email` is the account's key and this never touches it.
+            await insertMethod({
+              accountId: account.id,
+              provider,
+              subject: profile.subject,
+              email: profile.email,
+              label: profile.label,
+              lastUsedAt: new Date(),
+            });
+          } else {
+            // A legacy account: one click both links the identity and finishes the
+            // e-mail migration it was stuck on.
+            if (await findAccountByEmail(profile.email)) return fail("email_taken");
+            await linkIdentityAndClaimEmail(account.id, profile.email, {
+              provider,
+              subject: profile.subject,
+              label: profile.label,
+            });
+          }
+        } catch (err: unknown) {
+          const mapped = signupConflict(err);
+          if (mapped instanceof ApiError) return fail(mapped.code);
+          throw err;
+        }
+
+        log.info({ provider, account: account.id }, "Auth method linked");
+        // Deliberately no touchAuth: the step-up window must be opened by a method
+        // already on the account, and /start had already gated this operation.
+        return redirect(reply, withParam(flow.n, "linked", provider));
       },
     );
   }

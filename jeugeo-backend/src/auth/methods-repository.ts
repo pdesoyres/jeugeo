@@ -49,6 +49,7 @@ export interface NewMethod {
   secret?: string | null;
   email?: string | null;
   label?: string | null;
+  lastUsedAt?: Date | null;
 }
 
 /**
