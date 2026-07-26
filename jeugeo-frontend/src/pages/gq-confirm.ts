@@ -1,8 +1,9 @@
 // "Confirmez votre identité" — the step-up screen. Sensitive operations (linking or
-// removing a sign-in method, changing the password, deleting the account) need a
+// removing a sign-in method, setting a first password, deleting the account) need a
 // recent authentication; when it has gone stale the API answers 403 reauth_required
 // and the account screen routes here, as does the backend itself when a link flow
-// starts (a navigation can't intercept a 403).
+// starts (a navigation can't intercept a 403). Changing a password is the one that
+// never lands here: asking for the current one is this screen, inside that form.
 //
 // Two ways to confirm, offered only when the account actually has them: the
 // password, or a round-trip through an IdP already linked. `pending=link:<provider>`

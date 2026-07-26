@@ -112,18 +112,27 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   // --- Sign-in methods -----------------------------------------------------
   // A password and an external identity (Google, GitHub) are the same kind of
   // thing here: a way of proving you own the account. You can hold several, and
-  // you can drop any of them but the last. Every mutation demands a recent
-  // authentication, so a stranger on an unlocked device can't take an account over.
+  // you can drop any of them but the last. Every mutation demands a proof that the
+  // hands on the keyboard own the account, so a stranger on an unlocked device
+  // can't take it over — a recent authentication, or, where there is one to ask
+  // for, the current password (see the PUT below).
 
-  /** The whole picture, answered by every route below so one round-trip suffices. */
-  async function methodsPayload(req: FastifyRequest): Promise<AuthMethodsPayload> {
+  /**
+   * The whole picture, answered by every route below so one round-trip suffices.
+   * `fresh` is read from the request, so a route that *just* authenticated (the
+   * cookie it set is not in `req`) says so by passing it.
+   */
+  async function methodsPayload(
+    req: FastifyRequest,
+    fresh: boolean = isFreshAuth(req),
+  ): Promise<AuthMethodsPayload> {
     const accountId = req.accountId!;
     const methods = await listAuthMethods(accountId);
     const linked = new Set(methods.map((m) => m.provider));
     return {
       methods,
       canRemove: methods.length > 1,
-      fresh: isFreshAuth(req),
+      fresh,
       // Configured but not linked yet: the unique index on (account_id, provider)
       // allows a single method per provider per account.
       linkable: enabledProviders().filter((p) => !linked.has(p)),
@@ -152,7 +161,9 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   // Give a password to an account that has none (one created through an IdP), so
-  // it can also sign in the plain way.
+  // it can also sign in the plain way. There is no current password to ask for —
+  // that is the whole point of this route — so freshness is the only proof
+  // available, and it is demanded.
   app.post(
     "/account/password",
     {
@@ -171,8 +182,15 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
-  // Change it. Freshness alone would let a passer-by on an unlocked device lock the
-  // owner out, so the current password is required too.
+  // Change it. The only route here that asks for no step-up, because it carries its
+  // own: the current password is the very proof `/account/reauth` asks for, so
+  // demanding freshness on top would send someone to type the same secret twice. It
+  // is the current password that keeps a passer-by on an unlocked device from locking
+  // the owner out — and it protects the change even when the window *is* open, which
+  // freshness alone never did.
+  //
+  // Which is also why it opens that window: typing the password is authenticating,
+  // exactly as `/account/reauth` is, and the cookie says when that last happened.
   app.put(
     "/account/password",
     {
@@ -182,14 +200,14 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (req, reply) => {
-      requireFreshAuth(req);
       const accountId = req.accountId!;
       const method = await findPasswordMethod(accountId);
       if (!(await verifyPasswordOrDecoy(req.body.current, method?.secret)))
         throw apiError("invalid_password", "The current password is incorrect.");
       await upsertPasswordMethod(accountId, await hashPassword(req.body.password));
+      touchAuth(req, reply);
       log.info({ account: accountId }, "Password changed");
-      return reply.send(await methodsPayload(req));
+      return reply.send(await methodsPayload(req, true));
     },
   );
 

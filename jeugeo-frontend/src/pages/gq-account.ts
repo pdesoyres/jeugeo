@@ -5,7 +5,8 @@
 //
 // Signing out is deliberately absent: it lives in the header's profile menu.
 //
-// Every mutation in the "Connexions" tab needs a recent authentication. A 403
+// Every mutation in the "Connexions" tab needs a recent authentication — bar the
+// password change, which asks for the current password and so carries its own. A 403
 // reauth_required is not an error to show: it means "go confirm, then come
 // back", so it routes to <gq-confirm>.
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";

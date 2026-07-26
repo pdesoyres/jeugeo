@@ -136,10 +136,19 @@ keeping in mind:
   (`identity_taken`): identities are never moved between accounts.
 - **Step-up ("sudo").** `at` in the session cookie is when the account last
   authenticated. Past `AUTH_REAUTH_MAX_AGE_S`, anything sensitive (linking or
-  removing a method, changing the password, deleting the account) answers
+  removing a method, setting a first password, deleting the account) answers
   `403 reauth_required` and the client routes to `/account/confirm`. Cookies
   issued before this existed read as `at: 0` — stale, never signed out. Anything
   that rewrites the cookie without authenticating must carry `at` over.
+  **`PUT /account/password` is the exception, and the reason the rule exists.**
+  What a step-up buys is the proof that the hands on the keyboard own the account,
+  and that form already asks for the current password — the very secret
+  `/account/reauth` would ask for, on the screen one is already looking at. Demanding
+  both would be typing it twice, and freshness would add nothing: the current password
+  guards the change even while the window is open, which freshness never did. Being an
+  authentication, it reopens that window (`touchAuth`) exactly as `/account/reauth`
+  does. Setting a _first_ password has no current one to ask for, so that one is a
+  step-up like the rest.
 - An IdP must declare the e-mail **verified**, or the flow fails with
   `idp_email_missing`: that address is about to become an account key. Our own
   sign-up proves it with an activation link instead — see **Proving the e-mail**
