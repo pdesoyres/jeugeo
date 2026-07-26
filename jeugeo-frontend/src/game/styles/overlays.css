@@ -289,7 +289,6 @@ button.danger-btn:hover {
 }
 /* On a full page the lists grow with the page (which scrolls) rather than
    scrolling inside a fixed-height box. */
-.page .rank-list,
 .page .method-list {
   max-height: none;
   overflow: visible;
@@ -447,7 +446,8 @@ button.oauth:hover {
    emoji for actions, not for brands), but a provider can be told apart here without
    touching the components. */
 
-/* stats */
+/* stats — the mode filter is still here because <gq-stats> is still a light-DOM
+   screen; the leaderboard's copy left with it. */
 .filter-row {
   display: flex;
   align-items: center;
@@ -537,141 +537,6 @@ select.filter {
   text-align: center;
   color: var(--muted);
   padding: 30px 0;
-}
-
-/* leaderboard screen */
-.rank-note {
-  color: var(--muted);
-  font-size: 12px;
-  margin: 0 0 12px;
-}
-.rank-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 360px;
-  overflow: auto;
-}
-.rank-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 11px 14px;
-  border-radius: 12px;
-  background: var(--panel-2);
-  border: 1px solid transparent;
-}
-.rank-row.me {
-  border-color: var(--accent);
-  background: #173b44;
-}
-.rank-row .rank {
-  width: 30px;
-  text-align: center;
-  font-family: var(--mono);
-  font-weight: 700;
-  font-size: 16px;
-  color: var(--muted);
-}
-.rank-row .rname {
-  flex: 1;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rank-row .rgames {
-  color: var(--muted);
-  font-size: 12px;
-}
-.rank-row .rscore {
-  font-family: var(--mono);
-  font-weight: 700;
-  font-size: 18px;
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-}
-
-/* options screen */
-.opt-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 14px 4px;
-  border-bottom: 1px solid var(--line);
-}
-.opt-row:last-of-type {
-  border-bottom: none;
-}
-.opt-label b {
-  display: block;
-  font-size: 15px;
-}
-.opt-label small {
-  color: var(--muted);
-  font-size: 12px;
-}
-.segmented {
-  display: flex;
-  gap: 4px;
-  background: var(--field);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 3px;
-}
-.segmented button {
-  font: inherit;
-  cursor: pointer;
-  border: none;
-  background: none;
-  color: var(--text);
-  width: 34px;
-  height: 30px;
-  border-radius: 7px;
-  font-weight: 600;
-}
-.segmented button.sel {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.switch {
-  position: relative;
-  width: 48px;
-  height: 27px;
-  flex: none;
-}
-.switch input {
-  opacity: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  cursor: pointer;
-}
-.switch span {
-  position: absolute;
-  inset: 0;
-  background: var(--line);
-  border-radius: 999px;
-  transition: background 0.15s;
-  pointer-events: none;
-}
-.switch span::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 21px;
-  height: 21px;
-  background: var(--text);
-  border-radius: 50%;
-  transition: transform 0.15s;
-}
-.switch input:checked + span {
-  background: var(--accent);
-}
-.switch input:checked + span::after {
-  transform: translateX(21px);
 }
 
 /* The start gate + countdown is the <gq-gate> component; its styles live in that

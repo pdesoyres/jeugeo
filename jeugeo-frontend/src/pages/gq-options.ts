@@ -1,13 +1,43 @@
 // Game options: attempts per zone, and whether played zones stay locked. They
 // belong to the profile playing (not to the account), so everyone in a family can
 // pick their own difficulty; saved via the API.
-import { html } from "lit";
+import { css, html, LitElement } from "lit";
 import { customElement } from "lit/decorators.js";
+import { base } from "../design-system/styles/base.ts";
 import { currentProfileName, getOptions, setOptions } from "../game/core/session.ts";
-import { GqScreen } from "../game/components/gq-screen.ts";
+import "../design-system/components/gq-segmented.ts";
+import "../design-system/components/gq-toggle.ts";
+import "./components/gq-page.ts";
+
+const ATTEMPTS = [1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: String(n) }));
 
 @customElement("gq-options")
-export class GqOptions extends GqScreen {
+export class GqOptions extends LitElement {
+  static override styles = [
+    base,
+    css`
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 14px 4px;
+        border-bottom: 1px solid var(--line);
+      }
+      .row:last-of-type {
+        border-bottom: none;
+      }
+      .label b {
+        display: block;
+        font-size: 15px;
+      }
+      .label small {
+        color: var(--muted);
+        font-size: 12px;
+      }
+    `,
+  ];
+
   private async setAttempts(n: number): Promise<void> {
     await setOptions(n, getOptions().lockSolved);
     this.requestUpdate();
@@ -21,41 +51,33 @@ export class GqOptions extends GqScreen {
   override render() {
     const o = getOptions();
     return html`
-      <div class="page">
-        <div class="page-inner">
-          <h2 class="page-title">⚙️ Options</h2>
-          <p class="page-sub">Réglages du profil <b>${currentProfileName() ?? ""}</b></p>
-          <div class="opt-row">
-            <div class="opt-label">
-              <b>Nombre d'essais</b><small>Tentatives autorisées par pays</small>
-            </div>
-            <div class="segmented">
-              ${[1, 2, 3, 4, 5].map(
-                (n) =>
-                  html`<button
-                    class=${n === o.attempts ? "sel" : ""}
-                    @click=${() => void this.setAttempts(n)}
-                  >
-                    ${n}
-                  </button>`,
-              )}
-            </div>
+      <gq-page
+        heading="⚙️ Options"
+        .sub=${html`Réglages du profil <b>${currentProfileName() ?? ""}</b>`}
+      >
+        <div class="row">
+          <div class="label">
+            <b>Nombre d'essais</b><small>Tentatives autorisées par pays</small>
           </div>
-          <div class="opt-row">
-            <div class="opt-label">
-              <b>Verrouiller les pays joués</b>
-              <small>Les pays trouvés ou ratés restent marqués et non cliquables ensuite</small>
-            </div>
-            <label class="switch">
-              <input
-                type="checkbox"
-                ?checked=${o.lockSolved}
-                @change=${(e: Event) => void this.setLock((e.target as HTMLInputElement).checked)}
-              /><span></span>
-            </label>
-          </div>
+          <gq-segmented
+            label="Nombre d'essais"
+            .segments=${ATTEMPTS}
+            value=${String(o.attempts)}
+            @select=${(e: CustomEvent<string>) => void this.setAttempts(Number(e.detail))}
+          ></gq-segmented>
         </div>
-      </div>
+        <div class="row">
+          <div class="label">
+            <b>Verrouiller les pays joués</b>
+            <small>Les pays trouvés ou ratés restent marqués et non cliquables ensuite</small>
+          </div>
+          <gq-toggle
+            label="Verrouiller les pays joués"
+            ?checked=${o.lockSolved}
+            @change=${(e: CustomEvent<boolean>) => void this.setLock(e.detail)}
+          ></gq-toggle>
+        </div>
+      </gq-page>
     `;
   }
 }
