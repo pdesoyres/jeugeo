@@ -1,5 +1,5 @@
 // Game bootstrap: register the components and wire the global interactions
-// (nav → routes, start gate, Escape, resize, the "F" fireworks shortcut). Data
+// (nav → routes, start gate, Escape, resize). Data
 // loading and screen routing are owned by <gq-app>; imported once from main.ts.
 import "./components/gq-hud.ts"; // registers <gq-hud>
 import "./components/gq-toolbar.ts"; // registers <gq-toolbar>
@@ -7,9 +7,8 @@ import "./components/gq-prompt.ts"; // registers <gq-prompt> (live question card
 import "./components/gq-recap.ts"; // registers <gq-recap> (end-of-game recap)
 import "./components/gq-gate.ts"; // registers <gq-gate> (start gate + countdown)
 import "./components/gq-app.ts"; // registers <gq-app> (+ the screen components)
-import { playFanfare } from "./lib/audio.ts";
 import { ctx } from "./core/context.ts";
-import { fxResize, launchFireworks } from "./lib/fx.ts";
+import { fxResize } from "./lib/fx.ts";
 import { renderPlayerChip } from "./engine/ui.ts";
 import { drawMap, placeCapital } from "./engine/map.ts";
 import { drawPlaceMap } from "./engine/place.ts";
@@ -66,17 +65,6 @@ window.addEventListener("resize", () => {
     // Capitals mode: the redraw wiped the placed capitals — restore them.
     if (s.kind === "capital") s.placedCaps?.forEach(placeCapital);
   }
-});
-
-// Press "F" to fire the grand finale fireworks at any time (skips when typing).
-window.addEventListener("keydown", (e) => {
-  if (e.key !== "f" && e.key !== "F") return;
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
-  const t = e.target as HTMLElement | null;
-  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  launchFireworks();
-  playFanfare(true);
 });
 
 // ---------- celebrations canvas sizing ----------
