@@ -21,14 +21,9 @@ export class GqProfiles extends LitElement {
     fields,
     cardText,
     css`
-      /* The title shares its line with the way out, when there is one. */
-      .head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 14px;
-      }
-      .head h2 {
+      /* Sharing its line with the way out, the title gives up the space it takes
+         when it stands alone (the card lays the row itself out). */
+      h2[slot="head"] {
         margin: 0;
         font-size: 22px;
       }
@@ -128,10 +123,12 @@ export class GqProfiles extends LitElement {
     return html`
       <gq-card>
         ${closable
-          ? html`<div class="head">
-              <h2>Qui joue ?</h2>
-              <button class="link" @click=${() => navigate(paths.menu)}>✕ Fermer</button>
-            </div>`
+          ? html`
+              <h2 slot="head">Qui joue ?</h2>
+              <button slot="head" class="link" @click=${() => navigate(paths.menu)}>
+                ✕ Fermer
+              </button>
+            `
           : html`<h2>${first ? "Bienvenue ! Créez votre premier profil" : "Qui joue ?"}</h2>`}
         <p>
           ${first

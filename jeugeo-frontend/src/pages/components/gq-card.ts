@@ -6,8 +6,19 @@
 // screen dismisses. It owns its chrome; the content it holds belongs to the
 // screen that wrote it, down to the typography — hence `cardText` below, which
 // those screens include in their own styles.
+//
+// A screen whose heading shares its line with an action puts both in the `head`
+// slot:
+//
+//   <gq-card>
+//     <h2 slot="head">Qui joue ?</h2>
+//     <button slot="head" class="link">✕ Fermer</button>
+//     …
+//
+// The card lays that row out; what the two ends look like stays the screen's
+// business, same as everything else it slots in.
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 
 /** A card's heading, lead paragraph and footnote, as its screen writes them. */
 export const cardText = css`
@@ -54,10 +65,31 @@ export class GqCard extends LitElement {
     :host([wide]) {
       width: min(760px, 94vw);
     }
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .head[hidden] {
+      display: none;
+    }
   `;
 
+  /** Whether anything was slotted into `head` — an empty row still takes space. */
+  @state() private hasHead = false;
+
+  private onHeadSlot(e: Event): void {
+    this.hasHead = (e.target as HTMLSlotElement).assignedElements().length > 0;
+  }
+
   override render() {
-    return html`<slot></slot>`;
+    return html`
+      <div class="head" ?hidden=${!this.hasHead}>
+        <slot name="head" @slotchange=${(e: Event) => this.onHeadSlot(e)}></slot>
+      </div>
+      <slot></slot>
+    `;
   }
 }
 
