@@ -28,6 +28,7 @@ import {
   takeUrlOutcome,
 } from "../core/errors.ts";
 import { MIN_PASSWORD, passwordError, profileNameError } from "../core/validation.ts";
+import { toast } from "../design-system/components/gq-toast.ts";
 import { emit } from "../lib/dom.ts";
 import { navigate, paths } from "../core/router.ts";
 import {
@@ -448,8 +449,11 @@ export class GqAccount extends LitElement {
         PASSWORD_FIELDS,
       )
     ) {
+      // Toasted rather than shown as a notice on the page: the form the click came
+      // from closes on success, so there is nothing left where the eye was — and
+      // the panel underneath looks exactly as it did before.
       this.passwordForm = null;
-      this.notice = setting ? "Mot de passe défini." : "Mot de passe modifié.";
+      toast(setting ? "Mot de passe défini." : "Mot de passe modifié.", "notice");
     }
   }
 
