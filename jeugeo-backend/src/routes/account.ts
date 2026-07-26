@@ -232,7 +232,11 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       const accountId = req.accountId!;
       const method = await findPasswordMethod(accountId);
       if (!(await verifyPasswordOrDecoy(req.body.current, method?.secret)))
-        throw new ApiError(401, "invalid_credentials", "Mot de passe actuel incorrect.");
+        throw new ApiError(
+          401,
+          "invalid_credentials",
+          "Mot de passe actuel incorrect : le mot de passe n'a pas été changé.",
+        );
       await upsertPasswordMethod(accountId, await hashPassword(req.body.password));
       log.info({ account: accountId }, "Password changed");
       return reply.send(await methodsPayload(req));

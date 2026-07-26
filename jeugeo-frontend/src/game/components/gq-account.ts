@@ -36,6 +36,10 @@ import { GqScreen } from "./gq-screen.ts";
 /** Human date for the "added on …" line. */
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" });
 
+/** Same wording as the API's `invalid_credentials` on PUT /account/password. */
+const WRONG_CURRENT_PASSWORD =
+  "Mot de passe actuel incorrect : le mot de passe n'a pas été changé.";
+
 @customElement("gq-account")
 export class GqAccount extends GqScreen {
   /** Id of the profile being renamed inline, or null. */
@@ -117,16 +121,26 @@ export class GqAccount extends GqScreen {
     const form = e.target as HTMLFormElement;
     const field = (name: string): string =>
       (form.elements.namedItem(name) as HTMLInputElement | null)?.value ?? "";
-    const password = field("password");
-    if (password.length < 6) return void (this.error = "Mot de passe : 6 caractères minimum.");
     const setting = this.passwordForm === "set";
+    const current = field("current");
+    // Under 6 characters the server would only answer "Requête invalide." — and no
+    // password that short exists anyway, so name the real problem here.
+    if (!setting && current.length < 6)
+      return void (this.error = current
+        ? WRONG_CURRENT_PASSWORD
+        : "Saisissez votre mot de passe actuel.");
+    const password = field("password");
+    if (password.length < 6)
+      return void (this.error = "Nouveau mot de passe : 6 caractères minimum.");
+    if (field("confirm") !== password)
+      return void (this.error = "Les deux nouveaux mots de passe ne correspondent pas.");
 
     this.notice = null;
     if (
       await this.run(async () => {
         this.auth = setting
           ? await apiSetPassword(password)
-          : await apiChangePassword(field("current"), password);
+          : await apiChangePassword(current, password);
       })
     ) {
       this.passwordForm = null;
@@ -174,6 +188,13 @@ export class GqAccount extends GqScreen {
           placeholder="Nouveau mot de passe (6 caractères minimum)"
           autocomplete="new-password"
           ?autofocus=${setting}
+        />
+        <input
+          name="confirm"
+          type="password"
+          maxlength="200"
+          placeholder="Confirmer le nouveau mot de passe"
+          autocomplete="new-password"
         />
         <button class="primary" type="submit">
           ${setting ? "Définir le mot de passe" : "Changer le mot de passe"}
