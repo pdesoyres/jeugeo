@@ -240,10 +240,10 @@ export function drawMap(feats: Zone[], continentKey: string): void {
   const playSet = new Set(feats); // sovereign continent countries
   // Main-map context = everything not playable AND not pulled into an inset region.
   let outside = (ctx.allFeatures ?? []).filter((f) => !playSet.has(f) && !insetOf(f));
-  if (mode && !labelled) {
-    const cover = mode.cover ?? "France";
-    outside = outside.filter((f) => f.properties.NAME !== cover); // sub-national modes: the regions/states cover the country blob
-  }
+  // Sub-national modes hide the country blob their own zones cover. Every other
+  // mode declares no `cover`: the land is the reference the player reads the
+  // water, the rivers or the flags against, so all of it stays on the map.
+  if (mode?.cover) outside = outside.filter((f) => f.properties.NAME !== mode.cover);
   if (seaMode) {
     // Paint the map's own rectangle as water, leaving the letterbox bands around
     // it showing the svg's hatching — nothing out there is clickable.

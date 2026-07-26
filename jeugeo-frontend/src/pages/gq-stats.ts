@@ -1,13 +1,17 @@
-// Per-user statistics for a mode (or "all" — cross-mode efficiency). Fetches the
-// user's games from the API; the mode comes from the URL (/stats/:mode) and the
-// filter deep-links to a new URL.
+// Per-user statistics for a mode, for a whole group of modes, or for everything
+// played ("all"). Fetches the user's games from the API; what to narrow to comes
+// from the URL (/stats/capitales/europe, /stats/capitales, /stats/all) and the
+// filter deep-links to a new one.
+//
+// Narrowing happens here rather than server-side: the page has every game of the
+// profile in hand, and a group is nothing more than a prefix of a mode key.
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
 import { apiListGames } from "../core/api.ts";
 import { toastError } from "../core/errors.ts";
 import { BASE_POINTS } from "../game/core/constants.ts";
-import { continentLabel } from "../game/data/modes.ts";
+import { modeLabel, scopeOf } from "../game/data/modes.ts";
 import { navigate, paths } from "../core/router.ts";
 import { currentProfileName } from "../core/session.ts";
 import type { Game } from "../core/types.ts";
@@ -127,11 +131,17 @@ export class GqStats extends LitElement {
     if (this.games === null)
       return this.page(html`<gq-message kind="empty">Chargement…</gq-message>`);
 
-    const games = this.games.filter((gm) => filter === "all" || gm.continent === filter);
+    // "all" keeps everything; a mode key keeps itself; a group key keeps the
+    // modes under it — which, mode keys being hierarchical, is a prefix test.
+    const games = this.games.filter(
+      (gm) => filter === "all" || gm.continent === filter || gm.continent.startsWith(filter + "/"),
+    );
     const n = games.length;
-    // Across modes the max score differs, so raw points aren't comparable: the
-    // "all" view switches to efficiency (% of the max), comparable everywhere.
-    const cross = filter === "all";
+    // Across modes the max score differs, so raw points aren't comparable: any
+    // view spanning several modes — "all", or a whole group — switches to
+    // efficiency (% of the max), which is comparable everywhere. Only a mode key
+    // (the one with a slash in it) stands for a single mode.
+    const cross = !filter.includes("/");
     const pctOf = (gm: Game): number =>
       gm.total ? (100 * gm.score) / (gm.total * BASE_POINTS) : 0;
     const metric = (gm: Game): number => (cross ? pctOf(gm) : gm.score);
@@ -154,8 +164,7 @@ export class GqStats extends LitElement {
     const body =
       n === 0
         ? html`<gq-message kind="empty">
-            Aucune partie enregistrée${filter !== "all" ? " pour ce mode" : ""}.<br />Lancez une
-            partie !
+            Aucune partie enregistrée${scopeOf(filter)}.<br />Lancez une partie !
           </gq-message>`
         : html`
             <div class="grid">
@@ -183,7 +192,7 @@ export class GqStats extends LitElement {
                 });
                 return html`<div class="bar" style="height:${Math.max(3, Math.round(h))}%">
                   <span class="tip"
-                    >${Math.round(pctOf(gm))}% · ${gm.score} pts · ${continentLabel(gm.continent)} ·
+                    >${Math.round(pctOf(gm))}% · ${gm.score} pts · ${modeLabel(gm.continent)} ·
                     ${d}</span
                   >
                 </div>`;

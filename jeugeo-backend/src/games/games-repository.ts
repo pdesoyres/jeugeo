@@ -61,31 +61,42 @@ export async function listGamesByProfile(profileId: string): Promise<GameDto[]> 
 
 export interface LeaderboardEntry {
   name: string; // the profile's name — unique across the base
-  value: number; // raw best score per mode, or best efficiency (%) for "all"
+  value: number; // raw best score for one mode, best efficiency (%) otherwise
   games: number;
 }
 
 /**
- * Ranking across all profiles. Per mode: best raw score. "all": best efficiency
- * (% of each mode's max), so different modes stay comparable.
+ * Mode keys are hierarchical — `<groupe>/<mode>`, e.g. `capitales/europe`. A key
+ * with a slash names one mode; a key without one names a *group*, and stands for
+ * every mode under it. That is the whole convention, and it is why nothing here
+ * needs to know the catalogue: a group is a prefix.
+ */
+const isOneMode = (mode: string): boolean => mode.includes("/");
+
+/**
+ * Ranking across all profiles. On a single mode: best raw score. On anything
+ * wider — a group, or "all" — best efficiency (% of each mode's max), since a
+ * 45-country continent and a 13-region France do not put the same score within
+ * reach.
  */
 export async function leaderboard(mode: string): Promise<LeaderboardEntry[]> {
-  const rows =
-    mode === "all"
-      ? await db.execute(sql`
-          select p.name as name,
-                 (max(g.score::float / nullif(g.total, 0) / 1000) * 100) as value,
-                 count(g.id)::int as games
-          from ${games} g join ${profiles} p on p.id = g.profile_id
-          group by p.id, p.name
-          order by value desc
-          limit 100`)
-      : await db.execute(sql`
+  const efficiency = sql`(max(g.score::float / nullif(g.total, 0) / 1000) * 100)`;
+  const rows = isOneMode(mode)
+    ? await db.execute(sql`
           select p.name as name,
                  max(g.score)::int as value,
                  count(g.id)::int as games
           from ${games} g join ${profiles} p on p.id = g.profile_id
           where g.mode = ${mode}
+          group by p.id, p.name
+          order by value desc
+          limit 100`)
+    : await db.execute(sql`
+          select p.name as name,
+                 ${efficiency} as value,
+                 count(g.id)::int as games
+          from ${games} g join ${profiles} p on p.id = g.profile_id
+          ${mode === "all" ? sql`` : sql`where g.mode like ${mode + "/%"}`}
           group by p.id, p.name
           order by value desc
           limit 100`);

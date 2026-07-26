@@ -1,0 +1,14 @@
+-- Games played on modes that no longer exist. `0004` renamed every key the game
+-- actually had onto the hierarchical `<groupe>/<mode>` form, so after it a key
+-- with no slash in it cannot name a live mode: it is a leftover from a naming
+-- scheme that predates the catalogue (here `sea-europe` and `sea-monde`, from an
+-- iteration of the seas modes dropped long before `mers/monde`).
+--
+-- They are not harmless. Such a game shows on no leaderboard and under no filter,
+-- yet it still weighs on the cross-mode efficiency ranking — a score set on data
+-- nobody can play against any more. Deleting is the only honest end for them; the
+-- alternative, folding them into a live mode, would credit that mode's records
+-- with a game never played on it.
+--
+-- Hand-written: nothing in the schema changed, and drizzle-kit only generates DDL.
+DELETE FROM "games" WHERE "mode" NOT LIKE '%/%';

@@ -52,7 +52,7 @@ export function startGame(modeKey: string): void {
   // "Place the city" modes use a France backdrop (the regions geojson) and a
   // completely different turn loop — branch out before the click-the-shape setup.
   if (MODES[modeKey] && MODES[modeKey].kind === "place") {
-    getModeFeatures("fr-regions", (basemap) => {
+    getModeFeatures("frontieres/france-regions", (basemap) => {
       if (my !== ctx.runToken || !basemap) return;
       void setupPlaceGame(modeKey, basemap);
     });

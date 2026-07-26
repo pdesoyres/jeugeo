@@ -22,9 +22,14 @@ export const paths = {
   /** "Qui joue ?" — the profile picker. */
   profiles: "/profiles",
   options: "/options",
-  stats: (mode = "all"): string => `/stats/${encodeURIComponent(mode)}`,
-  leaderboard: (mode = "all"): string => `/leaderboard/${encodeURIComponent(mode)}`,
-  play: (mode: string): string => `/play/${encodeURIComponent(mode)}`,
+  // Mode keys are hierarchical (`capitales/europe`) and made of URL-safe slugs, so
+  // they go into a path as they are — two segments, nothing to encode. A key with
+  // no slash names a *group*, and these three URLs all accept one: the whole group
+  // of modes, rather than one of them (see game/data/modes.ts).
+  stats: (mode = "all"): string => `/stats/${mode}`,
+  leaderboard: (mode = "all"): string => `/leaderboard/${mode}`,
+  /** A mode plays it; a group key opens the menu narrowed to that group's card. */
+  play: (mode: string): string => `/play/${mode}`,
 };
 
 let router: Router | null = null;

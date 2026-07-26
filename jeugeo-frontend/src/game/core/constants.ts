@@ -78,7 +78,7 @@ export const CONTINENT_BBOX: Record<string, BBox> = {
 // Dense clusters pulled out of the main map into their own larger-scale panel.
 // `region` = lon/lat box selecting members by centroid; `view` = box to frame in the panel.
 export const INSETS: Record<string, Inset[]> = {
-  "us-etats": [
+  "frontieres/etats-unis": [
     {
       title: "Hawaï",
       region: [
@@ -115,7 +115,7 @@ export const INSETS: Record<string, Inset[]> = {
       ],
     },
   ],
-  "fr-departements": [
+  "frontieres/france-departements": [
     {
       title: "Île-de-France",
       region: [

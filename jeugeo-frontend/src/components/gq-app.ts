@@ -17,6 +17,7 @@ import { css, html, LitElement } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
 import { loadWorldData } from "../game/data/data.ts";
+import { MODES, modeGroup } from "../game/data/modes.ts";
 import { paths, navigate, reloadRoute, setRouter } from "../core/router.ts";
 import {
   currentProfile,
@@ -55,6 +56,15 @@ import "../pages/gq-play.ts";
  * to play as.
  */
 type Stage = "login" | "email" | "profile" | "ok";
+
+/**
+ * The mode key a route's parameters spell out. A key is `<groupe>/<mode>`, and
+ * the URL carries it as the two path segments of the same name — one of which
+ * may be missing, which is how a group names itself.
+ */
+function modeKey(params: { group?: string; mode?: string }): string {
+  return [params.group, params.mode].filter(Boolean).join("/");
+}
 
 @customElement("gq-app")
 export class GqApp extends LitElement {
@@ -236,15 +246,23 @@ export class GqApp extends LitElement {
       enter: this.overlayEnter("options"),
       render: () => html`<gq-options></gq-options>`,
     },
+    // Stats and leaderboard both take a mode key, and a mode key is two path
+    // segments (`capitales/europe`) — or one, naming the whole group. The
+    // two-segment route comes first: URLPattern matches in the order listed.
     {
       path: "/stats",
       enter: this.overlayEnter("stats"),
       render: () => html`<gq-stats mode="all"></gq-stats>`,
     },
     {
-      path: "/stats/:mode",
+      path: "/stats/:group/:mode",
       enter: this.overlayEnter("stats"),
-      render: ({ mode }) => html`<gq-stats .mode=${decodeURIComponent(mode ?? "all")}></gq-stats>`,
+      render: (p) => html`<gq-stats .mode=${modeKey(p)}></gq-stats>`,
+    },
+    {
+      path: "/stats/:group",
+      enter: this.overlayEnter("stats"),
+      render: (p) => html`<gq-stats .mode=${modeKey(p)}></gq-stats>`,
     },
     {
       path: "/leaderboard",
@@ -252,21 +270,37 @@ export class GqApp extends LitElement {
       render: () => html`<gq-leaderboard mode="all"></gq-leaderboard>`,
     },
     {
-      path: "/leaderboard/:mode",
+      path: "/leaderboard/:group/:mode",
       enter: this.overlayEnter("rank"),
-      render: ({ mode }) =>
-        html`<gq-leaderboard .mode=${decodeURIComponent(mode ?? "all")}></gq-leaderboard>`,
+      render: (p) => html`<gq-leaderboard .mode=${modeKey(p)}></gq-leaderboard>`,
+    },
+    {
+      path: "/leaderboard/:group",
+      enter: this.overlayEnter("rank"),
+      render: (p) => html`<gq-leaderboard .mode=${modeKey(p)}></gq-leaderboard>`,
     },
     {
       // The game surface: <gq-play> takes it from here, over the bare map.
-      path: "/play/:mode",
-      enter: (): boolean => {
+      path: "/play/:group/:mode",
+      enter: (p): boolean => {
         if (!this.ready || !this.ensureStage("ok")) return false;
+        // A URL naming a mode that does not exist has nothing to play: fall back
+        // to its group's card, or to the whole menu.
+        if (!MODES[modeKey(p)]) {
+          navigate(modeGroup(p.group ?? "") ? paths.play(p.group!) : paths.menu);
+          return false;
+        }
         this.inGame = true;
         this.activeNav = null;
         return true;
       },
-      render: ({ mode }) => html`<gq-play .mode=${decodeURIComponent(mode ?? "")}></gq-play>`,
+      render: (p) => html`<gq-play .mode=${modeKey(p)}></gq-play>`,
+    },
+    {
+      // One segment names a group, not a mode: the menu, narrowed to its card.
+      path: "/play/:group",
+      enter: this.menuEnter,
+      render: ({ group }) => html`<gq-menu group=${group ?? ""}></gq-menu>`,
     },
     // Unknown URL: fall back to the menu shell (which itself guards auth).
     { path: "/*", enter: this.menuEnter, render: () => html`<gq-menu></gq-menu>` },

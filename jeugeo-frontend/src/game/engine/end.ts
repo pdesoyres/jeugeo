@@ -5,7 +5,7 @@ import { apiLeaderboard, apiRecords, apiSaveGame } from "../../core/api.ts";
 import { toast } from "../../design-system/components/gq-toast.ts";
 import { playFanfare } from "../lib/audio.ts";
 import type { RecapRecord } from "../core/types.ts";
-import { continentLabel } from "../data/modes.ts";
+import { modeLabel } from "../data/modes.ts";
 import { ctx } from "../core/context.ts";
 import { launchConfetti, launchFireworks } from "../lib/fx.ts";
 import { pulseRecord, setRecap, setRecords } from "./events.ts";
@@ -92,7 +92,7 @@ export async function showEndScreen(): Promise<void> {
   // The recap card replaces the live prompt; keep the map visible and name the
   // unfound zones on it.
   setRecap({
-    heading: continentLabel(continent),
+    heading: modeLabel(continent),
     score: s.score,
     lines,
     sub,

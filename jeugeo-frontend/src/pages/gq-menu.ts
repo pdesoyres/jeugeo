@@ -1,153 +1,135 @@
-// Start menu: pick a continent or a France / US mode. Every tile is a link to
-// /play/:mode — a mode is a page, sharable and openable in a new tab.
-import { css, html, LitElement } from "lit";
-import { customElement } from "lit/decorators.js";
+// Start menu: one card per group of modes (pays, capitales, fleuves…), each
+// holding its modes as tiles. Every tile is a link to /play/<groupe>/<mode> — a
+// mode is a page, sharable and openable in a new tab — and every card's heading
+// is a link to /play/<groupe>, the same menu narrowed to that one card. Which is
+// what `group` below holds: set, this page draws that card alone.
+//
+// Nothing here knows the modes individually: the catalogue (game/data/modes.ts)
+// says what the groups are, what is in them and how each one is named, and this
+// page only lays that out.
+import { css, html, LitElement, nothing } from "lit";
+import { customElement, property } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
-import { CONTINENTS, isSovereign } from "../game/data/continents.ts";
-import { ctx } from "../game/core/context.ts";
-import { MODES } from "../game/data/modes.ts";
+import { MODE_GROUPS, modeGroup, modesInGroup, modeTally, MODES } from "../game/data/modes.ts";
+import type { ModeGroup } from "../game/core/types.ts";
 import { paths } from "../core/router.ts";
 import { getOptions } from "../core/session.ts";
-import { cardText } from "./components/gq-card.ts";
 import "../design-system/components/gq-button.ts";
+import "../design-system/components/gq-link.ts";
+import "./components/gq-page.ts";
 
 @customElement("gq-menu")
 export class GqMenu extends LitElement {
+  /** A group key to show alone, from /play/:group. Empty = the whole menu. */
+  @property() group = "";
+
   static override styles = [
     base,
-    cardText,
     css`
-      /* A labelled rule between two groups of modes. */
-      .group {
+      /* One card per row, in the order MODE_GROUPS lists them: the groups are a
+         sequence, and a sequence is read down a column. It is the modes *inside* a
+         card that spread sideways (see .modes) — stacking those too would turn the
+         menu into a ribbon of 33 tiles. */
+      .groups {
+        display: grid;
+        gap: 14px;
+      }
+      .grp {
+        margin: 0;
+        padding: 16px 18px 18px;
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+      }
+      .grp h3 {
         display: flex;
-        align-items: center;
-        gap: 10px;
-        margin: 14px 0 8px;
+        align-items: baseline;
+        gap: 8px;
+        font-family: var(--serif);
+        font-size: 19px;
+        font-weight: 600;
+        margin: 0;
+      }
+      .grp .ico {
+        font-size: 17px;
+      }
+      /* The heading is the way into the group's own page; it still has to read as
+         a heading, so it takes the look rather than <gq-link>'s. */
+      .grp h3 gq-link::part(control) {
+        font: inherit;
+        color: var(--text);
+        padding: 0;
+      }
+      .grp h3 gq-link:hover::part(control) {
+        color: var(--accent);
+      }
+      .hint {
         color: var(--muted);
         font-size: 12px;
-        text-transform: uppercase;
-        letter-spacing: 1px;
+        margin: 4px 0 12px;
       }
-      .group:first-of-type {
-        margin-top: 8px;
-      }
-      .group::before,
-      .group::after {
-        content: "";
-        flex: 1;
-        height: 1px;
-        background: var(--line);
-      }
-      /* Fit as many ~150px columns as the width allows, wrapping down on narrow
-         cards. */
+      /* Fit as many ~9.5rem columns as the card allows, wrapping down on a narrow
+         one. Within a card the modes are siblings, not a sequence, so filling the
+         width costs nothing. */
       .modes {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-        gap: 10px;
-        margin-bottom: 8px;
+        grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+        gap: 8px;
+      }
+      /* Back out of a single group, above its card. */
+      .back {
+        margin-bottom: 12px;
       }
     `,
   ];
 
-  private counts(): Record<string, number> {
-    const feats = ctx.allFeatures ?? [];
-    const counts: Record<string, number> = {};
-    for (const c of CONTINENTS)
-      counts[c.key] = feats.filter(
-        (f) => f.properties.CONTINENT === c.key && isSovereign(f),
-      ).length;
-    return counts;
+  /**
+   * One group's card, its heading the way into the group's own page. On that page
+   * the card drops the heading: the page above it already carries the name and the
+   * instruction, and saying either twice on one screen says nothing.
+   */
+  private card(group: ModeGroup, alone: boolean) {
+    return html`
+      <section class="grp">
+        ${alone
+          ? nothing
+          : html`
+              <h3>
+                <span class="ico" aria-hidden="true">${group.icon}</span>
+                <gq-link href=${paths.play(group.key)}>${group.label}</gq-link>
+              </h3>
+              <p class="hint">${group.hint}</p>
+            `}
+        <div class="modes">
+          ${modesInGroup(group.key).map(
+            (key) => html`
+              <gq-button variant="tile" href=${paths.play(key)}>
+                ${MODES[key]!.label}<small>${modeTally(key)}</small>
+              </gq-button>
+            `,
+          )}
+        </div>
+      </section>
+    `;
   }
 
   override render() {
-    const counts = this.counts();
-    const play = (key: string): string => paths.play(key);
+    // An unknown group in the URL is not an error worth a screen: show the lot.
+    const only = this.group ? modeGroup(this.group) : undefined;
+    const groups = only ? [only] : MODE_GROUPS;
     return html`
-      <gq-card wide>
-        <h2>Choisissez un mode</h2>
-        <p>
-          Une zone vous est demandée : cliquez dessus. ${getOptions().attempts} essais par zone.<br />
-          Plus vous êtes rapide et précis, plus vous marquez de points.
-        </p>
-        <div class="group">Continents — cliquez sur le pays</div>
-        <div class="modes">
-          ${CONTINENTS.map(
-            (c) => html`
-              <gq-button variant="tile" href=${play(c.key)}>
-                ${c.label}<small>${counts[c.key]} pays</small>
-              </gq-button>
-            `,
-          )}
-        </div>
-        <div class="group">Frontières — cliquez sur la zone</div>
-        <div class="modes">
-          <gq-button variant="tile" href=${play("fr-regions")}>
-            Régions de France<small>${MODES["fr-regions"]!.count} régions</small>
-          </gq-button>
-          <gq-button variant="tile" href=${play("fr-departements")}>
-            Départements de France<small>${MODES["fr-departements"]!.count} départements</small>
-          </gq-button>
-          <gq-button variant="tile" href=${play("us-etats")}>
-            États des États-Unis<small>${MODES["us-etats"]!.count} états</small>
-          </gq-button>
-        </div>
-        <div class="group">France — Villes (placez la ville)</div>
-        <div class="modes">
-          <gq-button variant="tile" href=${play("fr-villes-junior")}>
-            Villes — Junior<small>${MODES["fr-villes-junior"]!.count} villes faciles</small>
-          </gq-button>
-          <gq-button variant="tile" href=${play("fr-villes")}>
-            Villes — Confirmé<small>${MODES["fr-villes"]!.count} villes</small>
-          </gq-button>
-        </div>
-        <div class="group">Mers & océans — cliquez sur l'étendue d'eau</div>
-        <div class="modes">
-          <gq-button variant="tile" href=${play("mers-junior")}>
-            Mers & océans — Junior
-            <small>${MODES["mers-junior"]!.count} mers et océans à connaître</small>
-          </gq-button>
-          <gq-button variant="tile" href=${play("mers")}>
-            Mers & océans — Confirmé
-            <small>${MODES["mers"]!.count} mers, océans et golfes</small>
-          </gq-button>
-        </div>
-        <div class="group">Fleuves & rivières — cliquez sur le cours d'eau</div>
-        <div class="modes">
-          <gq-button variant="tile" href=${play("riv-fr-junior")}>
-            France — Junior<small>${MODES["riv-fr-junior"]!.count} fleuves à connaître</small>
-          </gq-button>
-          <gq-button variant="tile" href=${play("riv-fr")}>
-            France — Confirmé<small>${MODES["riv-fr"]!.count} fleuves et rivières</small>
-          </gq-button>
-          ${CONTINENTS.map(
-            (c) => html`
-              <gq-button variant="tile" href=${play("riv-" + c.key)}>
-                ${c.label}<small>${MODES["riv-" + c.key]!.count} cours d'eau</small>
-              </gq-button>
-            `,
-          )}
-        </div>
-        <div class="group">Capitales — cliquez sur le pays</div>
-        <div class="modes">
-          ${CONTINENTS.map(
-            (c) => html`
-              <gq-button variant="tile" href=${play("cap-" + c.key)}>
-                ${c.label}<small>${MODES["cap-" + c.key]!.count} capitales</small>
-              </gq-button>
-            `,
-          )}
-        </div>
-        <div class="group">Drapeaux — cliquez sur le pays</div>
-        <div class="modes">
-          ${CONTINENTS.map(
-            (c) => html`
-              <gq-button variant="tile" href=${play("flag-" + c.key)}>
-                ${c.label}<small>${MODES["flag-" + c.key]!.count} drapeaux</small>
-              </gq-button>
-            `,
-          )}
-        </div>
-      </gq-card>
+      <gq-page
+        heading=${only ? `${only.icon} ${only.label}` : "Choisissez un mode"}
+        .sub=${only
+          ? only.hint
+          : html`Une zone vous est demandée : cliquez dessus. ${getOptions().attempts} essais par
+              zone.<br />Plus vous êtes rapide et précis, plus vous marquez de points.`}
+      >
+        ${only
+          ? html`<div class="back"><gq-link href=${paths.menu}>← Tous les modes</gq-link></div>`
+          : nothing}
+        <div class="groups">${groups.map((g) => this.card(g, Boolean(only)))}</div>
+      </gq-page>
     `;
   }
 }

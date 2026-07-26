@@ -29,6 +29,20 @@
       "when": 1785067985452,
       "tag": "0003_numerous_tyrannus",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1785094798932,
+      "tag": "0004_hierarchical_modes",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1785096400000,
+      "tag": "0005_drop_dead_modes",
+      "breakpoints": true
     }
   ]
 }

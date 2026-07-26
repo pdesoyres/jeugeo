@@ -77,24 +77,47 @@ export interface Inset {
   corner?: "top-right";
 }
 
-/** A non-continent game mode (French regions/departments/cities, US states, capitals, flags). */
-export interface Mode {
+/**
+ * A family of modes — the first half of every mode key (`capitales/europe`), a
+ * card in the menu, a section of the mode dropdown, and a filter of its own on
+ * the stats and the leaderboard. See `data/modes.ts` for the whole catalogue.
+ */
+export interface ModeGroup {
+  /** The key's first segment: lowercase, no accent, URL-safe. */
+  key: string;
+  /** What the group asks for ("Capitales"); the first half of every mode label. */
   label: string;
-  group: string;
-  count: number;
-  /** Framing box. Omitted for capital modes, which reuse their continent's framing. */
+  icon: string;
+  /** The instruction every mode of the group shares ("Cliquez sur le pays"). */
+  hint: string;
+  /** What its modes count, unless one says otherwise ("capitales", "pays"). */
+  unit: string;
+}
+
+/**
+ * One playable mode, keyed `<groupe>/<mode>` in `MODES`. Its group is the key's
+ * first segment — never stored twice.
+ */
+export interface Mode {
+  /** What tells it apart from its siblings ("Europe", "Junior") — see data/modes.ts. */
+  label: string;
+  /** How many zones it quizzes. Absent for country modes: theirs is counted live. */
+  count?: number;
+  /** What `count` counts, when the group's own word won't do ("villes faciles"). */
+  unit?: string;
+  /** Framing box. Omitted for capital/flag/country modes, which frame their continent. */
   bbox?: BBox;
   url?: string;
   name?: (f: Zone) => string;
   /** Draw these grouping borders on top to help orient (e.g. regions over departments). */
   overlay?: string;
   /**
-   * "place" = locate-by-click; "capital" = click-the-country-of-a-capital;
-   * "flag" = click-the-country-of-a-flag; "sea" = click-the-shape, on water
-   * instead of land; "river" = click-the-line, on a course drawn over the land;
-   * absent = click-the-shape.
+   * "country" = click-the-country of a continent; "place" = locate-by-click;
+   * "capital" = click-the-country-of-a-capital; "flag" = click-the-country-of-a-flag;
+   * "sea" = click-the-shape, on water instead of land; "river" = click-the-line,
+   * on a course drawn over the land; absent = click-the-shape, on fetched data.
    */
-  kind?: "place" | "capital" | "flag" | "sea" | "river";
+  kind?: "country" | "place" | "capital" | "flag" | "sea" | "river";
   /**
    * Projection for the map. Mercator (the default) blows up near the poles, so
    * the modes reaching the Arctic / Antarctic ask for "equirectangular".
@@ -114,7 +137,7 @@ export interface Mode {
   /** Country whose blob to hide because the sub-national features cover it. */
   cover?: string;
   filter?: (f: Zone) => boolean;
-  /** Source continent for capital/flag modes: which continent's countries to quiz/frame. */
+  /** Source continent for country/capital/flag/river modes: which one to quiz and frame. */
   continent?: string;
 }
 

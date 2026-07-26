@@ -1,11 +1,17 @@
-// Cross-user leaderboard for a mode (or "all" — cross-mode efficiency), fetched
-// from the API. The mode comes from the URL (/leaderboard/:mode); the filter
-// deep-links.
+// Cross-user leaderboard for a mode, for a whole group of modes, or for
+// everything played ("all"), fetched from the API. What to rank on comes from the
+// URL (/leaderboard/capitales/europe, /leaderboard/capitales, /leaderboard/all);
+// the filter deep-links.
+//
+// Only a single mode ranks on raw points. Anything spanning several modes ranks
+// on efficiency (% of each mode's max), since a 45-country continent and a
+// 13-region France do not put the same score within reach.
 import { css, html, LitElement, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
 import { apiLeaderboard } from "../core/api.ts";
 import { toastError } from "../core/errors.ts";
+import { modeLabel, scopeOf } from "../game/data/modes.ts";
 import { navigate, paths } from "../core/router.ts";
 import { currentProfileName } from "../core/session.ts";
 import type { LeaderboardEntry } from "../core/types.ts";
@@ -91,7 +97,8 @@ export class GqLeaderboard extends LitElement {
 
   override render() {
     const filter = this.mode;
-    const cross = filter === "all";
+    // A mode key is the one with a slash in it; everything else spans several.
+    const cross = !filter.includes("/");
     const me = currentProfileName();
     const fmt = (v: number): string => (cross ? Math.round(v) + "%" : Math.round(v) + " pts");
 
@@ -99,7 +106,7 @@ export class GqLeaderboard extends LitElement {
     if (this.board === null) body = html`<gq-message kind="empty">Chargement…</gq-message>`;
     else if (this.board.length === 0)
       body = html`<gq-message kind="empty">
-        Aucun score enregistré${cross ? "" : " pour ce mode"}.<br />Lancez une partie !
+        Aucun score enregistré${scopeOf(filter)}.<br />Lancez une partie !
       </gq-message>`;
     else
       body = html`<div class="list">
@@ -122,9 +129,11 @@ export class GqLeaderboard extends LitElement {
           @select=${(e: CustomEvent<string>) => navigate(paths.leaderboard(e.detail))}
         ></gq-mode-filter>
         <p class="note">
-          ${cross
-            ? "Meilleure efficacité (% du score max) par joueur, tous modes confondus."
-            : "Meilleur score par joueur sur ce mode."}
+          ${!cross
+            ? "Meilleur score par joueur sur ce mode."
+            : filter === "all"
+              ? "Meilleure efficacité (% du score max) par joueur, tous modes confondus."
+              : `Meilleure efficacité (% du score max) par joueur, sur les modes ${modeLabel(filter)}.`}
         </p>
         ${body}
       </gq-page>

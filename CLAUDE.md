@@ -129,7 +129,8 @@ modules are layered:
 - `core/` — the game's own runtime: its types, the tunables and data-source URLs,
   and the mutable game `context`.
 - `data/` — what content exists: the world data, continents, modes, and the
-  capitals / cities / flags datasets (lazy-loaded and cached). The rivers are the
+  capitals / cities / flags datasets (lazy-loaded and cached). `modes.ts` is the
+  catalogue, and its keys are the app's spine — see **Naming a mode** below. The rivers are the
   exception: `rivers-world.ts` / `rivers-france.ts` are **generated** by
   `node scripts/build-rivers.mjs` and committed, because Natural Earth's river
   files carry no French names, split one river across several segments, and only
@@ -151,10 +152,49 @@ The routed screens live outside it too, in `jeugeo-frontend/src/pages` — one f
 page, and the only components that know the router exists. `<gq-play>` is one of
 them: the game is a page like any other, and the one that owns the cards drawn
 over the map. Two layouts for the rest: `<gq-card>` centres a box for the short
-focused screens, `<gq-page>` fills the overlay for the long ones. What several
+focused screens, `<gq-page>` fills the overlay for the long ones — the mode menu
+included, which stacks a card per mode group down its column. What several
 pages share sits in `pages/components` (those two, plus `<gq-provider-buttons>`
 and `<gq-mode-filter>`); what only one page draws stays in that page's own
 `static styles`.
+
+### Naming a mode
+
+**Every mode key is hierarchical — `<groupe>/<mode>`.** The group says what is
+being asked (`pays`, `capitales`, `drapeaux`, `frontieres`, `villes`, `mers`,
+`fleuves`), the leaf says where and how hard (`europe`, `france-junior`). Both
+halves are lowercase, unaccented slugs, because that key is the URL as well as the
+value stored in `games.mode`.
+
+That one convention is what the whole feature rests on: **a key with no slash is a
+group**, and stands for every mode under it. So nothing outside `data/modes.ts`
+needs the catalogue to reason about a key —
+
+- `/play/capitales/europe` plays it, `/play/capitales` is the menu narrowed to
+  that one card, `/play/capitales/atlantide` falls back to the card;
+- `/stats/capitales` and `/leaderboard/capitales` narrow to the group. Stats
+  filters client-side (a prefix test on keys it already holds); the leaderboard
+  does it in SQL (`mode like 'capitales/%'`), which is the _only_ thing the
+  backend knows about modes;
+- anything spanning several modes ranks on **efficiency** (% of each mode's max)
+  rather than raw points — a 45-country continent and a 13-region France do not
+  put the same score within reach. `!key.includes("/")` is that test.
+
+`modes.ts` owns the rest: `MODE_GROUPS` (the order the menu draws its cards, the
+icon, the instruction, the unit its tallies count), `MODES` keyed as above, and
+the helpers screens read — `modeLabel` (the two halves joined, "Capitales —
+Europe"), `modeTally`, `modesInGroup`, `scopeOf`. A group is named by what it
+asks; a leaf by whatever tells it apart from its siblings, which is what lets
+those two always join into a sentence.
+
+**Renaming a key is a data migration.** `games.mode` holds every game ever played;
+`0004_hierarchical_modes.sql` is the hand-written backfill that carried the old
+flat keys over, and the model for the next one. `0005_drop_dead_modes.sql` is its
+tail: after `0004`, **a key with no slash cannot name a live mode**, so what is
+left is a game played on a mode that no longer exists — invisible under every
+filter, yet still weighing on the cross-mode efficiency ranking. Those are deleted
+rather than folded into a live mode, which would credit its records with a game
+never played on it.
 
 `index.html` holds almost nothing on purpose: the celebrations canvas, and
 `<gq-app>` with the map's `<svg>` inside it. The svg stays in **light DOM**
@@ -166,8 +206,8 @@ also what keeps `game/styles/map.css` able to reach it. Measure it with
 knows nothing of this game: the tokens + reset (a global stylesheet — custom
 properties are what crosses a shadow boundary), `styles/base.ts` and
 `styles/controls.ts` (shared `css` modules, the pattern `cartouche.ts` set), and
-the primitives with behaviour of their own (`<gq-input>`, `<gq-message>`,
-`<gq-toast>`, `<gq-tabs>`, `<gq-toggle>`, `<gq-segmented>`), plus the two controls
+the primitives with behaviour of their own (`<gq-input>`, `<gq-combobox>`,
+`<gq-message>`, `<gq-toast>`, `<gq-tabs>`, `<gq-toggle>`, `<gq-segmented>`), plus the two controls
 everything clicks through: `<gq-button>` (looks like a button) and `<gq-link>` (looks like a link).
 Both render an `<a>` the moment they are given an `href` and a `<button>`
 otherwise — **anything that changes page takes an href**, never a `@click` that
@@ -196,6 +236,19 @@ reads. It also owns the message about itself, which is the point of it existing.
 placeholder is not a label, it leaves as soon as one types and takes the question
 with it. A hint that has to survive typing (`6 caractères minimum`) belongs in the
 label too.
+
+Picking one value out of a list too long to show at once is `<gq-combobox>`, and
+it is an _editable_ combobox on purpose — the ARIA "combobox with list
+autocomplete" pattern. The text field **is** the control, not a button standing
+next to one: that is what lets one keyboard type to narrow, walk with the arrows,
+take with Enter and give up with Escape, and what lets a reader hear the list
+shrink. Hence `role="combobox"` on the `<input>`, `aria-expanded`, and
+`aria-activedescendant` pointing at the walked option — the focus never leaves the
+field, so nothing else can say where the arrows are. Its sections are options too:
+`<gq-mode-filter>` gives it a section per mode group, and a group stands for
+everything under it, so it has to be choosable — what tells the two apart is a
+look and an `aria-label` spelling the whole path out ("Capitales — Europe"),
+since "Europe" alone says nothing about which Europe it is.
 
 ### Saying what went wrong
 
@@ -277,7 +330,9 @@ table behind `accounts` is still named `users` (renaming it would make drizzle-k
 emit a destructive DROP/CREATE, and production migrates unattended at boot) —
 only the TypeScript names carry the account/profile vocabulary. drizzle-kit only
 generates DDL, so a migration needing a data backfill gets it hand-written into
-the generated file, in the right order (see `0001` and `0003`).
+the generated file, in the right order (see `0001` and `0003`) — or, when there is
+no DDL at all, written by hand from nothing and added to `meta/_journal.json` with
+a snapshot copied from the previous one (see `0004`, which renamed every mode key).
 
 ## Toolchain
 
