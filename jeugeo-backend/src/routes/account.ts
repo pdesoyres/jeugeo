@@ -1,8 +1,27 @@
+import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { claimEmail, deleteAccount, findAccountById } from "../accounts/accounts-repository.ts";
+import {
+  AUTH_PROVIDERS,
+  type AuthMethodsPayload,
+  AuthMethodsResponseSchema,
+  enabledProviders,
+  listAuthMethods,
+  removeAuthMethod,
+} from "../auth/methods.ts";
+import { findPasswordMethod, upsertPasswordMethod } from "../auth/methods-repository.ts";
+import { hashPassword, verifyPasswordOrDecoy } from "../auth/password.ts";
 import { buildSessionPayload, SessionResponseSchema } from "../auth/session-payload.ts";
-import { authAt, clearSession, readSession, writeSession } from "../auth/session.ts";
+import {
+  authAt,
+  clearSession,
+  isFreshAuth,
+  readSession,
+  requireFreshAuth,
+  touchAuth,
+  writeSession,
+} from "../auth/session.ts";
 import {
   createProfile,
   deleteProfile,
@@ -12,7 +31,7 @@ import {
 } from "../profiles/profiles-repository.ts";
 import { ApiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
-import { EmailSchema, ProfileNameSchema, signupConflict } from "./auth.ts";
+import { EmailSchema, PasswordSchema, ProfileNameSchema, signupConflict } from "./auth.ts";
 
 // Managing the signed-in account and its profiles. Mounted behind requireAuth
 // only (not requireProfile): claiming an e-mail and picking a profile are exactly
@@ -135,13 +154,125 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
-  // Delete the whole account: profiles and games cascade, and the device is
-  // signed out. Lives here rather than with the game routes so an account that
-  // still owes us an e-mail can leave without claiming one first.
+  // --- Sign-in methods -----------------------------------------------------
+  // A password and an external identity (Google, GitHub) are the same kind of
+  // thing here: a way of proving you own the account. You can hold several, and
+  // you can drop any of them but the last. Every mutation demands a recent
+  // authentication, so a stranger on an unlocked device can't take an account over.
+
+  /** The whole picture, answered by every route below so one round-trip suffices. */
+  async function methodsPayload(req: FastifyRequest): Promise<AuthMethodsPayload> {
+    const accountId = req.accountId!;
+    const methods = await listAuthMethods(accountId);
+    const linked = new Set(methods.map((m) => m.provider));
+    return {
+      methods,
+      canRemove: methods.length > 1,
+      fresh: isFreshAuth(req),
+      // Configured but not linked yet: the unique index on (account_id, provider)
+      // allows a single method per provider per account.
+      linkable: enabledProviders().filter((p) => !linked.has(p)),
+    };
+  }
+
+  app.get(
+    "/account/methods",
+    { schema: { response: { 200: AuthMethodsResponseSchema } } },
+    async (req, reply) => reply.send(await methodsPayload(req)),
+  );
+
+  app.delete(
+    "/account/methods/:provider",
+    {
+      schema: {
+        params: z.object({ provider: z.enum(AUTH_PROVIDERS) }),
+        response: { 200: AuthMethodsResponseSchema },
+      },
+    },
+    async (req, reply) => {
+      requireFreshAuth(req);
+      await removeAuthMethod(req.accountId!, req.params.provider);
+      return reply.send(await methodsPayload(req));
+    },
+  );
+
+  // Give a password to an account that has none (one created through an IdP), so
+  // it can also sign in the plain way.
+  app.post(
+    "/account/password",
+    {
+      schema: {
+        body: z.object({ password: PasswordSchema }),
+        response: { 200: AuthMethodsResponseSchema },
+      },
+    },
+    async (req, reply) => {
+      requireFreshAuth(req);
+      const accountId = req.accountId!;
+      if (await findPasswordMethod(accountId))
+        throw new ApiError(409, "password_already_set", "Ce compte a déjà un mot de passe.");
+      await upsertPasswordMethod(accountId, await hashPassword(req.body.password));
+      log.info({ account: accountId }, "Password set");
+      return reply.send(await methodsPayload(req));
+    },
+  );
+
+  // Change it. Freshness alone would let a passer-by on an unlocked device lock the
+  // owner out, so the current password is required too.
+  app.put(
+    "/account/password",
+    {
+      schema: {
+        body: z.object({ current: PasswordSchema, password: PasswordSchema }),
+        response: { 200: AuthMethodsResponseSchema },
+      },
+    },
+    async (req, reply) => {
+      requireFreshAuth(req);
+      const accountId = req.accountId!;
+      const method = await findPasswordMethod(accountId);
+      if (!(await verifyPasswordOrDecoy(req.body.current, method?.secret)))
+        throw new ApiError(401, "invalid_credentials", "Mot de passe actuel incorrect.");
+      await upsertPasswordMethod(accountId, await hashPassword(req.body.password));
+      log.info({ account: accountId }, "Password changed");
+      return reply.send(await methodsPayload(req));
+    },
+  );
+
+  // Confirm your identity to reopen the freshness window. The IdP equivalent is a
+  // round-trip through /auth/oauth/:provider/start?intent=reauth.
+  app.post(
+    "/account/reauth",
+    {
+      schema: {
+        body: z.object({ password: PasswordSchema }),
+        response: { 200: z.object({ fresh: z.boolean() }) },
+      },
+    },
+    async (req, reply) => {
+      const method = await findPasswordMethod(req.accountId!);
+      if (!method)
+        throw new ApiError(
+          400,
+          "no_password",
+          "Ce compte n'a pas de mot de passe : confirmez avec Google ou GitHub.",
+        );
+      if (!(await verifyPasswordOrDecoy(req.body.password, method.secret)))
+        throw new ApiError(401, "invalid_credentials", "Mot de passe incorrect.");
+      touchAuth(req, reply);
+      return reply.send({ fresh: true });
+    },
+  );
+
+  // Delete the whole account: profiles, games and sign-in methods cascade, and the
+  // device is signed out. Lives here rather than with the game routes so an account
+  // that still owes us an e-mail can leave without claiming one first. Strictly more
+  // destructive than removing a single method, so it is gated the same way.
   app.delete(
     "/account",
     { schema: { response: { 200: SessionResponseSchema } } },
     async (req, reply) => {
+      requireFreshAuth(req);
       await deleteAccount(req.accountId!);
       clearSession(reply);
       log.info({ account: req.accountId }, "Account deleted");

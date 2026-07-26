@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { config } from "../config.ts";
 import type { AuthMethodRow } from "../db/schema.ts";
 import { ApiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
@@ -8,25 +10,52 @@ import { deleteMethodUnlessLast, listMethods, touchMethod } from "./methods-repo
 
 const log = getLogger("auth-methods");
 
+/** An external identity provider — every way in that isn't a password of our own. */
+export type IdpProvider = "google" | "github";
+
 /** The three ways of proving you own an account. A password is one of them. */
-export type AuthProvider = "password" | "google" | "github";
+export type AuthProvider = "password" | IdpProvider;
 
-export const AUTH_PROVIDERS: readonly AuthProvider[] = ["password", "google", "github"];
-
-/** The IdPs, i.e. every provider but the password. */
-export const IDP_PROVIDERS: readonly AuthProvider[] = ["google", "github"];
+export const IDP_PROVIDERS: readonly IdpProvider[] = ["google", "github"];
+export const AUTH_PROVIDERS: readonly AuthProvider[] = ["password", ...IDP_PROVIDERS];
 
 export function isAuthProvider(value: string): value is AuthProvider {
   return (AUTH_PROVIDERS as readonly string[]).includes(value);
 }
 
-/** A method as the client sees it: no secret, and no subject either. */
-export interface PublicAuthMethod {
-  provider: string;
-  label: string | null;
-  email: string | null;
-  addedAt: string;
+/**
+ * The IdPs whose credentials are configured. A provider without both halves has no
+ * routes and no button, so a contributor with no credentials still gets a working
+ * app (see config.ts).
+ */
+export function enabledProviders(): IdpProvider[] {
+  return IDP_PROVIDERS.filter((p) => config.auth[p] !== null);
 }
+
+// What the account screen reads. Deliberately its own endpoint rather than a field
+// on the session payload: that payload is returned by every auth route, including
+// the startup probe, and this data is only ever consumed by one screen.
+
+/** A method as the client sees it: no secret, and no subject either. */
+export const AuthMethodSchema = z.object({
+  provider: z.string(),
+  label: z.string().nullable(),
+  email: z.string().nullable(),
+  addedAt: z.string(),
+});
+
+export const AuthMethodsResponseSchema = z.object({
+  methods: z.array(AuthMethodSchema),
+  /** False when only one method is left: removing it would lock the account out. */
+  canRemove: z.boolean(),
+  /** Whether the last authentication is recent enough to mutate any of this. */
+  fresh: z.boolean(),
+  /** Configured IdPs this account hasn't linked yet. */
+  linkable: z.array(z.string()),
+});
+
+export type PublicAuthMethod = z.infer<typeof AuthMethodSchema>;
+export type AuthMethodsPayload = z.infer<typeof AuthMethodsResponseSchema>;
 
 /**
  * The account's methods, password first then oldest to newest — a stable order, so
