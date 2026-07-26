@@ -302,12 +302,12 @@ button.primary {
 /* On a full page the lists grow with the page (which scrolls) rather than
    scrolling inside a fixed-height box. */
 .page .rank-list,
-.page .player-list {
+.page .method-list {
   max-height: none;
   overflow: visible;
 }
 
-/* wide card variant, shared by the player / stats / options / leaderboard dialogs */
+/* wide card variant, shared by the account / stats / options / leaderboard dialogs */
 .card.wide {
   width: min(620px, 94vw);
   text-align: left;
@@ -341,16 +341,16 @@ button.primary {
   color: var(--bad) !important;
 }
 
-/* player list */
-.player-list {
+/* sign-in methods: one row per way into the account (password, Google, GitHub) */
+.method-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin: 6px 0 16px;
+  margin: 6px 0 10px;
   max-height: 240px;
   overflow: auto;
 }
-.player-row {
+.method-row {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -358,60 +358,73 @@ button.primary {
   border-radius: 12px;
   background: var(--panel-2);
   border: 1px solid transparent;
-  cursor: pointer;
-  transition: border-color 0.15s;
 }
-.player-row:hover {
-  border-color: var(--accent);
-}
-.player-row.active {
-  border-color: var(--accent);
-  background: #173b44;
-}
-.player-row .pname {
+.method-row .mname {
   font-weight: 600;
-  flex: 1;
 }
-.player-row .pmeta {
+.method-row .mmeta {
   color: var(--muted);
   font-size: 12px;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.player-row .badge {
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 999px;
-}
-.new-player {
+.method-actions {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 14px;
   margin-bottom: 6px;
 }
-.new-player input {
+.auth-notice {
+  color: var(--good);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* "or continue with …": the identity-provider buttons under the sign-in form */
+.oauth-sep {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin: 14px 0 12px;
+}
+.oauth-sep::before,
+.oauth-sep::after {
+  content: "";
   flex: 1;
-  font: inherit;
-  background: var(--field);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--text);
-  padding: 11px 13px;
+  height: 1px;
+  background: var(--line);
 }
-.new-player input:focus {
-  outline: none;
-  border-color: var(--accent);
+.oauth-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
-.new-player button {
+button.oauth {
   font: inherit;
   cursor: pointer;
-  border: none;
   border-radius: 10px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 700;
-  padding: 0 16px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  padding: 12px 14px;
+  font-weight: 600;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
+button.oauth:hover {
+  background: var(--line);
+  border-color: var(--accent);
+}
+/* .google / .github are kept as hooks: the label carries the meaning (the app uses
+   emoji for actions, not for brands), but a provider can be told apart here without
+   touching the components. */
 
 /* stats */
 .filter-row {

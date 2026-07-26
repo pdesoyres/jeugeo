@@ -16,6 +16,12 @@ export class GqProfiles extends GqScreen {
   @state() private error: string | null = null;
   @state() private busy = false;
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    // Nothing to pick yet (a fresh account): go straight to creating a profile.
+    if (profileList().length === 0) this.adding = true;
+  }
+
   private async pick(id: string): Promise<void> {
     this.busy = true;
     try {
@@ -52,6 +58,10 @@ export class GqProfiles extends GqScreen {
     const profiles = profileList();
     // Reached from the header while already playing: allow backing out.
     const closable = hasProfile();
+    // A brand-new account (signing up through Google or GitHub lands straight here)
+    // has nothing to pick from: welcome it instead of showing an empty grid under
+    // "Qui joue ?", and leave the creation form open with nothing to cancel into.
+    const first = profiles.length === 0;
     return html`
       <div class="card">
         ${closable
@@ -59,8 +69,12 @@ export class GqProfiles extends GqScreen {
               <h2>Qui joue ?</h2>
               <button class="link-btn" @click=${() => navigate(paths.menu)}>✕ Fermer</button>
             </div>`
-          : html`<h2>Qui joue ?</h2>`}
-        <p>Chaque profil garde ses propres parties, records et options.</p>
+          : html`<h2>${first ? "Bienvenue ! Créez votre premier profil" : "Qui joue ?"}</h2>`}
+        <p>
+          ${first
+            ? "Le profil est le joueur : c'est son pseudo qui apparaît au classement."
+            : "Chaque profil garde ses propres parties, records et options."}
+        </p>
         <div class="profile-grid">
           ${profiles.map(
             (p) => html`
@@ -92,15 +106,17 @@ export class GqProfiles extends GqScreen {
             `
           : nothing}
         ${this.error ? html`<div class="auth-error">${this.error}</div>` : ""}
-        <button
-          class="link-btn"
-          @click=${() => {
-            this.adding = !this.adding;
-            this.error = null;
-          }}
-        >
-          ${this.adding ? "Annuler" : "＋ Nouveau profil"}
-        </button>
+        ${first
+          ? nothing
+          : html`<button
+              class="link-btn"
+              @click=${() => {
+                this.adding = !this.adding;
+                this.error = null;
+              }}
+            >
+              ${this.adding ? "Annuler" : "＋ Nouveau profil"}
+            </button>`}
       </div>
     `;
   }

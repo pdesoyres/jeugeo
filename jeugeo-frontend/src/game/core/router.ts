@@ -11,6 +11,8 @@ export const paths = {
   account: "/account",
   /** Blocking screen for accounts that still sign in with their old pseudo. */
   claimEmail: "/account/email",
+  /** "Confirmez votre identité" — the step-up screen sensitive operations route to. */
+  confirmIdentity: "/account/confirm",
   /** "Qui joue ?" — the profile picker. */
   profiles: "/profiles",
   options: "/options",

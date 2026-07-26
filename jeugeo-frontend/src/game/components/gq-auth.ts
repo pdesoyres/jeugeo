@@ -3,9 +3,10 @@
 // plays. Accounts created before the e-mail migration can still sign in with their
 // old pseudo — they land on <gq-claim-email> right after. On success it refreshes
 // the HUD and routes on to whatever the session still needs.
-import { html } from "lit";
+import { html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import { ApiError } from "../core/api.ts";
+import { ApiError, apiProviders, oauthStartUrl } from "../core/api.ts";
+import { providerLabels, takeUrlOutcome } from "../core/auth-errors.ts";
 import { renderPlayerChip } from "../engine/ui.ts";
 import { navigate, paths } from "../core/router.ts";
 import {
@@ -14,6 +15,7 @@ import {
   needsEmail,
   register as doRegister,
 } from "../core/session.ts";
+import type { AuthProvider } from "../core/types.ts";
 import { GqScreen } from "./gq-screen.ts";
 
 @customElement("gq-auth")
@@ -21,6 +23,20 @@ export class GqAuth extends GqScreen {
   @state() private mode: "login" | "register" = "login";
   @state() private error: string | null = null;
   @state() private busy = false;
+  /** External providers this server offers; empty when none is configured. */
+  @state() private providers: AuthProvider[] = [];
+
+  override async connectedCallback(): Promise<void> {
+    super.connectedCallback();
+    // A failed OAuth round-trip comes back here with its reason in the query string.
+    const outcome = takeUrlOutcome(paths.login);
+    if (outcome) this.error = outcome.message;
+    try {
+      this.providers = (await apiProviders()).providers;
+    } catch {
+      this.providers = []; // no buttons rather than a broken screen
+    }
+  }
 
   private toggle(): void {
     this.mode = this.mode === "login" ? "register" : "login";
@@ -99,6 +115,24 @@ export class GqAuth extends GqScreen {
             ${this.busy ? "…" : isLogin ? "Se connecter" : "Créer le compte"}
           </button>
         </form>
+        ${this.providers.length > 0
+          ? html`
+              <div class="oauth-sep">ou</div>
+              <div class="oauth-row">
+                ${this.providers.map(
+                  (p) => html`
+                    <button
+                      class="oauth ${p}"
+                      type="button"
+                      @click=${() => (location.href = oauthStartUrl(p, "login", paths.menu))}
+                    >
+                      Continuer avec ${providerLabels[p]}
+                    </button>
+                  `,
+                )}
+              </div>
+            `
+          : nothing}
         ${isLogin
           ? ""
           : html`<p class="hint">

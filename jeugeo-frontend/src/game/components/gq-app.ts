@@ -20,6 +20,7 @@ import "./gq-auth.ts";
 import "./gq-claim-email.ts";
 import "./gq-profiles.ts";
 import "./gq-account.ts";
+import "./gq-confirm.ts";
 import "./gq-stats.ts";
 import "./gq-options.ts";
 import "./gq-leaderboard.ts";
@@ -128,6 +129,13 @@ export class GqApp extends GqScreen {
       path: paths.account,
       enter: this.overlayEnter(),
       render: () => html`<gq-account></gq-account>`,
+    },
+    {
+      // Step-up: reachable as soon as an account is signed in, including one that
+      // still owes us an e-mail (linking an IdP is how it can settle that).
+      path: paths.confirmIdentity,
+      enter: this.gateEnter("email", "profile", "ok"),
+      render: () => html`<gq-confirm></gq-confirm>`,
     },
     {
       path: paths.options,

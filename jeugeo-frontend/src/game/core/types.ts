@@ -145,6 +145,35 @@ export interface Account {
   legacyLogin: string | null;
 }
 
+/** A way of signing into an account. The password is one of them. */
+export type AuthProvider = "password" | "google" | "github";
+
+/** One sign-in method as the account screen shows it (no secret, no identity id). */
+export interface AuthMethod {
+  provider: AuthProvider;
+  /** A handle or an address, as the provider gave it. Purely for display. */
+  label: string | null;
+  email: string | null;
+  /** ISO date. */
+  addedAt: string;
+}
+
+/** Everything the "sign-in methods" section of the account screen needs. */
+export interface AuthMethodsPayload {
+  methods: AuthMethod[];
+  /** False on the last remaining method: removing it would lock the account out. */
+  canRemove: boolean;
+  /** Whether the last authentication is recent enough to change any of this. */
+  fresh: boolean;
+  /** Configured providers not linked yet — the "＋ Link …" buttons to offer. */
+  linkable: AuthProvider[];
+}
+
+/** Which external providers this server can sign people in with. */
+export interface ProvidersPayload {
+  providers: AuthProvider[];
+}
+
 /** The session as the API sees it: one account, its profiles, and who is playing. */
 export interface SessionPayload {
   account: Account | null;

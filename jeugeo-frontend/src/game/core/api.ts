@@ -1,7 +1,16 @@
 // Thin client for our own /api. Sends the session cookie, parses JSON on success,
 // and turns error responses into a typed ApiError carrying the backend's stable
 // `code` (see jeugeo-backend/src/lib/http-error.ts).
-import type { Game, LeaderboardEntry, Options, Records, SessionPayload } from "./types.ts";
+import type {
+  AuthMethodsPayload,
+  AuthProvider,
+  Game,
+  LeaderboardEntry,
+  Options,
+  ProvidersPayload,
+  Records,
+  SessionPayload,
+} from "./types.ts";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -63,6 +72,33 @@ export const apiDeleteProfile = (id: string): Promise<SessionPayload> =>
   apiFetch(`/api/profiles/${id}`, { method: "DELETE" });
 export const apiDeleteAccount = (): Promise<SessionPayload> =>
   apiFetch("/api/account", { method: "DELETE" });
+
+// ---- sign-in methods ----
+// A password and an external identity (Google, GitHub) are the same kind of thing:
+// a way of proving you own the account. These all answer the same payload, so the
+// account screen refreshes in one round-trip.
+export const apiProviders = (): Promise<ProvidersPayload> => apiFetch("/api/auth/providers");
+export const apiAuthMethods = (): Promise<AuthMethodsPayload> => apiFetch("/api/account/methods");
+export const apiUnlinkMethod = (provider: AuthProvider): Promise<AuthMethodsPayload> =>
+  apiFetch(`/api/account/methods/${provider}`, { method: "DELETE" });
+export const apiSetPassword = (password: string): Promise<AuthMethodsPayload> =>
+  apiFetch("/api/account/password", jsonBody("POST", { password }));
+export const apiChangePassword = (current: string, password: string): Promise<AuthMethodsPayload> =>
+  apiFetch("/api/account/password", jsonBody("PUT", { current, password }));
+/** Confirm the identity with a password, reopening the step-up window. */
+export const apiReauthPassword = (password: string): Promise<{ fresh: boolean }> =>
+  apiFetch("/api/account/reauth", jsonBody("POST", { password }));
+
+/**
+ * Where to send the browser to start an OAuth round-trip. Deliberately not an
+ * apiFetch: these are full-page navigations (`location.href = …`), because the
+ * provider's consent screen has to be reached top-level.
+ */
+export const oauthStartUrl = (
+  provider: AuthProvider,
+  intent: "login" | "link" | "reauth",
+  next: string,
+): string => `/api/auth/oauth/${provider}/start?intent=${intent}&next=${encodeURIComponent(next)}`;
 
 // ---- game data ----
 export const apiListGames = (): Promise<Game[]> => apiFetch("/api/games");

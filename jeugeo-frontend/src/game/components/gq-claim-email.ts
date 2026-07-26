@@ -2,18 +2,33 @@
 // on purpose (no close button — the router sends you back here, and the API
 // refuses game data with `email_required` until it is done): the e-mail becomes
 // the account's key, and the old pseudo lives on as its first profile.
-import { html } from "lit";
+import { html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import { ApiError } from "../core/api.ts";
+import { ApiError, apiProviders, oauthStartUrl } from "../core/api.ts";
+import { providerLabels, takeUrlOutcome } from "../core/auth-errors.ts";
 import { renderPlayerChip } from "../engine/ui.ts";
 import { navigate, paths } from "../core/router.ts";
 import { claimEmail, currentAccount, hasProfile, logout } from "../core/session.ts";
+import type { AuthProvider } from "../core/types.ts";
 import { GqScreen } from "./gq-screen.ts";
 
 @customElement("gq-claim-email")
 export class GqClaimEmail extends GqScreen {
   @state() private error: string | null = null;
   @state() private busy = false;
+  @state() private providers: AuthProvider[] = [];
+
+  override async connectedCallback(): Promise<void> {
+    super.connectedCallback();
+    // A link flow started from here reports back with a query string.
+    const outcome = takeUrlOutcome(paths.claimEmail);
+    if (outcome) this.error = outcome.message;
+    try {
+      this.providers = (await apiProviders()).providers;
+    } catch {
+      this.providers = [];
+    }
+  }
 
   private async submit(e: Event): Promise<void> {
     e.preventDefault();
@@ -63,6 +78,28 @@ export class GqClaimEmail extends GqScreen {
             ${this.busy ? "…" : "Enregistrer mon e-mail"}
           </button>
         </form>
+        ${this.providers.length > 0
+          ? html`
+              <div class="oauth-sep">ou</div>
+              <p class="hint">
+                Terminez la migration en liant un compte Google ou GitHub : son adresse deviendra
+                celle de votre compte, et vous pourrez ensuite vous connecter d'un clic.
+              </p>
+              <div class="oauth-row">
+                ${this.providers.map(
+                  (p) => html`
+                    <button
+                      class="oauth ${p}"
+                      type="button"
+                      @click=${() => (location.href = oauthStartUrl(p, "link", paths.claimEmail))}
+                    >
+                      Continuer avec ${providerLabels[p]}
+                    </button>
+                  `,
+                )}
+              </div>
+            `
+          : nothing}
         <p class="hint">
           Rien n'est perdu : <b>${pseudo}</b> devient votre premier profil, avec toutes ses parties
           et ses records. Vous pourrez ajouter d'autres profils ensuite, un par joueur.
