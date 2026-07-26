@@ -12,12 +12,13 @@ import {
 } from "drizzle-orm/pg-core";
 import type { RoundData } from "../domain.ts";
 
-// An account: the credentials, nothing else. The e-mail is the unique key
-// (matched case-insensitively); the password is stored hashed (scrypt) — never in
-// clear. `legacyLogin` is the pre-e-mail pseudo: accounts created before the
-// migration can still sign in with it until they claim an e-mail, at which point
-// it is cleared. Both columns are nullable — Postgres treats NULLs as distinct,
-// so the unique indexes accept any number of accounts that lack one of them.
+// An account: an identity, nothing else. The e-mail is the unique key (matched
+// case-insensitively) and the way an account is addressed; *how* one proves to own
+// it lives in `authMethods`. `legacyLogin` is the pre-e-mail pseudo: accounts
+// created before the migration can still sign in with it until they claim an
+// e-mail, at which point it is cleared. Both columns are nullable — Postgres treats
+// NULLs as distinct, so the unique indexes accept any number of accounts that lack
+// one of them.
 //
 // The physical table is still named "users" (renaming it would make drizzle-kit
 // generate a destructive DROP/CREATE, and production migrates unattended at
@@ -28,12 +29,56 @@ export const accounts = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     email: text("email"),
     legacyLogin: text("login"),
-    passwordHash: text("password_hash").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("users_login_lower_idx").on(sql`lower(${t.legacyLogin})`),
     uniqueIndex("users_email_lower_idx").on(sql`lower(${t.email})`),
+  ],
+);
+
+// One way of signing into an account. A password is a method like any other, so
+// "how many ways are left?" and "never remove the last one" are a plain count(*)
+// with no special case. An account can therefore have no password at all (created
+// through Google or GitHub), or several methods at once.
+//
+// Resolving an external identity goes through `(provider, subject)` and nothing
+// else: both halves are immutable and never reassigned by the provider, whereas an
+// e-mail can change hands. `email` here is display material — it must never appear
+// in an authentication WHERE clause. E-mail uniqueness stays where it always was,
+// on `users_email_lower_idx`.
+export const authMethods = pgTable(
+  "auth_methods",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    /** "password" | "google" | "github" (see auth/methods.ts). */
+    provider: text("provider").notNull(),
+    /**
+     * The immutable identifier at the provider: Google's `sub`, GitHub's numeric
+     * `id`. For a password it is the account id — stable and, unlike the e-mail,
+     * never rewritten.
+     */
+    subject: text("subject").notNull(),
+    /** scrypt hash for a password; null for an external identity. */
+    secret: text("secret"),
+    /** The provider's verified e-mail. Display only — never an authentication key. */
+    email: text("email"),
+    /** What the account screen shows (a handle, an e-mail). Nullable. */
+    label: text("label"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (t) => [
+    // The business key: one external identity belongs to exactly one account, and
+    // is never moved or merged.
+    uniqueIndex("auth_methods_provider_subject_idx").on(t.provider, t.subject),
+    // At most one method per provider per account, which is what lets the API
+    // address a method by its provider name and never expose an identity id.
+    uniqueIndex("auth_methods_account_provider_idx").on(t.accountId, t.provider),
+    index("auth_methods_account_idx").on(t.accountId),
   ],
 );
 
@@ -85,6 +130,7 @@ export const games = pgTable(
 );
 
 export type AccountRow = typeof accounts.$inferSelect;
+export type AuthMethodRow = typeof authMethods.$inferSelect;
 export type ProfileRow = typeof profiles.$inferSelect;
 export type GameRow = typeof games.$inferSelect;
 export type NewGameRow = typeof games.$inferInsert;

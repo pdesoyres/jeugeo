@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import { accounts, type AccountRow, profiles, type ProfileRow } from "../db/schema.ts";
+import { accounts, type AccountRow, authMethods, profiles, type ProfileRow } from "../db/schema.ts";
 import { db } from "../db/client.ts";
 
 // Data access for accounts (the physical table is still named "users", see
@@ -31,9 +31,10 @@ export async function findAccountById(id: string): Promise<AccountRow | undefine
 }
 
 /**
- * Sign-up: an account is never useful without a player, so the account and its
- * first profile are created in one transaction (a unique violation on either the
- * e-mail or the profile name rolls the whole thing back).
+ * Sign-up: an account is never useful without a player, so the account, its
+ * password (a sign-in method like any other) and its first profile are created in
+ * one transaction — a unique violation on the e-mail or the profile name rolls the
+ * whole thing back.
  */
 export async function createAccountWithProfile(
   email: string,
@@ -41,11 +42,41 @@ export async function createAccountWithProfile(
   profileName: string,
 ): Promise<{ account: AccountRow; profile: ProfileRow }> {
   return db.transaction(async (tx) => {
-    const account = (await tx.insert(accounts).values({ email, passwordHash }).returning())[0]!;
+    const account = (await tx.insert(accounts).values({ email }).returning())[0]!;
+    await tx.insert(authMethods).values({
+      accountId: account.id,
+      provider: "password",
+      subject: account.id,
+      secret: passwordHash,
+    });
     const profile = (
       await tx.insert(profiles).values({ accountId: account.id, name: profileName }).returning()
     )[0]!;
     return { account, profile };
+  });
+}
+
+/**
+ * Sign-up through an IdP: the e-mail comes from the provider, so there is nothing
+ * left to ask — no password, and no profile yet. The client lands on the profile
+ * screen right after, and the session ladder in the frontend sends it back there
+ * until it creates one.
+ */
+export async function createAccountWithIdentity(
+  email: string,
+  identity: { provider: string; subject: string; label: string | null },
+): Promise<AccountRow> {
+  return db.transaction(async (tx) => {
+    const account = (await tx.insert(accounts).values({ email }).returning())[0]!;
+    await tx.insert(authMethods).values({
+      accountId: account.id,
+      provider: identity.provider,
+      subject: identity.subject,
+      email,
+      label: identity.label,
+      lastUsedAt: new Date(),
+    });
+    return account;
   });
 }
 

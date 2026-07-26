@@ -5,7 +5,8 @@ import {
   findAccountByEmail,
   findAccountByLegacyLogin,
 } from "../accounts/accounts-repository.ts";
-import { hashPassword, verifyPassword } from "../auth/password.ts";
+import { findPasswordMethod } from "../auth/methods-repository.ts";
+import { hashPassword, verifyPasswordOrDecoy } from "../auth/password.ts";
 import { buildSessionPayload, SessionResponseSchema } from "../auth/session-payload.ts";
 import { clearSession, readSession, startSession } from "../auth/session.ts";
 import { listProfiles } from "../profiles/profiles-repository.ts";
@@ -16,6 +17,7 @@ import { uniqueViolation } from "../lib/pg-error.ts";
 const log = getLogger("auth");
 
 export const EmailSchema = z.email().max(200);
+export const PasswordSchema = z.string().min(6).max(200);
 /** A profile name: what the leaderboard shows. No "@", so it can't look like an e-mail. */
 export const ProfileNameSchema = z
   .string()
@@ -26,7 +28,7 @@ export const ProfileNameSchema = z
 
 const RegisterBody = z.object({
   email: EmailSchema,
-  password: z.string().min(6).max(200),
+  password: PasswordSchema,
   profileName: ProfileNameSchema,
 });
 
@@ -34,7 +36,7 @@ const RegisterBody = z.object({
 // still sign in with their old pseudo until they claim one (see routes/account.ts).
 const LoginBody = z.object({
   identifier: z.string().trim().min(3).max(200),
-  password: z.string().min(6).max(200),
+  password: PasswordSchema,
 });
 
 // Public authentication routes (mounted under /api). One account is signed in per
@@ -67,7 +69,11 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       const account = identifier.includes("@")
         ? await findAccountByEmail(identifier)
         : await findAccountByLegacyLogin(identifier);
-      if (!account || !(await verifyPassword(password, account.passwordHash)))
+      // The same 401 covers "no such account", "wrong password" and "this account
+      // has no password" — an account that signs in through Google only must not be
+      // distinguishable from one that doesn't exist.
+      const method = account ? await findPasswordMethod(account.id) : undefined;
+      if (!account || !(await verifyPasswordOrDecoy(password, method?.secret)))
         throw new ApiError(
           401,
           "invalid_credentials",
@@ -110,6 +116,20 @@ export function signupConflict(err: unknown): unknown {
       return new ApiError(409, "email_taken", "Cette adresse e-mail est déjà utilisée.");
     case "profiles_name_lower_idx":
       return new ApiError(409, "profile_name_taken", "Ce pseudo de profil est déjà pris.");
+    // An external identity belongs to exactly one account: never moved, never
+    // merged. Losing that race means someone else linked it first.
+    case "auth_methods_provider_subject_idx":
+      return new ApiError(
+        409,
+        "identity_taken",
+        "Ce compte Google / GitHub est déjà lié à un autre compte GéoQuizz.",
+      );
+    case "auth_methods_account_provider_idx":
+      return new ApiError(
+        409,
+        "provider_already_linked",
+        "Ce compte est déjà lié à ce fournisseur.",
+      );
     default:
       return err;
   }

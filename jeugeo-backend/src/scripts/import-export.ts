@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { hashPassword } from "../auth/password.ts";
 import { db } from "../db/client.ts";
-import { accounts, games, profiles } from "../db/schema.ts";
+import { accounts, authMethods, games, profiles } from "../db/schema.ts";
 import type { RoundData } from "../domain.ts";
 
 // One-off importer for a geoquizz-export.json dump. Each player becomes an
@@ -44,19 +44,33 @@ const path = process.argv[2] ?? "geoquizz-export.json";
 const data = JSON.parse(readFileSync(path, "utf8")) as ExportFile;
 
 // Hash every password up front (in parallel), then insert accounts in one batch.
-// Drizzle returns the inserted rows in values order, so the profiles (and then the
-// games) can be matched back to their player by index.
-const accountValues = await Promise.all(
-  data.players.map(async (p) => ({
-    legacyLogin: p.name,
-    passwordHash: await hashPassword(p.name),
-    createdAt: new Date(p.createdAt),
-  })),
-);
+// Drizzle returns the inserted rows in values order, so the sign-in methods, the
+// profiles and then the games can be matched back to their player by index.
+const hashes = await Promise.all(data.players.map((p) => hashPassword(p.name)));
+const accountValues = data.players.map((p) => ({
+  legacyLogin: p.name,
+  createdAt: new Date(p.createdAt),
+}));
 const insertedAccounts = await db
   .insert(accounts)
   .values(accountValues)
   .returning({ id: accounts.id });
+
+// The password is a sign-in method like any other, so it is a row of its own
+// (subject = the account id, exactly what createAccountWithProfile does).
+await db.insert(authMethods).values(
+  data.players.map((p, i) => {
+    const row = insertedAccounts[i];
+    if (!row) throw new Error(`insert of account ${p.name} returned no row`);
+    return {
+      accountId: row.id,
+      provider: "password",
+      subject: row.id,
+      secret: hashes[i]!,
+      createdAt: new Date(p.createdAt),
+    };
+  }),
+);
 
 const profileValues = data.players.map((p, i) => {
   const row = insertedAccounts[i];
