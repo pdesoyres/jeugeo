@@ -1,21 +1,96 @@
 // Per-user statistics for a mode (or "all" — cross-mode efficiency). Fetches the
 // user's games from the API; the mode comes from the URL (/stats/:mode) and the
 // filter deep-links to a new URL.
-import { html } from "lit";
+import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { base } from "../design-system/styles/base.ts";
 import { apiListGames } from "../game/core/api.ts";
 import { BASE_POINTS } from "../game/core/constants.ts";
-import { CONTINENTS } from "../game/data/continents.ts";
-import { continentLabel, MODES } from "../game/data/modes.ts";
+import { continentLabel } from "../game/data/modes.ts";
 import { navigate, paths } from "../game/core/router.ts";
 import { currentProfileName } from "../game/core/session.ts";
 import type { Game } from "../game/core/types.ts";
-import { GqScreen } from "../game/components/gq-screen.ts";
+import "../design-system/components/gq-message.ts";
+import "./components/gq-mode-filter.ts";
+import "./components/gq-page.ts";
 
 @customElement("gq-stats")
-export class GqStats extends GqScreen {
+export class GqStats extends LitElement {
   @property() mode = "all";
   @state() private games: Game[] | null = null; // null while loading
+
+  static override styles = [
+    base,
+    css`
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-bottom: 18px;
+      }
+      .box {
+        background: var(--panel-2);
+        border-radius: 12px;
+        padding: 12px 14px;
+      }
+      .box b {
+        font-family: var(--mono);
+        font-size: 21px;
+        font-weight: 600;
+        display: block;
+      }
+      .box small {
+        color: var(--muted);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+      .hist-title {
+        font-size: 13px;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+      .hist {
+        display: flex;
+        align-items: flex-end;
+        gap: 4px;
+        height: 140px;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .bar {
+        flex: 1;
+        min-width: 6px;
+        background: linear-gradient(var(--accent-soft), var(--accent));
+        border-radius: 3px 3px 0 0;
+        position: relative;
+        transition: opacity 0.15s;
+      }
+      .bar:hover {
+        opacity: 0.7;
+      }
+      .tip {
+        position: absolute;
+        bottom: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+        margin-bottom: 6px;
+        white-space: nowrap;
+        background: var(--sea-deep);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 5px 9px;
+        font-size: 11px;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.12s;
+        z-index: 5;
+      }
+      .bar:hover .tip {
+        opacity: 1;
+      }
+    `,
+  ];
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -26,34 +101,26 @@ export class GqStats extends GqScreen {
     this.games = await apiListGames().catch(() => []);
   }
 
+  /** The shell and its filter, identical whether the games have arrived or not. */
+  private page(body: unknown) {
+    return html`
+      <gq-page
+        heading="📊 Stats"
+        .sub=${html`Statistiques de <b>${currentProfileName() ?? ""}</b>`}
+      >
+        <gq-mode-filter
+          mode=${this.mode}
+          @select=${(e: CustomEvent<string>) => navigate(paths.stats(e.detail))}
+        ></gq-mode-filter>
+        ${body}
+      </gq-page>
+    `;
+  }
+
   override render() {
     const filter = this.mode;
-    const filterKeys = [...CONTINENTS.map((c) => c.key), ...Object.keys(MODES)];
-    const header = html`
-      <h2 class="page-title">📊 Stats</h2>
-      <p class="page-sub">Statistiques de <b>${currentProfileName() ?? ""}</b></p>
-      <div class="filter-row">
-        <label for="st-filter">Mode :</label>
-        <select
-          class="filter"
-          id="st-filter"
-          @change=${(e: Event) => navigate(paths.stats((e.target as HTMLSelectElement).value))}
-        >
-          <option value="all" ?selected=${filter === "all"}>Tous les modes</option>
-          ${filterKeys.map(
-            (k) => html`<option value=${k} ?selected=${k === filter}>${continentLabel(k)}</option>`,
-          )}
-        </select>
-      </div>
-    `;
-
     if (this.games === null)
-      return html`<div class="page">
-        <div class="page-inner">
-          ${header}
-          <div class="empty">Chargement…</div>
-        </div>
-      </div>`;
+      return this.page(html`<gq-message kind="empty">Chargement…</gq-message>`);
 
     const games = this.games.filter((gm) => filter === "all" || gm.continent === filter);
     const n = games.length;
@@ -81,22 +148,22 @@ export class GqStats extends GqScreen {
 
     const body =
       n === 0
-        ? html`<div class="empty">
+        ? html`<gq-message kind="empty">
             Aucune partie enregistrée${filter !== "all" ? " pour ce mode" : ""}.<br />Lancez une
             partie !
-          </div>`
+          </gq-message>`
         : html`
-            <div class="stat-grid">
-              <div class="stat-box"><b>${n}</b><small>Parties</small></div>
-              <div class="stat-box">
+            <div class="grid">
+              <div class="box"><b>${n}</b><small>Parties</small></div>
+              <div class="box">
                 <b>${fmt(best)}</b><small>${cross ? "Meilleure perf." : "Meilleur score"}</small>
               </div>
-              <div class="stat-box">
+              <div class="box">
                 <b>${fmt(avgVal)}</b><small>${cross ? "Perf. moyenne" : "Score moyen"}</small>
               </div>
-              <div class="stat-box"><b>${avgSpeed}s</b><small>Vitesse moyenne</small></div>
-              <div class="stat-box"><b>${accuracy}%</b><small>Précision</small></div>
-              <div class="stat-box"><b>${perfects}</b><small>Sans-faute</small></div>
+              <div class="box"><b>${avgSpeed}s</b><small>Vitesse moyenne</small></div>
+              <div class="box"><b>${accuracy}%</b><small>Précision</small></div>
+              <div class="box"><b>${perfects}</b><small>Sans-faute</small></div>
             </div>
             <div class="hist-title">
               ${cross ? "Efficacité" : "Score"} par partie
@@ -119,7 +186,7 @@ export class GqStats extends GqScreen {
             </div>
           `;
 
-    return html`<div class="page"><div class="page-inner">${header}${body}</div></div>`;
+    return this.page(body);
   }
 }
 

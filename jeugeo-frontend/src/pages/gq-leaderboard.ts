@@ -4,14 +4,12 @@
 import { css, html, LitElement, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
-import { fields } from "../design-system/styles/controls.ts";
 import { apiLeaderboard } from "../game/core/api.ts";
-import { CONTINENTS } from "../game/data/continents.ts";
-import { continentLabel, MODES } from "../game/data/modes.ts";
 import { navigate, paths } from "../game/core/router.ts";
 import { currentProfileName } from "../game/core/session.ts";
 import type { LeaderboardEntry } from "../game/core/types.ts";
 import "../design-system/components/gq-message.ts";
+import "./components/gq-mode-filter.ts";
 import "./components/gq-page.ts";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
@@ -23,18 +21,7 @@ export class GqLeaderboard extends LitElement {
 
   static override styles = [
     base,
-    fields,
     css`
-      .filter-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 14px;
-      }
-      .filter-row label {
-        color: var(--muted);
-        font-size: 13px;
-      }
       .note {
         color: var(--muted);
         font-size: 12px;
@@ -103,7 +90,6 @@ export class GqLeaderboard extends LitElement {
     const cross = filter === "all";
     const me = currentProfileName();
     const fmt = (v: number): string => (cross ? Math.round(v) + "%" : Math.round(v) + " pts");
-    const filterKeys = [...CONTINENTS.map((c) => c.key), ...Object.keys(MODES)];
 
     let body;
     if (this.board === null) body = html`<gq-message kind="empty">Chargement…</gq-message>`;
@@ -127,21 +113,10 @@ export class GqLeaderboard extends LitElement {
 
     return html`
       <gq-page heading="🏆 Classement">
-        <div class="filter-row">
-          <label for="rk-filter">Mode :</label>
-          <select
-            class="field"
-            id="rk-filter"
-            @change=${(e: Event) =>
-              navigate(paths.leaderboard((e.target as HTMLSelectElement).value))}
-          >
-            <option value="all" ?selected=${cross}>Tous les modes</option>
-            ${filterKeys.map(
-              (k) =>
-                html`<option value=${k} ?selected=${k === filter}>${continentLabel(k)}</option>`,
-            )}
-          </select>
-        </div>
+        <gq-mode-filter
+          mode=${filter}
+          @select=${(e: CustomEvent<string>) => navigate(paths.leaderboard(e.detail))}
+        ></gq-mode-filter>
         <p class="note">
           ${cross
             ? "Meilleure efficacité (% du score max) par joueur, tous modes confondus."
