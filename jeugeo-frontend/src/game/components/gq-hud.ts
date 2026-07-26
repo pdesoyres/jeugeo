@@ -313,6 +313,15 @@ export class GqHud extends LitElement {
         >
           ⚙️ Mon compte
         </button>
+        <button
+          class="account-action"
+          @click=${() => {
+            this.menuOpen = false;
+            this.emit("gq-logout");
+          }}
+        >
+          🚪 Se déconnecter
+        </button>
       </div>
     `;
   }

@@ -16,7 +16,7 @@ import { drawMap, placeCapital } from "./engine/map.ts";
 import { drawPlaceMap } from "./engine/place.ts";
 import { runCountdown, startGame } from "./engine/play.ts";
 import { navigate, paths, reloadRoute } from "./core/router.ts";
-import { selectProfile } from "./core/session.ts";
+import { logout, selectProfile } from "./core/session.ts";
 
 // ---------- header nav (gq-hud → routes) ----------
 const NAV: Record<NavTarget, string> = {
@@ -44,6 +44,14 @@ document.addEventListener("gq-switch", (e) => {
   })();
 });
 document.addEventListener("gq-new-profile", () => navigate(paths.profiles));
+// Signing out lives here only: the account page has no way out of the session.
+document.addEventListener("gq-logout", () => {
+  void (async () => {
+    await logout();
+    renderPlayerChip();
+    navigate(paths.login);
+  })();
+});
 
 // The start gate's "Commencer" button (gq-gate) kicks off the countdown.
 document.addEventListener("gq-start", () => runCountdown());

@@ -1,12 +1,15 @@
-// Account screen: the e-mail the account signs in with, the ways it can sign in
-// (password, Google, GitHub), its profiles (rename, delete, add), and the two ways
-// out — log out, or delete the account and everything it ever played.
+// "Mon compte" — a full page, not a dialog: it fills the overlay and is left
+// through the header nav like any other page. It is split into three sub-pages,
+// one per tab, each with its own URL: the profiles (default), the ways into the
+// account (sign-in methods + password), and the account deletion.
 //
-// Every mutation in the "sign-in methods" section needs a recent authentication. A
-// 403 reauth_required is not an error to show: it means "go confirm, then come
+// Signing out is deliberately absent: it lives in the header's profile menu.
+//
+// Every mutation in the "Connexions" tab needs a recent authentication. A 403
+// reauth_required is not an error to show: it means "go confirm, then come
 // back", so it routes to <gq-confirm>.
-import { html, nothing } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { html, nothing, type PropertyValues } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
 import {
   ApiError,
   apiAuthMethods,
@@ -26,12 +29,21 @@ import {
   deleteProfile,
   hasProfile,
   isAuthed,
-  logout,
   profileList,
   renameProfile,
 } from "../core/session.ts";
 import type { AuthMethodsPayload, AuthProvider } from "../core/types.ts";
 import { GqScreen } from "./gq-screen.ts";
+
+/** Which sub-page of the account is showing; the router sets it from the URL. */
+export type AccountTab = "profiles" | "connections" | "delete";
+
+/** The tab strip, in order. */
+const TABS: { key: AccountTab; path: string; label: string }[] = [
+  { key: "profiles", path: paths.account, label: "👤 Profils" },
+  { key: "connections", path: paths.accountConnections, label: "🔑 Connexions" },
+  { key: "delete", path: paths.accountDelete, label: "🗑 Supprimer" },
+];
 
 /** Human date for the "added on …" line. */
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" });
@@ -42,24 +54,46 @@ const WRONG_CURRENT_PASSWORD =
 
 @customElement("gq-account")
 export class GqAccount extends GqScreen {
+  @property() tab: AccountTab = "profiles";
   /** Id of the profile being renamed inline, or null. */
   @state() private editing: string | null = null;
   @state() private adding = false;
   @state() private error: string | null = null;
   /** Success line, e.g. after coming back from a link flow. */
   @state() private notice: string | null = null;
-  /** null until the methods have loaded. */
+  /** null until the methods have loaded — and after a load that failed. */
   @state() private auth: AuthMethodsPayload | null = null;
+  @state() private methodsLoaded = false;
   /** Which password form is open: set a first one, or change the existing one. */
   @state() private passwordForm: "set" | "change" | null = null;
+  /** The tab of the previous render, to detect a switch (null before the first). */
+  private shown: AccountTab | null = null;
 
   override async connectedCallback(): Promise<void> {
     super.connectedCallback();
     // A link / reauth round-trip reports its outcome in the query string.
-    const outcome = takeUrlOutcome(paths.account);
+    const outcome = takeUrlOutcome(this.tabPath());
     if (outcome?.kind === "error") this.error = outcome.message;
     if (outcome?.kind === "ok") this.notice = outcome.message;
     await this.loadMethods();
+  }
+
+  // The router reuses this element across the three tabs and only updates `tab`,
+  // so a switch closes whatever was open and drops the messages of the tab left.
+  override willUpdate(_changed: PropertyValues<this>): void {
+    if (this.shown !== null && this.shown !== this.tab) {
+      this.editing = null;
+      this.adding = false;
+      this.passwordForm = null;
+      this.error = null;
+      this.notice = null;
+    }
+    this.shown = this.tab;
+  }
+
+  /** The URL of the tab showing — where a round-trip through an IdP comes back. */
+  private tabPath(): string {
+    return TABS.find((t) => t.key === this.tab)?.path ?? paths.account;
   }
 
   private async loadMethods(): Promise<void> {
@@ -67,6 +101,8 @@ export class GqAccount extends GqScreen {
       this.auth = await apiAuthMethods();
     } catch {
       this.auth = null;
+    } finally {
+      this.methodsLoaded = true;
     }
   }
 
@@ -88,21 +124,12 @@ export class GqAccount extends GqScreen {
     }
   }
 
-  /** Send the visitor to confirm their identity, then come back to this screen. */
+  /** Send the visitor to confirm their identity, then come back to this tab. */
   private goConfirm(): void {
-    navigate(`${paths.confirmIdentity}?next=${encodeURIComponent(paths.account)}`);
+    navigate(`${paths.confirmIdentity}?next=${encodeURIComponent(this.tabPath())}`);
   }
 
-  private async doLogout(): Promise<void> {
-    await this.run(logout);
-    navigate(paths.login);
-  }
-
-  private async doDelete(): Promise<void> {
-    if (!confirm("Supprimer votre compte, tous ses profils et toutes leurs parties ?")) return;
-    if (!(await this.run(deleteAccount))) return;
-    navigate(isAuthed() ? paths.menu : paths.login);
-  }
+  // ---- connections tab ----
 
   private async doUnlink(provider: AuthProvider): Promise<void> {
     const label = providerLabels[provider];
@@ -206,12 +233,14 @@ export class GqAccount extends GqScreen {
     `;
   }
 
-  private renderMethods() {
+  private renderConnections() {
     const auth = this.auth;
-    if (!auth) return nothing;
+    if (!auth)
+      return html`<div class="empty">
+        ${this.methodsLoaded ? "Impossible de charger vos modes de connexion." : "Chargement…"}
+      </div>`;
     const hasPassword = auth.methods.some((m) => m.provider === "password");
     return html`
-      <h3 class="account-section">Modes de connexion</h3>
       <p class="account-hint">
         Plusieurs façons d'accéder à ce compte, au choix. Le dernier mode restant ne peut pas être
         retiré.
@@ -235,7 +264,8 @@ export class GqAccount extends GqScreen {
                 (p) => html`
                   <button
                     class="link-btn"
-                    @click=${() => (location.href = oauthStartUrl(p, "link", paths.account))}
+                    @click=${() =>
+                      (location.href = oauthStartUrl(p, "link", paths.accountConnections))}
                   >
                     ＋ Lier ${providerLabels[p]}
                   </button>
@@ -251,6 +281,8 @@ export class GqAccount extends GqScreen {
           `}
     `;
   }
+
+  // ---- profiles tab ----
 
   private async doDeleteProfile(id: string, name: string): Promise<void> {
     if (!confirm(`Supprimer le profil « ${name} » et toutes ses parties ? Action irréversible.`))
@@ -311,49 +343,94 @@ export class GqAccount extends GqScreen {
     `;
   }
 
-  override render() {
+  private renderProfiles() {
     const profiles = profileList();
     const alone = profiles.length <= 1;
     return html`
-      <div class="card wide">
-        <div class="card-head">
-          <h2>Mon compte</h2>
-          <button class="link-btn" @click=${() => navigate(paths.menu)}>✕ Fermer</button>
-        </div>
-        <p class="account-login">Connecté avec <b>${currentAccount()?.email ?? ""}</b></p>
-        ${this.renderMethods()}
+      <p class="account-hint">
+        Un profil par joueur : chacun garde ses parties, ses records et ses options.
+      </p>
+      <div class="profile-list">
+        ${profiles.map((p) => this.renderProfile(p.id, p.name, alone))}
+      </div>
+      ${this.adding
+        ? html`
+            <form class="auth-form" @submit=${(e: Event) => void this.submitNew(e)}>
+              <input
+                name="name"
+                type="text"
+                maxlength="24"
+                placeholder="Pseudo du nouveau profil"
+                autocomplete="nickname"
+                autofocus
+              />
+              <button class="primary" type="submit">Créer le profil</button>
+            </form>
+          `
+        : html`<button class="link-btn" @click=${() => (this.adding = true)}>
+            ＋ Nouveau profil
+          </button>`}
+    `;
+  }
 
-        <h3 class="account-section">Profils</h3>
-        <p class="account-hint">
-          Un profil par joueur : chacun garde ses parties, ses records et ses options.
-        </p>
-        <div class="profile-list">
-          ${profiles.map((p) => this.renderProfile(p.id, p.name, alone))}
-        </div>
-        ${this.adding
-          ? html`
-              <form class="auth-form" @submit=${(e: Event) => void this.submitNew(e)}>
-                <input
-                  name="name"
-                  type="text"
-                  maxlength="24"
-                  placeholder="Pseudo du nouveau profil"
-                  autocomplete="nickname"
-                  autofocus
-                />
-                <button class="primary" type="submit">Créer le profil</button>
-              </form>
-            `
-          : html`<button class="link-btn" @click=${() => (this.adding = true)}>
-              ＋ Nouveau profil
-            </button>`}
-        ${this.notice ? html`<div class="auth-notice">${this.notice}</div>` : ""}
-        ${this.error ? html`<div class="auth-error">${this.error}</div>` : ""}
+  // ---- delete tab ----
 
-        <button class="primary" @click=${() => void this.doLogout()}>Se déconnecter</button>
-        <button class="link-btn danger account-delete" @click=${() => void this.doDelete()}>
-          🗑 Supprimer mon compte et toutes les parties
-        </button>
+  private async doDelete(): Promise<void> {
+    if (!confirm("Supprimer votre compte, tous ses profils et toutes leurs parties ?")) return;
+    if (!(await this.run(deleteAccount))) return;
+    navigate(isAuthed() ? paths.menu : paths.login);
+  }
+
+  private renderDelete() {
+    const profiles = profileList();
+    return html`
+      <p class="account-hint">
+        La suppression efface le compte
+        <b>${currentAccount()?.email ?? ""}</b>, ses ${profiles.length}
+        profil${profiles.length > 1 ? "s" : ""} et toutes leurs parties, records et options. Les
+        scores disparaissent du classement. Cette action est définitive.
+      </p>
+      <button class="danger-btn" @click=${() => void this.doDelete()}>
+        🗑 Supprimer mon compte et toutes les parties
+      </button>
+    `;
+  }
+
+  private renderTab() {
+    switch (this.tab) {
+      case "connections":
+        return this.renderConnections();
+      case "delete":
+        return this.renderDelete();
+      case "profiles":
+        return this.renderProfiles();
+    }
+  }
+
+  override render() {
+    return html`
+      <div class="page">
+        <div class="page-inner">
+          <h2 class="page-title">⚙️ Mon compte</h2>
+          <p class="page-sub">Connecté avec <b>${currentAccount()?.email ?? ""}</b></p>
+          <nav class="subtabs" role="tablist">
+            ${TABS.map(
+              (t) => html`
+                <button
+                  class="subtab ${t.key === this.tab ? "active" : ""}"
+                  role="tab"
+                  aria-selected=${t.key === this.tab}
+                  @click=${() => navigate(t.path)}
+                >
+                  ${t.label}
+                </button>
+              `,
+            )}
+          </nav>
+          ${this.notice ? html`<div class="auth-notice">${this.notice}</div>` : nothing}
+          ${this.error ? html`<div class="auth-error">${this.error}</div>` : nothing}
+          ${this.renderTab()}
+        </div>
       </div>
     `;
   }

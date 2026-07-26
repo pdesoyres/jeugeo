@@ -8,7 +8,11 @@ import type { Router } from "@lit-labs/router";
 export const paths = {
   menu: "/",
   login: "/login",
+  /** "Mon compte", on its profiles tab — the page's default. */
   account: "/account",
+  /** Its two other tabs: the ways into the account, and deleting it. */
+  accountConnections: "/account/connections",
+  accountDelete: "/account/delete",
   /** Blocking screen for accounts that still sign in with their old pseudo. */
   claimEmail: "/account/email",
   /** "Confirmez votre identité" — the step-up screen sensitive operations route to. */

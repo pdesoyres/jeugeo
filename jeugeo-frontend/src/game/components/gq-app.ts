@@ -125,10 +125,21 @@ export class GqApp extends GqScreen {
       enter: this.gateEnter("profile", "ok"),
       render: () => html`<gq-profiles></gq-profiles>`,
     },
+    // "Mon compte" is one page with three tabs, one URL each.
     {
       path: paths.account,
       enter: this.overlayEnter(),
-      render: () => html`<gq-account></gq-account>`,
+      render: () => html`<gq-account tab="profiles"></gq-account>`,
+    },
+    {
+      path: paths.accountConnections,
+      enter: this.overlayEnter(),
+      render: () => html`<gq-account tab="connections"></gq-account>`,
+    },
+    {
+      path: paths.accountDelete,
+      enter: this.overlayEnter(),
+      render: () => html`<gq-account tab="delete"></gq-account>`,
     },
     {
       // Step-up: reachable as soon as an account is signed in, including one that

@@ -121,7 +121,7 @@ export class GqConfirm extends GqScreen {
             `
           : nothing}
         ${this.error ? html`<div class="auth-error">${this.error}</div>` : ""}
-        <button class="link-btn" @click=${() => navigate(paths.account)}>Annuler</button>
+        <button class="link-btn" @click=${() => navigate(this.next)}>Annuler</button>
       </div>
     `;
   }
