@@ -33,7 +33,7 @@ style: one account, one player per profile). The e-mail is the account's unique
 key; the profile name is unique across the whole base and is the identity shown
 on the leaderboard. Games, records and the per-player options belong to the
 **profile**, not to the account. Sessions use a signed cookie holding
-`{ accountId, profileId }`; passwords are hashed with scrypt.
+`{ accountId, profileId, at }`.
 
 Accounts created before the e-mail migration still sign in with their old pseudo
 (`users.login`) until they claim an e-mail on a blocking screen — the API refuses
@@ -41,11 +41,59 @@ game data with `email_required` until they do. Their pseudo became their first
 profile. Once every account has claimed one, that login branch and the `login`
 column can go.
 
+### Signing in
+
+An account can be reached several ways, and each one is a row in `auth_methods`
+— the password included (`provider = "password"`, `subject` = the account id,
+`secret` = the scrypt hash). So an account may have no password at all (created
+through Google or GitHub), or a password plus two identities. Consequences worth
+keeping in mind:
+
+- **An external identity is resolved by `(provider, subject)` and nothing else.**
+  Both halves are immutable at the provider and never reassigned.
+  `auth_methods.email` is display material and must never appear in an
+  authentication `WHERE` clause. E-mail uniqueness stays on `users_email_lower_idx`.
+- **An IdP sign-in never rewrites `accounts.email`.** It only refreshes the
+  method's own `email` / `label`. That is what makes a changed address at the
+  provider harmless: it can't be used to take over the key of another account. If
+  e-mail-based account recovery is ever added, this threat model changes and needs
+  re-reading. Unlinking a method doesn't clear `accounts.email` either — the
+  e-mail is the account's key, not a property of the method that supplied it.
+- **The last method can't be removed** (`409 last_auth_method`), which is the only
+  thing preventing an account from being locked out of itself. Removing the very
+  method the current session was opened with _is_ allowed: the session cookie is
+  independent of it.
+- **One e-mail, one account.** An IdP presenting an address that already belongs
+  to another account is refused outright (`email_taken`) — never merged, never
+  duplicated. And an identity already linked elsewhere is refused too
+  (`identity_taken`): identities are never moved between accounts.
+- **Step-up ("sudo").** `at` in the session cookie is when the account last
+  authenticated. Past `AUTH_REAUTH_MAX_AGE_S`, anything sensitive (linking or
+  removing a method, changing the password, deleting the account) answers
+  `403 reauth_required` and the client routes to `/account/confirm`. Cookies
+  issued before this existed read as `at: 0` — stale, never signed out. Anything
+  that rewrites the cookie without authenticating must carry `at` over.
+- An IdP must declare the e-mail **verified**, or the flow fails with
+  `idp_email_missing`: that address is about to become an account key. (Our own
+  sign-up still verifies nothing — a known gap, and a prerequisite for any future
+  "forgot my password".)
+
+Cookies, all `HttpOnly` + `SameSite=Lax` + `Path=/`: `__Host-session`,
+`__Host-oauth-flow` (signed, carries the intent of a round-trip),
+`__Host-oauth-state-<provider>` and `__Host-oauth-verifier-<provider>` (the
+plugin's CSRF state and PKCE verifier, cleared by the callback). **They all
+require https — hitting the backend directly on `http://localhost:8080` makes
+every one of them vanish in silence.** That is debugging trap number one; use the
+Vite origin (`https://localhost:5173`), or set `COOKIE_SECURE=false`, which drops
+both the `Secure` flag and the `__Host-` prefix everywhere at once.
+
 The game's frontend modules (`jeugeo-frontend/src/game`) are layered:
 
 - `app.ts` — bootstrap: registers the components and wires the global events.
 - `core/` — the runtime everything sits on: shared types and tunables, the
-  mutable game `context`, the session, the router, the `/api` client.
+  mutable game `context`, the session, the router, the `/api` client, and
+  `auth-errors.ts` (the single French copy table for the outcome codes an OAuth
+  round-trip reports back in the query string).
 - `data/` — what content exists: the world data, continents, modes, and the
   capitals / cities / flags datasets (lazy-loaded and cached). The rivers are the
   exception: `rivers-world.ts` / `rivers-france.ts` are **generated** by
@@ -79,14 +127,37 @@ In dev, Vite serves the frontend (port 5173) and proxies `/api` to the backend
 Env is loaded by mise from `.env` (committed, non-secret) and `.env.local`
 (uncommitted secrets — see `.env.local.example`). Backend config is read via
 `@clevercloud/reglage` in `jeugeo-backend/src/config.ts`. Key values:
-`DATABASE_URL` (Postgres; local docker-compose, prod = Clever Cloud add-on URI)
-and `SESSION_SECRET` (signs the session cookie; has a dev default, set it in prod).
+
+- `DATABASE_URL` — Postgres; local docker-compose, prod = Clever Cloud add-on URI.
+- `SESSION_SECRET` — signs the session cookie and the OAuth flow cookie. Has a dev
+  default; set it in prod.
+- `PUBLIC_BASE_URL` — the app's public origin, used **only** to build the OAuth
+  `redirect_uri`, which providers compare character for character. Every other
+  redirection is a relative path, so nothing else depends on it.
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID` /
+  `GITHUB_CLIENT_SECRET` — a provider is enabled only when **both** halves are
+  set, which `config.ts` is the single judge of. Without them the buttons don't
+  appear and the routes answer `404 provider_disabled`, so the app runs fine with
+  no credentials at all. Callback URLs are
+  `<PUBLIC_BASE_URL>/api/auth/oauth/{google,github}/callback`; Google accepts
+  several redirect URIs per client, GitHub only one (hence one OAuth app per
+  environment). Scopes: `openid email profile` for Google (all non-sensitive, no
+  verification review), `read:user user:email` for GitHub (the second is required —
+  `GET /user` hides a private address).
+- `AUTH_REAUTH_MAX_AGE_S` — how long an authentication stays fresh (default 900).
+  Set it to `10` to exercise the step-up path in dev.
+- `COOKIE_SECURE` — `false` only for dev over plain http; it drops the `Secure`
+  flag _and_ the `__Host-` prefix together. The fallback if the Google console
+  refuses an https localhost redirect URI (then also drop `basicSsl()` from
+  `jeugeo-frontend/vite.config.ts`).
 
 The DB schema lives in `jeugeo-backend/src/db/schema.ts` (drizzle); migrations
 are generated into `src/db/migrations` and applied at startup. Note the physical
 table behind `accounts` is still named `users` (renaming it would make drizzle-kit
 emit a destructive DROP/CREATE, and production migrates unattended at boot) —
-only the TypeScript names carry the account/profile vocabulary.
+only the TypeScript names carry the account/profile vocabulary. drizzle-kit only
+generates DDL, so a migration needing a data backfill gets it hand-written into
+the generated file, in the right order (see `0001` and `0003`).
 
 ## Toolchain
 
@@ -101,3 +172,7 @@ starts with `pnpm start` (the backend serves that dist and the API, and migrates
 on boot). `CC_HEALTH_CHECK_PATH=/api/health` (see `.env`). Set `DATABASE_URL` to
 the add-on's `POSTGRESQL_ADDON_URI` and `SESSION_SECRET` to a long random string.
 Link the app with `clever link` to generate `.clever.json`.
+
+For the IdP sign-ins, also set `PUBLIC_BASE_URL` to the production domain and the
+four provider credentials (`clever env set`). Leave `COOKIE_SECURE` alone — the
+default `true` is the right one everywhere but local http.
