@@ -8,8 +8,10 @@
 // Every mutation in the "Connexions" tab needs a recent authentication. A 403
 // reauth_required is not an error to show: it means "go confirm, then come
 // back", so it routes to <gq-confirm>.
-import { html, nothing, type PropertyValues } from "lit";
+import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { base } from "../design-system/styles/base.ts";
+import { buttons, fields } from "../design-system/styles/controls.ts";
 import {
   ApiError,
   apiAuthMethods,
@@ -33,7 +35,9 @@ import {
   renameProfile,
 } from "../game/core/session.ts";
 import type { AuthMethodsPayload, AuthProvider } from "../game/core/types.ts";
-import { GqScreen } from "../game/components/gq-screen.ts";
+import "../design-system/components/gq-message.ts";
+import "../design-system/components/gq-tabs.ts";
+import "./components/gq-page.ts";
 
 /** Which sub-page of the account is showing; the router sets it from the URL. */
 export type AccountTab = "profiles" | "connections" | "delete";
@@ -53,7 +57,99 @@ const WRONG_CURRENT_PASSWORD =
   "Mot de passe actuel incorrect : le mot de passe n'a pas été changé.";
 
 @customElement("gq-account")
-export class GqAccount extends GqScreen {
+export class GqAccount extends LitElement {
+  static override styles = [
+    base,
+    buttons,
+    fields,
+    css`
+      .hint {
+        font-size: 12px;
+        color: var(--muted);
+        margin: 0 0 10px;
+      }
+      .hint b {
+        color: var(--text);
+      }
+      /* Feedback sits between the tab strip and the panel it belongs to. */
+      gq-message[kind="error"],
+      gq-message[kind="notice"] {
+        margin-bottom: 14px;
+      }
+
+      /* Sign-in methods: one row per way into the account. */
+      .method-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 6px 0 10px;
+      }
+      .method-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 11px 14px;
+        border-radius: 12px;
+        background: var(--panel-2);
+        border: 1px solid transparent;
+      }
+      .mname {
+        font-weight: 600;
+      }
+      .mmeta {
+        color: var(--muted);
+        font-size: 12px;
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .method-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        margin-bottom: 6px;
+      }
+
+      /* Profiles: one row each, renamed in place. */
+      .profile-list {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-bottom: 8px;
+      }
+      .profile-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--panel-2);
+      }
+      .profile-avatar {
+        font-size: 16px;
+        line-height: 1;
+      }
+      .profile-name {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .tick {
+        color: var(--accent);
+      }
+      /* Push the actions to the right of the row (the name grows, the buttons
+         don't). */
+      .profile-row button:first-of-type {
+        margin-left: auto;
+      }
+      .profile-row .field {
+        flex: 1;
+        min-width: 0;
+      }
+    `,
+  ];
+
   @property() tab: AccountTab = "profiles";
   /** Id of the profile being renamed inline, or null. */
   @state() private editing: string | null = null;
@@ -181,7 +277,7 @@ export class GqAccount extends GqScreen {
         <span class="mname">${providerLabels[provider]}</span>
         <span class="mmeta">${meta}</span>
         <button
-          class="link-btn danger"
+          class="link danger"
           title=${canRemove
             ? "Retirer ce mode de connexion"
             : "Un compte garde au moins un mode de connexion"}
@@ -197,10 +293,11 @@ export class GqAccount extends GqScreen {
   private renderPasswordForm() {
     const setting = this.passwordForm === "set";
     return html`
-      <form class="auth-form" @submit=${(e: Event) => void this.submitPassword(e)}>
+      <form class="stack" @submit=${(e: Event) => void this.submitPassword(e)}>
         ${setting
           ? nothing
           : html`<input
+              class="field"
               name="current"
               type="password"
               maxlength="200"
@@ -209,6 +306,7 @@ export class GqAccount extends GqScreen {
               autofocus
             />`}
         <input
+          class="field"
           name="password"
           type="password"
           maxlength="200"
@@ -217,6 +315,7 @@ export class GqAccount extends GqScreen {
           ?autofocus=${setting}
         />
         <input
+          class="field"
           name="confirm"
           type="password"
           maxlength="200"
@@ -226,7 +325,7 @@ export class GqAccount extends GqScreen {
         <button class="primary" type="submit">
           ${setting ? "Définir le mot de passe" : "Changer le mot de passe"}
         </button>
-        <button class="link-btn" type="button" @click=${() => (this.passwordForm = null)}>
+        <button class="link" type="button" @click=${() => (this.passwordForm = null)}>
           Annuler
         </button>
       </form>
@@ -236,12 +335,12 @@ export class GqAccount extends GqScreen {
   private renderConnections() {
     const auth = this.auth;
     if (!auth)
-      return html`<div class="empty">
+      return html`<gq-message kind="empty">
         ${this.methodsLoaded ? "Impossible de charger vos modes de connexion." : "Chargement…"}
-      </div>`;
+      </gq-message>`;
     const hasPassword = auth.methods.some((m) => m.provider === "password");
     return html`
-      <p class="account-hint">
+      <p class="hint">
         Plusieurs façons d'accéder à ce compte, au choix. Le dernier mode restant ne peut pas être
         retiré.
       </p>
@@ -263,7 +362,7 @@ export class GqAccount extends GqScreen {
               ${auth.linkable.map(
                 (p) => html`
                   <button
-                    class="link-btn"
+                    class="link"
                     @click=${() =>
                       (location.href = oauthStartUrl(p, "link", paths.accountConnections))}
                   >
@@ -272,7 +371,7 @@ export class GqAccount extends GqScreen {
                 `,
               )}
               <button
-                class="link-btn"
+                class="link"
                 @click=${() => (this.passwordForm = hasPassword ? "change" : "set")}
               >
                 ${hasPassword ? "🔑 Changer le mot de passe" : "＋ Définir un mot de passe"}
@@ -315,11 +414,16 @@ export class GqAccount extends GqScreen {
     if (this.editing === id)
       return html`
         <form class="profile-row" @submit=${(e: Event) => void this.submitRename(e, id)}>
-          <input name="name" type="text" maxlength="24" .value=${name} autofocus />
-          <button class="link-btn" type="submit">Enregistrer</button>
-          <button class="link-btn" type="button" @click=${() => (this.editing = null)}>
-            Annuler
-          </button>
+          <input
+            class="field compact"
+            name="name"
+            type="text"
+            maxlength="24"
+            .value=${name}
+            autofocus
+          />
+          <button class="link" type="submit">Enregistrer</button>
+          <button class="link" type="button" @click=${() => (this.editing = null)}>Annuler</button>
         </form>
       `;
     const active = currentProfile()?.id === id;
@@ -328,11 +432,11 @@ export class GqAccount extends GqScreen {
         <span class="profile-avatar">👤</span>
         <span class="profile-name">${name}</span>
         ${active ? html`<span class="tick">✓</span>` : nothing}
-        <button class="link-btn" title="Renommer" @click=${() => (this.editing = id)}>
+        <button class="link" title="Renommer" @click=${() => (this.editing = id)}>
           ✏️ Renommer
         </button>
         <button
-          class="link-btn danger"
+          class="link danger"
           title=${alone ? "Un compte garde au moins un profil" : "Supprimer ce profil"}
           ?disabled=${alone}
           @click=${() => void this.doDeleteProfile(id, name)}
@@ -347,7 +451,7 @@ export class GqAccount extends GqScreen {
     const profiles = profileList();
     const alone = profiles.length <= 1;
     return html`
-      <p class="account-hint">
+      <p class="hint">
         Un profil par joueur : chacun garde ses parties, ses records et ses options.
       </p>
       <div class="profile-list">
@@ -355,8 +459,9 @@ export class GqAccount extends GqScreen {
       </div>
       ${this.adding
         ? html`
-            <form class="auth-form" @submit=${(e: Event) => void this.submitNew(e)}>
+            <form class="stack" @submit=${(e: Event) => void this.submitNew(e)}>
               <input
+                class="field"
                 name="name"
                 type="text"
                 maxlength="24"
@@ -367,7 +472,7 @@ export class GqAccount extends GqScreen {
               <button class="primary" type="submit">Créer le profil</button>
             </form>
           `
-        : html`<button class="link-btn" @click=${() => (this.adding = true)}>
+        : html`<button class="link" @click=${() => (this.adding = true)}>
             ＋ Nouveau profil
           </button>`}
     `;
@@ -384,13 +489,13 @@ export class GqAccount extends GqScreen {
   private renderDelete() {
     const profiles = profileList();
     return html`
-      <p class="account-hint">
+      <p class="hint">
         La suppression efface le compte
         <b>${currentAccount()?.email ?? ""}</b>, ses ${profiles.length}
         profil${profiles.length > 1 ? "s" : ""} et toutes leurs parties, records et options. Les
         scores disparaissent du classement. Cette action est définitive.
       </p>
-      <button class="danger-btn" @click=${() => void this.doDelete()}>
+      <button class="destructive" @click=${() => void this.doDelete()}>
         🗑 Supprimer mon compte et toutes les parties
       </button>
     `;
@@ -409,29 +514,20 @@ export class GqAccount extends GqScreen {
 
   override render() {
     return html`
-      <div class="page">
-        <div class="page-inner">
-          <h2 class="page-title">⚙️ Mon compte</h2>
-          <p class="page-sub">Connecté avec <b>${currentAccount()?.email ?? ""}</b></p>
-          <nav class="subtabs" role="tablist">
-            ${TABS.map(
-              (t) => html`
-                <button
-                  class="subtab ${t.key === this.tab ? "active" : ""}"
-                  role="tab"
-                  aria-selected=${t.key === this.tab}
-                  @click=${() => navigate(t.path)}
-                >
-                  ${t.label}
-                </button>
-              `,
-            )}
-          </nav>
-          ${this.notice ? html`<div class="auth-notice">${this.notice}</div>` : nothing}
-          ${this.error ? html`<div class="auth-error">${this.error}</div>` : nothing}
-          ${this.renderTab()}
-        </div>
-      </div>
+      <gq-page
+        heading="⚙️ Mon compte"
+        .sub=${html`Connecté avec <b>${currentAccount()?.email ?? ""}</b>`}
+      >
+        <gq-tabs
+          .tabs=${TABS}
+          current=${this.tab}
+          @select=${(e: CustomEvent<string>) =>
+            navigate(TABS.find((t) => t.key === e.detail)?.path ?? paths.account)}
+        ></gq-tabs>
+        ${this.notice ? html`<gq-message kind="notice">${this.notice}</gq-message>` : nothing}
+        ${this.error ? html`<gq-message kind="error">${this.error}</gq-message>` : nothing}
+        ${this.renderTab()}
+      </gq-page>
     `;
   }
 }
