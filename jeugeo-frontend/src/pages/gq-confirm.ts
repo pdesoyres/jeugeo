@@ -9,12 +9,12 @@
 // carries the operation that was interrupted, so it resumes on its own afterwards.
 import { html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import { ApiError, apiAuthMethods, apiReauthPassword, oauthStartUrl } from "../core/api.ts";
-import { authErrorMessage, providerLabels } from "../core/auth-errors.ts";
-import { navigate, paths } from "../core/router.ts";
-import type { AuthMethod, AuthProvider } from "../core/types.ts";
-import { GqScreen } from "./gq-screen.ts";
-import "./gq-card.ts"; // the layout this screen sits in
+import { ApiError, apiAuthMethods, apiReauthPassword, oauthStartUrl } from "../game/core/api.ts";
+import { authErrorMessage, providerLabels } from "../game/core/auth-errors.ts";
+import { navigate, paths } from "../game/core/router.ts";
+import type { AuthMethod, AuthProvider } from "../game/core/types.ts";
+import { GqScreen } from "../game/components/gq-screen.ts";
+import "./components/gq-card.ts"; // the layout this screen sits in
 
 @customElement("gq-confirm")
 export class GqConfirm extends GqScreen {

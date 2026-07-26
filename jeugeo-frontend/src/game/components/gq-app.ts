@@ -14,16 +14,17 @@ import { hasProfile, isAuthed, loadSession, needsEmail } from "../core/session.t
 import { enterMenuSurface, enterOverlaySurface } from "../engine/surface.ts";
 import type { ActiveNav } from "../core/types.ts";
 import { GqScreen } from "./gq-screen.ts";
-// Screen components (registered as a side effect of importing them).
-import "./gq-menu.ts";
-import "./gq-auth.ts";
-import "./gq-claim-email.ts";
-import "./gq-profiles.ts";
-import "./gq-account.ts";
-import "./gq-confirm.ts";
-import "./gq-stats.ts";
-import "./gq-options.ts";
-import "./gq-leaderboard.ts";
+// The pages (registered as a side effect of importing them). They are the only
+// components tied to the router, and the only reason this file names them.
+import "../../pages/gq-menu.ts";
+import "../../pages/gq-auth.ts";
+import "../../pages/gq-claim-email.ts";
+import "../../pages/gq-profiles.ts";
+import "../../pages/gq-account.ts";
+import "../../pages/gq-confirm.ts";
+import "../../pages/gq-stats.ts";
+import "../../pages/gq-options.ts";
+import "../../pages/gq-leaderboard.ts";
 
 /**
  * How far along the sign-in ladder we are. Playing requires all three rungs: an

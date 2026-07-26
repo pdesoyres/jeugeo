@@ -3,8 +3,8 @@
 // pick their own difficulty; saved via the API.
 import { html } from "lit";
 import { customElement } from "lit/decorators.js";
-import { currentProfileName, getOptions, setOptions } from "../core/session.ts";
-import { GqScreen } from "./gq-screen.ts";
+import { currentProfileName, getOptions, setOptions } from "../game/core/session.ts";
+import { GqScreen } from "../game/components/gq-screen.ts";
 
 @customElement("gq-options")
 export class GqOptions extends GqScreen {

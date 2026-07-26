@@ -17,10 +17,10 @@ import {
   apiSetPassword,
   apiUnlinkMethod,
   oauthStartUrl,
-} from "../core/api.ts";
-import { providerLabels, takeUrlOutcome } from "../core/auth-errors.ts";
-import { renderPlayerChip } from "../engine/ui.ts";
-import { navigate, paths } from "../core/router.ts";
+} from "../game/core/api.ts";
+import { providerLabels, takeUrlOutcome } from "../game/core/auth-errors.ts";
+import { renderPlayerChip } from "../game/engine/ui.ts";
+import { navigate, paths } from "../game/core/router.ts";
 import {
   createProfile,
   currentAccount,
@@ -31,9 +31,9 @@ import {
   isAuthed,
   profileList,
   renameProfile,
-} from "../core/session.ts";
-import type { AuthMethodsPayload, AuthProvider } from "../core/types.ts";
-import { GqScreen } from "./gq-screen.ts";
+} from "../game/core/session.ts";
+import type { AuthMethodsPayload, AuthProvider } from "../game/core/types.ts";
+import { GqScreen } from "../game/components/gq-screen.ts";
 
 /** Which sub-page of the account is showing; the router sets it from the URL. */
 export type AccountTab = "profiles" | "connections" | "delete";

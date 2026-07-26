@@ -4,12 +4,12 @@
 // needs no password: within one account, everyone is family.
 import { html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import { ApiError } from "../core/api.ts";
-import { renderPlayerChip } from "../engine/ui.ts";
-import { navigate, paths } from "../core/router.ts";
-import { createProfile, hasProfile, profileList, selectProfile } from "../core/session.ts";
-import { GqScreen } from "./gq-screen.ts";
-import "./gq-card.ts"; // the layout this screen sits in
+import { ApiError } from "../game/core/api.ts";
+import { renderPlayerChip } from "../game/engine/ui.ts";
+import { navigate, paths } from "../game/core/router.ts";
+import { createProfile, hasProfile, profileList, selectProfile } from "../game/core/session.ts";
+import { GqScreen } from "../game/components/gq-screen.ts";
+import "./components/gq-card.ts"; // the layout this screen sits in
 
 @customElement("gq-profiles")
 export class GqProfiles extends GqScreen {

@@ -106,7 +106,15 @@ The game's frontend modules (`jeugeo-frontend/src/game`) are layered:
 - `engine/` — the game itself: the turn loops (`play`, `place`), the end flow,
   the d3 map + labels, and `ui.ts`, the only bridge from game logic to the
   components (game modules never touch the DOM directly).
-- `components/` — the Lit components (`<gq-*>`), driven through `engine/ui.ts`.
+- `components/` — the Lit components of the game surface (`<gq-hud>`,
+  `<gq-toolbar>`, `<gq-prompt>`, `<gq-recap>`, `<gq-gate>`), driven through
+  `engine/ui.ts`, plus `<gq-app>`, the shell that owns the router.
+
+The routed screens live outside it, in `jeugeo-frontend/src/pages` — one file per
+page, and the only components that know the router exists. What several of them
+share sits in `pages/components` (`<gq-card>`, the centred layout for the short
+screens). Anything genuinely low-level and domain-agnostic belongs one floor
+down, in `src/design-system`.
 
 ## Common commands
 

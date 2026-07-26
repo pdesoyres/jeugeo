@@ -2,13 +2,13 @@
 // /play/:mode via the router.
 import { html } from "lit";
 import { customElement } from "lit/decorators.js";
-import { CONTINENTS, isSovereign } from "../data/continents.ts";
-import { ctx } from "../core/context.ts";
-import { MODES } from "../data/modes.ts";
-import { paths, navigate } from "../core/router.ts";
-import { getOptions } from "../core/session.ts";
-import { GqScreen } from "./gq-screen.ts";
-import "./gq-card.ts"; // the layout this screen sits in
+import { CONTINENTS, isSovereign } from "../game/data/continents.ts";
+import { ctx } from "../game/core/context.ts";
+import { MODES } from "../game/data/modes.ts";
+import { paths, navigate } from "../game/core/router.ts";
+import { getOptions } from "../game/core/session.ts";
+import { GqScreen } from "../game/components/gq-screen.ts";
+import "./components/gq-card.ts"; // the layout this screen sits in
 
 @customElement("gq-menu")
 export class GqMenu extends GqScreen {

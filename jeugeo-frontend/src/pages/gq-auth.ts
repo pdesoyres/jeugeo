@@ -5,19 +5,19 @@
 // the HUD and routes on to whatever the session still needs.
 import { html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import { ApiError, apiProviders, oauthStartUrl } from "../core/api.ts";
-import { providerLabels, takeUrlOutcome } from "../core/auth-errors.ts";
-import { renderPlayerChip } from "../engine/ui.ts";
-import { navigate, paths } from "../core/router.ts";
+import { ApiError, apiProviders, oauthStartUrl } from "../game/core/api.ts";
+import { providerLabels, takeUrlOutcome } from "../game/core/auth-errors.ts";
+import { renderPlayerChip } from "../game/engine/ui.ts";
+import { navigate, paths } from "../game/core/router.ts";
 import {
   hasProfile,
   login as doLogin,
   needsEmail,
   register as doRegister,
-} from "../core/session.ts";
-import type { AuthProvider } from "../core/types.ts";
-import { GqScreen } from "./gq-screen.ts";
-import "./gq-card.ts"; // the layout this screen sits in
+} from "../game/core/session.ts";
+import type { AuthProvider } from "../game/core/types.ts";
+import { GqScreen } from "../game/components/gq-screen.ts";
+import "./components/gq-card.ts"; // the layout this screen sits in
 
 @customElement("gq-auth")
 export class GqAuth extends GqScreen {
