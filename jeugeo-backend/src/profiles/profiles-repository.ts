@@ -38,9 +38,37 @@ export async function isNameTaken(name: string, exceptId?: string): Promise<bool
   return row !== undefined && row.id !== exceptId;
 }
 
-export async function createProfile(accountId: string, name: string): Promise<ProfileRow> {
-  const rows = await db.insert(profiles).values({ accountId, name }).returning();
-  return rows[0]!;
+/** What {@link createProfileUnlessFull} settled on; routes/profiles.ts turns it into an error. */
+export type CreateOutcome = ProfileRow | "too_many";
+
+/**
+ * Create a profile unless the account already holds `max` of them. Counting and
+ * inserting must be atomic, so the whole thing runs in one transaction behind a row
+ * lock on the account — the same lock `deleteMethodUnlessLast` takes (see
+ * auth/methods-repository.ts), and for the same reason: concurrent creations would
+ * otherwise each read the count before any of them had inserted, and every one of
+ * them would carry the account past the ceiling.
+ *
+ * The name is still the unique index's business: a violation rolls the transaction
+ * back and reaches the caller, which maps it (see routes/auth.ts `signupConflict`).
+ */
+export async function createProfileUnlessFull(
+  accountId: string,
+  name: string,
+  max: number,
+): Promise<CreateOutcome> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select "id" from "users" where "id" = ${accountId} for update`);
+
+    const held = await tx
+      .select({ id: profiles.id })
+      .from(profiles)
+      .where(eq(profiles.accountId, accountId));
+    if (held.length >= max) return "too_many";
+
+    const rows = await tx.insert(profiles).values({ accountId, name }).returning();
+    return rows[0]!;
+  });
 }
 
 export async function renameProfile(id: string, name: string): Promise<void> {

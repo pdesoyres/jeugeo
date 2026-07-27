@@ -3,7 +3,7 @@ import { z } from "zod";
 import { buildSessionPayload, SessionResponseSchema } from "../auth/session-payload.ts";
 import { setSessionProfile } from "../auth/session.ts";
 import {
-  createProfile,
+  createProfileUnlessFull,
   deleteProfile,
   findProfileForAccount,
   listProfiles,
@@ -47,13 +47,16 @@ export const profileRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (req, reply) => {
       const accountId = req.accountId!;
-      const existing = await listProfiles(accountId);
-      if (existing.length >= MAX_PROFILES)
+      // The ceiling is counted and the row inserted in one transaction, behind a lock
+      // on the account: a count read before the insert would let a burst of requests
+      // all see the same "not full yet" and every one of them go through.
+      const profile = await createProfileUnlessFull(accountId, req.body.name, MAX_PROFILES).catch(
+        (err: unknown) => {
+          throw signupConflict(err);
+        },
+      );
+      if (profile === "too_many")
         throw apiError("too_many_profiles", `An account is limited to ${MAX_PROFILES} profiles.`);
-
-      const profile = await createProfile(accountId, req.body.name).catch((err: unknown) => {
-        throw signupConflict(err);
-      });
       // A brand-new profile takes over: you create it to play with it.
       await setSessionProfile(req, profile.id);
       return reply.code(201).send(await buildSessionPayload(req, reply));
