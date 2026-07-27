@@ -5,6 +5,7 @@ import {
   findAccountByEmail,
   findAccountByLegacyLogin,
 } from "../accounts/accounts-repository.ts";
+import { consumeAccountDeletion } from "../auth/account-deletion.ts";
 import { consumeVerification, sendVerification } from "../auth/email-verification.ts";
 import { enabledProviders } from "../auth/methods.ts";
 import { consumePasswordReset, requestPasswordReset } from "../auth/password-reset.ts";
@@ -175,6 +176,39 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       const outcome = await consumePasswordReset(req.body.token, req.body.password);
       if (!outcome.ok) throw apiError(outcome.code);
       await clearSession(req, reply);
+      return reply.send(await buildSessionPayload(req, reply));
+    },
+  );
+
+  // --- Leaving for good ----------------------------------------------------
+  // Spend the deletion link mailed by POST /account/deletion. Public because a mail
+  // is opened wherever it is opened — on a phone that has never signed in, typically
+  // — and because the token *is* the second key: asking took a session and a recent
+  // authentication, confirming takes the mailbox that keys the account.
+  //
+  // A POST, deliberately, and reached from a screen rather than from the mail: a
+  // GET that erased an account would be triggered by every link scanner that ever
+  // prefetched a message.
+  //
+  // Answers the session view like /auth/password/reset, and for the same reason: the
+  // account may have just been deleted from under this very device, in which case its
+  // session went with it and the cookie has to go too.
+  app.post(
+    "/auth/account/delete",
+    {
+      schema: {
+        body: z.object({ token: z.string().min(1).max(200) }),
+        response: { 200: SessionResponseSchema },
+      },
+    },
+    async (req, reply) => {
+      const outcome = await consumeAccountDeletion(req.body.token);
+      if (!outcome.ok) throw apiError(outcome.code);
+      // Only when it was this device's account: the session of somebody else signed
+      // in here has nothing to do with the mailbox that followed the link, and
+      // signing them out would be collateral. The deleted account's own sessions are
+      // already gone — they cascaded with it, this device's included.
+      if (req.session?.accountId === outcome.accountId) await clearSession(req, reply);
       return reply.send(await buildSessionPayload(req, reply));
     },
   );

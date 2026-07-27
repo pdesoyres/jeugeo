@@ -49,6 +49,7 @@ import "../pages/gq-claim-email.ts";
 import "../pages/gq-verify-email.ts";
 import "../pages/gq-profiles.ts";
 import "../pages/gq-account.ts";
+import "../pages/gq-delete-account.ts";
 import "../pages/gq-confirm.ts";
 import "../pages/gq-stats.ts";
 import "../pages/gq-options.ts";
@@ -295,6 +296,14 @@ export class GqApp extends LitElement {
       path: paths.accountDelete,
       enter: this.overlayEnter(),
       render: () => html`<gq-account tab="delete"></gq-account>`,
+    },
+    {
+      // Where the deletion link lands, and the second screen the ladder has no say
+      // over (see the reset one above): the mail is opened wherever it is opened, and
+      // this device may hold no session at all, or somebody else's.
+      path: paths.confirmDelete,
+      enter: this.gateEnter("login", "email", "verify", "profile", "ok"),
+      render: () => html`<gq-delete-account></gq-delete-account>`,
     },
     {
       // Step-up: reachable as soon as an account is signed in, including one that

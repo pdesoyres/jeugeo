@@ -55,12 +55,12 @@ The API is laid out as that same ladder — one encapsulated Fastify child per r
 in `routes/api.ts`, each adding its guard once so no handler repeats it and nothing
 can be registered at the wrong depth by accident:
 
-| Rung          | Guard             | What lives there                                                                                                 |
-| ------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------- |
-| public        | —                 | `/auth/{register,login,logout,session,providers,verify}`, `/auth/password/{forgot,reset}`, the OAuth round-trips |
-| authenticated | `requireAuth`     | `/auth/email(/resend)`, `/account/{methods,password,reauth,sessions}`, `DELETE /account`                         |
-| verified      | `requireVerified` | `/profiles` — create, select, rename, delete                                                                     |
-| playing       | `requireProfile`  | `/games`, `/records`, `/leaderboard`, `/options`                                                                 |
+| Rung          | Guard             | What lives there                                                                                                                         |
+| ------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| public        | —                 | `/auth/{register,login,logout,session,providers,verify}`, `/auth/password/{forgot,reset}`, `/auth/account/delete`, the OAuth round-trips |
+| authenticated | `requireAuth`     | `/auth/email(/resend)`, `/account/{methods,password,reauth,sessions,deletion}`, `DELETE /account`                                        |
+| verified      | `requireVerified` | `/profiles` — create, select, rename, delete                                                                                             |
+| playing       | `requireProfile`  | `/games`, `/records`, `/leaderboard`, `/options`                                                                                         |
 
 **The profiles sit behind verification, and that is the point of the middle rung.**
 A profile name is unique across the whole base and is the identity the leaderboard
@@ -72,7 +72,9 @@ anywhere: settling its e-mail, the sign-in methods (linking an IdP is the other 
 of settling it, and `/account/confirm` reads `/account/methods` on the way), the open
 sessions (who can get in and who is already in are the same question asked twice, and
 neither waits on an address being proved), and leaving — nobody should have to prove
-an address to stop existing.
+an address to stop existing (see **Leaving for good**: asking to be deleted lives
+here, and the link that confirms it is public, since a mail is opened wherever it is
+opened).
 
 - **The account is created first, unverified.** It holds the address against
   `users_email_lower_idx` from that moment — the price of existing early enough to
@@ -138,8 +140,8 @@ keeping in mind:
   (`identity_taken`): identities are never moved between accounts.
 - **Step-up ("sudo").** `sessions.auth_at` is when the account last authenticated
   _on this device_. Past `AUTH_REAUTH_MAX_AGE_S`, anything sensitive (linking or
-  removing a method, setting a first password, deleting the account) answers
-  `403 reauth_required` and the client routes to `/account/confirm`. It moves in
+  removing a method, setting a first password, asking for the link that deletes the
+  account) answers `403 reauth_required` and the client routes to `/account/confirm`. It moves in
   exactly one place, `touchAuth`, so switching profile cannot reopen the window by
   accident — which it used to take a rule to prevent, back when the value rode in
   the cookie and every rewrite had to carry it over by hand.
@@ -303,6 +305,57 @@ missing here — a thief keeping the session they already had, because a self-co
 cookie left nothing to revoke — is what **Holding the session** now answers, and the
 reason it exists at all. The one gap left is the legacy cookies, until their deadline
 passes.
+
+### Leaving for good
+
+Deleting an account erases it, its profiles, all their games, records and options,
+every sign-in method and every session it was open on — the one thing here that
+cannot be undone. So it takes **two keys**, and one of them is a mailbox:
+
+- **asking** — `POST /account/deletion`, at the `requireAuth` rung, behind a step-up
+  like every other sensitive operation there. It destroys nothing: it mails the
+  address keying the account a link, throttled to one a minute
+  (`deletion_throttled`, said out loud — unlike the password-reset one, the asker
+  is signed in and it is their own mailbox), and answers that address, which is
+  what `<gq-account>`'s "🗑 Supprimer" tab says back;
+- **confirming** — `POST /auth/account/delete`, public, spends the link. The token
+  is the same bearer credential as the other two (32 random bytes, only its sha256
+  stored, one row per account in `account_deletions`, single use, bound to the
+  address it went to), and lives **thirty minutes**, like a reset link and for the
+  same reason: it is asked for by somebody sitting in front of their mailbox.
+
+Neither key is enough on its own, which is the point: a stranger on an unlocked
+device holds a session and a step-up, and still cannot erase anything, while
+whoever never asked for this has only to **ignore the mail** — the link expires by
+itself. That is also why no notice goes out afterwards, unlike a password change:
+the mail asking to confirm _is_ the notice, and it arrives while ignoring it is
+still a complete defence.
+
+**The link points at the frontend** (`/account/delete/confirm?token=…`), never at
+us, and the endpoint that deletes is a `POST`: a `GET` that erased an account would
+be fired by every link scanner that ever prefetched a message. `<gq-delete-account>`
+lifts the token out of the URL and wipes it from the address bar on the way in, like
+`<gq-reset-password>`, then asks once more and spells out what disappears. The
+condition the link was granted on is re-checked when it is spent — the address must
+still be the account's key, and still verified — so a link that waited in a mailbox
+while the account moved on dies unspent. The row needs no clean-up: it hangs off the
+account by a cascading foreign key, so it goes with what it deleted.
+
+Spending one signs this device out only when the account deleted **is** the one it
+was signed into (its sessions cascaded away with it anyway); a device signed in as
+somebody else keeps its session, since following a link says nothing about whose
+hands are on that keyboard. The screen lands on `/login?deleted=1`, or, still signed
+in as another account, wherever the ladder says with the news in a toast.
+
+**`DELETE /account` is what is left for an account with nothing proved** — a legacy
+one that never claimed an address, or one whose claim is still waiting on a link. It
+deletes on the spot, on the step-up alone, because there is no mailbox to confirm
+through and being unable to prove an address must never mean being stuck with the
+account. An account that _has_ proved its address is refused there
+(`deletion_by_link`), and there is no way back down: a verified address can never
+become unverified. No screen reaches that route today — the account page sits at the
+top of the ladder, exactly as it did before the link existed — but the rung's rule
+demands it exist.
 
 ### Who holds state
 
@@ -612,7 +665,7 @@ Env is loaded by mise from `.env` (committed, non-secret) and `.env.local`
   verification review), `read:user user:email` for GitHub (the second is required —
   `GET /user` hides a private address).
 - `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `MAIL_FROM` (+
-  `MAIL_FROM_NAME`) — the relay the activation links go through, Brevo in
+  `MAIL_FROM_NAME`) — the relay the activation, reset and deletion links go through, Brevo in
   production (`smtp-relay.brevo.com:587`, STARTTLS; 465 would be implicit TLS).
   Enabled only when host, user, password and from are **all** set — and unlike the
   OAuth providers, this one is not optional: without it `POST /auth/register` and

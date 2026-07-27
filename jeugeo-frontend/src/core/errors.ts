@@ -84,6 +84,16 @@ const MESSAGES: Record<string, string> = {
     "Ce lien de réinitialisation n'est plus valide. Il a peut-être déjà servi : demandez-en un nouveau.",
   reset_expired:
     "Ce lien de réinitialisation a expiré (il ne vaut que 30 minutes). Demandez-en un nouveau.",
+  // La suppression du compte, qui passe par un lien envoyé par e-mail
+  deletion_by_link:
+    "La suppression se confirme depuis le lien envoyé à votre adresse e-mail. Demandez-en un ci-dessous.",
+  deletion_invalid:
+    "Ce lien de suppression n'est plus valide. Il a peut-être déjà servi : votre compte est peut-être déjà supprimé.",
+  deletion_expired:
+    "Ce lien de suppression a expiré (il ne vaut que 30 minutes). Demandez-en un nouveau depuis Mon compte.",
+  deletion_throttled:
+    "Un e-mail vient d'être envoyé. Patientez une minute avant d'en redemander un.",
+
   identity_taken: "Ce compte Google / GitHub est déjà lié à un autre compte GéoQuizz.",
   provider_already_linked: "Ce mode de connexion est déjà associé à votre compte.",
   wrong_identity: "Ce n'est pas l'identité associée à votre compte.",
@@ -240,6 +250,15 @@ function resetMessage(value: string | null): string | null {
   return value ? "Votre mot de passe est modifié. Connectez-vous avec le nouveau." : null;
 }
 
+/**
+ * The success message for a `?deleted=1`: an account was just erased from a mailed
+ * link. It lands on the login screen because there is nothing left to be signed into
+ * — and saying so is all that is left to say.
+ */
+function deletedMessage(value: string | null): string | null {
+  return value ? "Votre compte et toutes ses parties ont été supprimés." : null;
+}
+
 /** The success message for a `?linked=` value. */
 export function linkedMessage(value: string | null): string | null {
   if (!value) return null;
@@ -264,7 +283,8 @@ export function takeUrlOutcome(
     error ??
     linkedMessage(params.get("linked")) ??
     verifiedMessage(params.get("verified")) ??
-    resetMessage(params.get("reset"));
+    resetMessage(params.get("reset")) ??
+    deletedMessage(params.get("deleted"));
   if (!message) return null;
   history.replaceState({}, "", cleanPath);
   return { message, kind: error ? "error" : "ok" };

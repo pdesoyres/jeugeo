@@ -95,8 +95,19 @@ export const apiRenameProfile = (id: string, name: string): Promise<SessionPaylo
   apiFetch(`/api/profiles/${id}`, jsonBody("PATCH", { name }));
 export const apiDeleteProfile = (id: string): Promise<SessionPayload> =>
   apiFetch(`/api/profiles/${id}`, { method: "DELETE" });
-export const apiDeleteAccount = (): Promise<SessionPayload> =>
-  apiFetch("/api/account", { method: "DELETE" });
+/**
+ * Ask for the link that deletes this account. Nothing is destroyed yet: it mails the
+ * address keying the account and answers it, which is what the screen says back.
+ */
+export const apiRequestAccountDeletion = (): Promise<{ email: string }> =>
+  apiFetch("/api/account/deletion", { method: "POST" });
+/**
+ * Spend that link — the account, its profiles and all their games are gone. Answers
+ * the session view: if this device was signed into the account, its cookie is cleared
+ * along with it.
+ */
+export const apiConfirmAccountDeletion = (token: string): Promise<SessionPayload> =>
+  apiFetch("/api/auth/account/delete", jsonBody("POST", { token }));
 
 // ---- sign-in methods ----
 // A password and an external identity (Google, GitHub) are the same kind of thing:

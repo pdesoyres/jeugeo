@@ -6,6 +6,11 @@ import {
   findAccountById,
   setPendingEmail,
 } from "../accounts/accounts-repository.ts";
+import {
+  deletionCooldown,
+  REQUEST_COOLDOWN_S,
+  requestAccountDeletion,
+} from "../auth/account-deletion.ts";
 import { listDevices, SessionsResponseSchema } from "../auth/devices.ts";
 import { RESEND_COOLDOWN_S, resendCooldown, sendVerification } from "../auth/email-verification.ts";
 import {
@@ -27,11 +32,11 @@ import { getLogger } from "../lib/logger.ts";
 import { EmailSchema, PasswordSchema, signupConflict } from "./auth.ts";
 
 // The account itself: the address that identifies it, the ways of signing into it,
-// and closing it. Mounted behind requireAuth **only** — everything here is what an
-// account has to be able to do *before* it has proved anything. Settling the e-mail
-// is the obvious one; the sign-in methods are there because linking an IdP is the
-// other way of settling it, and reads /account/methods on the way through; and
-// leaving must never require proving an address first.
+// the devices it is open on, and closing it. Mounted behind requireAuth **only** —
+// everything here is what an account has to be able to do *before* it has proved
+// anything. Settling the e-mail is the obvious one; the sign-in methods are there
+// because linking an IdP is the other way of settling it, and reads /account/methods
+// on the way through; and leaving must never require proving an address first.
 //
 // Its profiles live one rung further in, in routes/profiles.ts, behind
 // requireVerified: a profile name is a base-wide unique identity on the leaderboard,
@@ -263,21 +268,71 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
-  // Delete the whole account: profiles, games and sign-in methods cascade, and the
-  // device is signed out. Lives here rather than with the game routes so an account
-  // that still owes us an e-mail can leave without claiming one first. Strictly more
-  // destructive than removing a single method, so it is gated the same way.
+  // --- Leaving ------------------------------------------------------------
+  // Deleting an account erases its profiles, all their games, records and options,
+  // and every session it was open on — the one thing here that cannot be undone. So
+  // it takes two keys rather than one: this screen asks (a session, and a recent
+  // authentication, as every sensitive operation here), and the mailbox that keys the
+  // account confirms. Neither an unlocked device nor a stolen session is enough on
+  // its own, and somebody who never asked has only to ignore the mail.
+  //
+  // Both routes live at this rung rather than one further in for the same reason as
+  // the e-mail ones: nobody should have to prove an address to stop existing.
+
+  // Ask for the link. Answers the address it went to, which is what the screen says
+  // back — the account's key, not necessarily the mailbox in front of the visitor.
+  app.post(
+    "/account/deletion",
+    { schema: { response: { 200: z.object({ email: z.string() }) } } },
+    async (req, reply) => {
+      requireFreshAuth(req);
+      const account = await findAccountById(req.accountId!);
+      if (!account) throw apiError("unauthorized");
+      // An unproved address is a claim, not a channel: it may well be a stranger's,
+      // and a link mailed there would hand them the account's erasure. Those accounts
+      // leave through the DELETE below instead.
+      if (!account.email || !account.emailVerifiedAt) throw apiError("email_unverified");
+      requireMail();
+
+      const wait = await deletionCooldown(account.id);
+      if (wait > 0)
+        throw apiError(
+          "deletion_throttled",
+          `Another e-mail can be sent in ${wait}s (one every ${REQUEST_COOLDOWN_S}s).`,
+        );
+
+      // Nothing durable is riding on this — the account is deleted by the link, not
+      // by the asking — so a relay that refuses is the answer, and asking again is
+      // the fix.
+      await requestAccountDeletion(account.id, account.email).catch((err: unknown) => {
+        log.error({ err, account: account.id }, "Could not send the account deletion e-mail");
+        throw apiError("mail_send_failed");
+      });
+      log.info({ account: account.id }, "Account deletion link requested");
+      return reply.send({ email: account.email });
+    },
+  );
+
+  // Leaving on the spot, for an account with nothing proved: a legacy one that never
+  // claimed an address, or one whose claim is still waiting on a link. There is no
+  // mailbox to confirm through, and being unable to prove an address must never mean
+  // being stuck with the account — so the step-up is the only key there is.
+  //
+  // An account that *has* proved its address is refused here (`deletion_by_link`):
+  // it has the second key, and using it is not optional.
   app.delete(
     "/account",
     { schema: { response: { 200: SessionResponseSchema } } },
     async (req, reply) => {
       requireFreshAuth(req);
-      const accountId = req.accountId!;
+      const account = await findAccountById(req.accountId!);
+      if (!account) throw apiError("unauthorized");
+      if (account.emailVerifiedAt) throw apiError("deletion_by_link");
       // The account's sessions cascade with it — every device it was open on, not
       // just this one — so all that is left here is the cookie.
-      await deleteAccount(accountId);
+      await deleteAccount(account.id);
       await clearSession(req, reply);
-      log.info({ account: accountId }, "Account deleted");
+      log.info({ account: account.id }, "Account deleted");
       return reply.send(await buildSessionPayload(req, reply));
     },
   );

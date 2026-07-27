@@ -1,7 +1,8 @@
 // "Mon compte" — a full page, not a dialog: it fills the overlay and is left
-// through the header nav like any other page. It is split into three sub-pages,
+// through the header nav like any other page. It is split into four sub-pages,
 // one per tab, each with its own URL: the profiles (default), the ways into the
-// account (sign-in methods + password), and the account deletion.
+// account (sign-in methods + password), the devices it is open on, and leaving —
+// which from here means asking for the link that deletes it, never deleting.
 //
 // Signing out is deliberately absent: it lives in the header's profile menu.
 //
@@ -17,6 +18,7 @@ import {
   apiAuthMethods,
   apiChangePassword,
   apiEndSession,
+  apiRequestAccountDeletion,
   apiSessions,
   apiSetPassword,
   apiUnlinkMethod,
@@ -38,10 +40,8 @@ import {
   createProfile,
   currentAccount,
   currentProfile,
-  deleteAccount,
   deleteProfile,
   hasProfile,
-  isAuthed,
   loadSession,
   profileList,
   renameProfile,
@@ -127,7 +127,7 @@ type SlotFailure = Failure & { at: ErrorSlot };
 type Job =
   | "new-profile"
   | "password"
-  | "delete-account"
+  | "request-deletion"
   | `rename:${string}`
   | `delete-profile:${string}`
   | `end-session:${string}`
@@ -800,11 +800,20 @@ export class GqAccount extends LitElement {
   }
 
   // ---- delete tab ----
+  // Nothing is destroyed from here: this tab asks for a link, and the link is what
+  // deletes (see <gq-delete-account>). Which is why the button no longer opens a
+  // confirm() — there is nothing to confirm yet, and the mail explains itself far
+  // better than a browser dialog does.
 
-  private async doDelete(): Promise<void> {
-    if (!confirm("Supprimer votre compte, tous ses profils et toutes leurs parties ?")) return;
-    if (!(await this.run("delete-account", deleteAccount))) return;
-    navigate(isAuthed() ? paths.menu : paths.login);
+  private async requestDeletion(): Promise<void> {
+    this.notice = null;
+    let email = "";
+    if (
+      await this.run("request-deletion", async () => {
+        email = (await apiRequestAccountDeletion()).email;
+      })
+    )
+      this.notice = `Un lien de confirmation vient de partir vers ${email}. Ouvrez-le pour supprimer définitivement le compte : rien n'est supprimé tant qu'il n'a pas été suivi.`;
   }
 
   private renderDelete() {
@@ -816,12 +825,18 @@ export class GqAccount extends LitElement {
         profil${profiles.length > 1 ? "s" : ""} et toutes leurs parties, records et options. Les
         scores disparaissent du classement. Cette action est définitive.
       </p>
+      <p class="hint">
+        Pour éviter qu'elle parte d'un appareil resté ouvert, elle se confirme depuis votre boîte
+        mail : nous envoyons un lien à <b>${currentAccount()?.email ?? ""}</b>, valable 30 minutes.
+        Tant que ce lien n'est pas suivi, rien n'est supprimé.
+      </p>
       <gq-button
         variant="destructive"
-        ?loading=${this.job === "delete-account"}
-        @click=${() => void this.doDelete()}
+        ?loading=${this.job === "request-deletion"}
+        ?disabled=${this.waiting}
+        @click=${() => void this.requestDeletion()}
       >
-        🗑 Supprimer mon compte et toutes les parties
+        🗑 Recevoir le lien de suppression
       </gq-button>
     `;
   }

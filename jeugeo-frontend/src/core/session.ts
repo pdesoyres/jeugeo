@@ -4,8 +4,8 @@
 // and the games/stats belong to the profile. The whole thing lives in a signed
 // httpOnly cookie server-side; this module is just its mirror.
 import {
+  apiConfirmAccountDeletion,
   apiCreateProfile,
-  apiDeleteAccount,
   apiDeleteProfile,
   apiLogin,
   apiLogout,
@@ -219,9 +219,14 @@ export async function deleteProfile(id: string): Promise<void> {
   apply(await apiDeleteProfile(id));
 }
 
-/** Delete the whole account server-side (profiles + games) and sign out. */
-export async function deleteAccount(): Promise<void> {
-  apply(await apiDeleteAccount());
+/**
+ * Spend a deletion link: the account, its profiles and all their games are erased.
+ * The session goes with them when this device was signed into that account, so the
+ * mirror takes the empty session the call answers with, exactly as a logout does —
+ * and keeps whatever session this device held for *another* account.
+ */
+export async function confirmAccountDeletion(token: string): Promise<void> {
+  apply(await apiConfirmAccountDeletion(token));
 }
 
 export async function setOptions(attempts: number, lockSolved: boolean): Promise<void> {

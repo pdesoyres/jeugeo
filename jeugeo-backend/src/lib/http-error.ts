@@ -96,6 +96,14 @@ export const API_ERRORS = {
   reset_invalid: [400, "This password reset link is not valid."],
   reset_expired: [410, "This password reset link has expired."],
 
+  // Leaving. Asking mails a link and confirming spends it — the two keys deletion
+  // takes (see auth/account-deletion.ts). `deletion_by_link` is the direct route
+  // refusing an account that has a mailbox to confirm through.
+  deletion_by_link: [409, "This account is deleted by confirming the link mailed to it."],
+  deletion_invalid: [400, "This account deletion link is not valid."],
+  deletion_expired: [410, "This account deletion link has expired."],
+  deletion_throttled: [429, "An e-mail was just sent. Wait a moment before asking for another."],
+
   // Profiles
   profile_required: [403, "Choose a profile to play."],
   profile_name_taken: [409, "This profile name is already taken."],

@@ -16,6 +16,12 @@ export const paths = {
   accountConnections: "/account/connections",
   accountDevices: "/account/devices",
   accountDelete: "/account/delete",
+  /**
+   * Where the deletion link lands, token in the query string. Reachable signed in or
+   * not — the mail is opened wherever it is opened — and a screen of its own rather
+   * than the tab above: that one asks for the link, this one spends it.
+   */
+  confirmDelete: "/account/delete/confirm",
   /** Blocking screen for accounts that still sign in with their old pseudo. */
   claimEmail: "/account/email",
   /** Blocking screen for an address claimed but never proved: the activation link. */

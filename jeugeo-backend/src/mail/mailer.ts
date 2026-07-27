@@ -9,11 +9,12 @@ import { getLogger } from "../lib/logger.ts";
 // would need to send refuses up front with `mail_unavailable` rather than creating
 // something nobody can ever activate.
 //
-// Three messages exist: the activation link, the password reset link, and the word
-// that a password just changed. All are written here, in French, because they are
-// the one piece of user-facing copy the backend owns — the frontend never sees them.
+// Four messages exist: the activation link, the password reset link, the link that
+// deletes an account, and the word that a password just changed. All are written
+// here, in French, because they are the one piece of user-facing copy the backend
+// owns — the frontend never sees them.
 //
-// The first two ask for something; the third asks for nothing, which is the whole
+// The first three ask for something; the last asks for nothing, which is the whole
 // point of it. It is the only thing that reaches the account's owner when somebody
 // else has taken the account's password — see auth/password-reset.ts.
 
@@ -90,6 +91,27 @@ export async function sendPasswordResetEmail(to: string, link: string): Promise<
     html: resetHtml(link),
   });
   log.info({ to }, "Password reset e-mail sent");
+}
+
+/**
+ * Send the link that deletes the account, to the address keying it. Throws when the
+ * relay refuses: nothing is destroyed until the link is followed, so the caller says
+ * plainly that the mail did not go out rather than pretending one is on its way.
+ *
+ * This is also the notice — it lands in the owner's mailbox *before* anything is
+ * erased, which is what makes "ignore this message" a complete answer to a request
+ * they did not make.
+ */
+export async function sendAccountDeletionEmail(to: string, link: string): Promise<void> {
+  const mail = mailSettings();
+  await transport().sendMail({
+    from: { name: mail.fromName, address: mail.from },
+    to,
+    subject: "Confirmez la suppression de votre compte — GéoQuizz",
+    text: deletionText(link),
+    html: deletionHtml(link),
+  });
+  log.info({ to }, "Account deletion e-mail sent");
 }
 
 /**
@@ -184,6 +206,50 @@ function resetHtml(link: string): string {
     Ce lien est valable <strong>30 minutes</strong> et ne peut servir qu'une fois. Si
     vous n'êtes à l'origine d'aucune demande, ignorez ce message&nbsp;: votre mot de
     passe actuel reste valable, et ce lien expirera tout seul.
+  </p>
+</div>`;
+}
+
+/**
+ * The deletion link, in plain text. It spells out what disappears — a family account
+ * holds other people's games — and says that doing nothing is what cancels it, since
+ * that is the whole answer for a reader who asked for none of this.
+ */
+function deletionText(link: string): string {
+  return [
+    "Vous avez demandé la suppression de votre compte GéoQuizz.",
+    "",
+    "Confirmez la suppression définitive ici :",
+    link,
+    "",
+    "Seront effacés : le compte, tous ses profils, toutes leurs parties, leurs",
+    "records et leurs options. Les scores disparaîtront du classement. Rien de tout",
+    "cela ne peut être récupéré.",
+    "",
+    "Ce lien est valable 30 minutes et ne peut servir qu'une fois.",
+    "Si vous n'êtes à l'origine d'aucune demande, ignorez ce message : rien ne sera",
+    "supprimé, et ce lien expirera tout seul.",
+  ].join("\n");
+}
+
+/** The HTML part. Plain for the same reasons as the two above. */
+function deletionHtml(link: string): string {
+  const href = escapeHtml(link);
+  return `<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:16px;line-height:1.5;color:#0f2d36">
+  <h1 style="font-size:20px;margin:0 0 16px">Supprimer votre compte&nbsp;?</h1>
+  <p style="margin:0 0 16px">Vous avez demandé la suppression de votre compte GéoQuizz.</p>
+  <p style="margin:0 0 24px">Seront effacés&nbsp;: le compte, <strong>tous ses profils</strong> et
+    <strong>toutes leurs parties</strong>, leurs records et leurs options. Les scores
+    disparaîtront du classement. Rien de tout cela ne peut être récupéré.</p>
+  <p style="margin:0 0 24px">
+    <a href="${href}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#a4232b;color:#fff;text-decoration:none;font-weight:600">Confirmer la suppression</a>
+  </p>
+  <p style="margin:0 0 8px;font-size:14px;color:#4a6a73">Ou copiez ce lien dans votre navigateur&nbsp;:</p>
+  <p style="margin:0 0 24px;font-size:14px;word-break:break-all"><a href="${href}" style="color:#0e7c86">${href}</a></p>
+  <p style="margin:0;font-size:14px;color:#4a6a73">
+    Ce lien est valable <strong>30 minutes</strong> et ne peut servir qu'une fois. Si
+    vous n'êtes à l'origine d'aucune demande, ignorez ce message&nbsp;: rien ne sera
+    supprimé, et ce lien expirera tout seul.
   </p>
 </div>`;
 }

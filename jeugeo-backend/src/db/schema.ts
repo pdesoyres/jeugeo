@@ -146,6 +146,42 @@ export const passwordResets = pgTable(
   ],
 );
 
+// A pending account deletion: the link we mailed to an account that asked to leave,
+// waiting to be spent. The third link of the same family as the two above, and built
+// exactly the same way — only its sha256 lives here, one row per account (asking
+// again replaces it), and it is deleted the moment it is used.
+//
+// What it buys is the opposite of the others: following it destroys the account, its
+// profiles and every game they played. Which is why it exists at all — asking is done
+// from a signed-in screen, and *confirming* is done from the mailbox that keys the
+// account, so neither an unlocked device nor a stolen session is enough on its own.
+//
+// `email` is the address it went to, and the account's key at the time. If that key
+// moves or stops being proved the link dies unspent: it would then be a mailbox
+// nobody vouched for holding the power to erase everything.
+//
+// The row needs no explicit clean-up when it is spent: it hangs off the account by a
+// cascading foreign key, so deleting the account takes the link with it.
+export const accountDeletions = pgTable(
+  "account_deletions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    /** sha256 hex of the token in the link. The token itself is never stored. */
+    tokenHash: text("token_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("account_deletions_token_idx").on(t.tokenHash),
+    // One pending link per account: asking for another kills the previous one.
+    uniqueIndex("account_deletions_account_idx").on(t.accountId),
+  ],
+);
+
 // A player within an account — one account, several profiles (family style). The
 // name is what the leaderboard shows and is unique across the whole base (matched
 // case-insensitively), and the game options belong to the profile so everyone in
@@ -247,6 +283,7 @@ export type AccountRow = typeof accounts.$inferSelect;
 export type AuthMethodRow = typeof authMethods.$inferSelect;
 export type EmailVerificationRow = typeof emailVerifications.$inferSelect;
 export type PasswordResetRow = typeof passwordResets.$inferSelect;
+export type AccountDeletionRow = typeof accountDeletions.$inferSelect;
 export type ProfileRow = typeof profiles.$inferSelect;
 export type SessionRow = typeof sessions.$inferSelect;
 export type NewSessionRow = typeof sessions.$inferInsert;
