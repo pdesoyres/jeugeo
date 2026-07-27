@@ -627,6 +627,20 @@ dresses them (`gq-button.tab::part(control) { … }`); the shared looks
 live in the components. Leaving the app — the OAuth round-trip — needs `external`,
 which sets `rel="external"` so the router lets the browser go.
 
+**An href only becomes an `<a>` when it stays here.** A link is a navigation the
+browser performs unasked and the router only ever intercepts its own origin, so a
+control given an href that resolves off-site, or to anything but `http(s)`, draws
+the inert `<button>` instead — `external` is what lifts the origin half of that,
+being the deliberate "this one leaves". It costs the app nothing (every href it
+writes is a path out of `paths`, `external` included: `oauthStartUrl` builds a
+`/api/…` one), and it is the floor under the screens that build an href out of a
+URL. `<gq-confirm>` is the only one, from `?next=`, and it has its own end of the
+rule: **`safeNext` (core/router.ts) is the backend's `safeNext` restated** — a
+same-origin path whose first segment is an allow-listed screen, refusing what
+`startsWith("/")` waves through (`//evil.example`, a backslash, userinfo). The two
+have to agree, since the same value is handed to the OAuth start route, which
+sanitises it again on its side.
+
 They are **form-associated** (`static formAssociated`), so `type="submit"` sends
 the form they sit in through `internals.form.requestSubmit()`. The click is the
 easy half; the Enter key is not, and `control.ts` handles it explicitly: a

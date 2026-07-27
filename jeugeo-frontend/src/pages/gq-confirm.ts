@@ -22,7 +22,7 @@ import {
   reportFailure,
 } from "../core/errors.ts";
 import { passwordError } from "../core/validation.ts";
-import { navigate, paths } from "../core/router.ts";
+import { navigate, paths, safeNext } from "../core/router.ts";
 import type { AuthMethod, AuthProvider } from "../core/types.ts";
 import { cardText } from "./components/gq-card.ts";
 import { fieldValue } from "../design-system/components/gq-input.ts";
@@ -43,10 +43,17 @@ export class GqConfirm extends LitElement {
   @state() private failure: Failure | null = null;
   @state() private busy = false;
 
-  /** Where to go once the identity is confirmed. */
+  /**
+   * Where to go once the identity is confirmed.
+   *
+   * This screen is reached by a URL, so `?next=` is whatever the link that brought
+   * one here says — including `//evil.example`, which `startsWith("/")` reads as a
+   * path of ours and the browser reads as another origin. Everything on this card
+   * points at it (the "Annuler" link, the IdP buttons, the redirect after the
+   * password), so `safeNext` is what keeps all three of them inside the app.
+   */
   private get next(): string {
-    const raw = new URLSearchParams(location.search).get("next");
-    return raw && raw.startsWith("/") ? raw : paths.account;
+    return safeNext(new URLSearchParams(location.search).get("next"), paths.account);
   }
 
   /** The operation to resume, as `link:<provider>`, or null. */

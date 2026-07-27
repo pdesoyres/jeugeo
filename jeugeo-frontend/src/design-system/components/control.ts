@@ -108,6 +108,41 @@ export class GqControl extends LitElement {
     return this.disabled || this.loading;
   }
 
+  /**
+   * The href this control is willing to *be* a link to, or null.
+   *
+   * An `<a href>` is a navigation the browser performs on its own, and the router
+   * only ever intercepts its own origin — so an href that resolves elsewhere leaves
+   * the app whatever the screen thought it was drawing, carrying the app's look and
+   * its URL as context. That is one click away from a copy of the screen asking for
+   * a password, which is why the rule lives down here rather than in the one page
+   * that builds an href out of a URL (`<gq-confirm>`, from `?next=`): a control that
+   * cannot be made to point off-site is a bug nobody can reintroduce.
+   *
+   * So: an `http(s)` URL resolving to this origin, and nothing else. `external` — set
+   * by hand, on the OAuth round-trips — is what lifts the origin test, since leaving
+   * deliberately is the whole of what it means; the scheme test stands either way, so
+   * `javascript:` is not a destination any control has. Anything refused falls
+   * through to the `<button>` branch, exactly as an href-less control does.
+   */
+  private get linkHref(): string | null {
+    // Empty is not a destination either: an `<a href="">` reloads the page it is on,
+    // and a control given nothing has always drawn a button.
+    if (!this.href) return null;
+    // Resolved against the page it is drawn on, which is what the browser would do
+    // with it — an href that cannot even be parsed is not a destination.
+    let url: URL | null = null;
+    try {
+      url = new URL(this.href, location.href);
+    } catch {
+      url = null;
+    }
+    const httpish = url?.protocol === "https:" || url?.protocol === "http:";
+    if (httpish && (this.external || url?.origin === location.origin)) return this.href;
+    console.warn(`Refusing to link to ${this.href}: not a same-origin http(s) URL`);
+    return null;
+  }
+
   // ---- submitting the form it sits in ----
   //
   // Clicking is the easy half: `requestSubmit()` runs constraint validation and
@@ -180,11 +215,14 @@ export class GqControl extends LitElement {
     const content = html`${this.loading
         ? html`<gq-spinner part="spinner"></gq-spinner>`
         : nothing}<slot></slot>`;
-    return this.href && !this.inactive
+    // Asked for only when the control could be a link at all: an inactive one is a
+    // button whatever its href says, and has nothing to refuse.
+    const href = this.inactive ? null : this.linkHref;
+    return href !== null
       ? html`<a
           class=${cls}
           part="control"
-          href=${this.href}
+          href=${href}
           rel=${ifDefined(this.external ? "external" : undefined)}
           role=${ifDefined(role)}
           aria-current=${ifDefined(current)}

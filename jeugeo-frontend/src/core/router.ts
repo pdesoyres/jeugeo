@@ -45,6 +45,43 @@ export const paths = {
   play: (mode: string): string => `/play/${mode}`,
 };
 
+/**
+ * First path segments a `?next=` may name — the backend's own list, `NEXT_ALLOWLIST`
+ * in `jeugeo-backend/src/auth/oauth-flow.ts`. The two have to agree: the same value
+ * is handed to the OAuth start route, which sanitises it again on its side.
+ */
+const NEXT_ALLOWLIST = new Set([
+  "",
+  "account",
+  "profiles",
+  "options",
+  "login",
+  "stats",
+  "leaderboard",
+]);
+
+/**
+ * Sanitise a return path taken out of the query string, falling back to `fallback`.
+ *
+ * A `?next=` is attacker-supplied by construction — it rides in a URL somebody can
+ * be mailed — and it ends up in an `<a href>` and in `navigate()`, so it may only
+ * ever name a screen of ours. This is `safeNext` from `auth/oauth-flow.ts` restated
+ * on this side, for the reason `core/validation.ts` restates the API's rules: the
+ * value is acted on here long before the backend sees it.
+ *
+ * Hence the same three refusals before the allow list, all of them values that pass
+ * a plain `startsWith("/")` and still leave the origin: protocol-relative URLs
+ * (`//evil.example`), backslashes (which some browsers normalise to `/`), and
+ * userinfo (`/@evil.example`).
+ */
+export function safeNext(raw: string | null, fallback: string): string {
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > 128) return fallback;
+  if (!raw.startsWith("/") || raw.startsWith("//")) return fallback;
+  if (raw.includes("\\") || raw.includes("@")) return fallback;
+  const first = raw.slice(1).split(/[/?#]/, 1)[0] ?? "";
+  return NEXT_ALLOWLIST.has(first) ? raw : fallback;
+}
+
 let router: Router | null = null;
 
 /** Registered by <gq-app> once its Router exists. */
