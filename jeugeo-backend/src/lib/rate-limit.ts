@@ -2,7 +2,7 @@ import fastifyRateLimit from "@fastify/rate-limit";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { config, type RateLimitBucket } from "../config.ts";
 import { apiError, type ApiErrorCode } from "./http-error.ts";
-import { getLogger } from "./logger.ts";
+import { getLogger, loggableUrl } from "./logger.ts";
 
 // How much of the API one subject may ask for. Built on @fastify/rate-limit, which
 // is used for what it is — a counter with a window and a store — rather than for its
@@ -128,8 +128,10 @@ function gate(bucket: Bucket, code: ApiErrorCode): Gate {
     // The only trace an abuse leaves. Deliberately not the subject: it may be an IP
     // address, and those are sealed where they are stored (auth/session-crypto.ts)
     // precisely so that holding the database says nothing about where anyone lives.
+    // The path without its query, for the same kind of reason — see loggableUrl:
+    // replaying a mailed link until it trips is exactly how one lands here.
     log.warn(
-      { bucket, url: req.url, account: req.session?.accountId ?? null },
+      { bucket, url: loggableUrl(req.url), account: req.session?.accountId ?? null },
       "Rate limit exceeded",
     );
     throw apiError(code, `Rate limit exceeded, retry in ${outcome.ttlInSeconds}s.`);

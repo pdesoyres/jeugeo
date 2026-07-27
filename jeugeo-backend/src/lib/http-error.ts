@@ -10,7 +10,7 @@ import {
   hasZodFastifySchemaValidationErrors,
   isResponseSerializationError,
 } from "fastify-type-provider-zod";
-import { getLogger } from "./logger.ts";
+import { getLogger, loggableUrl } from "./logger.ts";
 
 // Uniform API error handling. Every error the API returns — whether raised by a
 // route, a plugin (rate limit, auth guard), schema validation, or an unexpected
@@ -187,9 +187,11 @@ export function registerErrorHandler<Logger extends FastifyBaseLogger>(
     }
 
     // Request body/params/query failed Zod validation -> a generic 400. The detail
-    // stays in the log: the client knows its own form better than we do.
+    // stays in the log: the client knows its own form better than we do. The URL
+    // goes in without its query string (see loggableUrl), and the issues carry the
+    // shape of what failed rather than what was submitted.
     if (hasZodFastifySchemaValidationErrors(err)) {
-      log.info({ url: req.url, issues: err.validation }, "Request failed validation");
+      log.info({ url: loggableUrl(req.url), issues: err.validation }, "Request failed validation");
       void reply.code(400).send(body(400, "validation_error"));
       return;
     }
@@ -198,7 +200,7 @@ export function registerErrorHandler<Logger extends FastifyBaseLogger>(
     // Log the real detail; hide it from the client behind a generic 500.
     const status = err.statusCode ?? 500;
     if (isResponseSerializationError(err) || status >= 500) {
-      log.error({ err, url: req.url }, "Unhandled server error");
+      log.error({ err, url: loggableUrl(req.url) }, "Unhandled server error");
       void reply.code(500).send(body(500, "internal_error"));
       return;
     }
