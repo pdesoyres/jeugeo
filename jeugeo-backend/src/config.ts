@@ -57,6 +57,19 @@ const configSchema = {
       "MUST be set to a long random string in production.",
     tags: ["auth"],
   },
+  SESSION_ENCRYPTION_KEYS: {
+    schema: z.string().min(1).optional(),
+    secret: true,
+    documentation:
+      "Keys encrypting the IP address and user agent stored with a session, as a " +
+      "comma-separated list of `<id>:<secret>`. The FIRST one encrypts; every other " +
+      "is still accepted for reading, which is what makes a rotation possible: put " +
+      "the new key in front, keep the old one until the sessions that used it have " +
+      "expired (30 days), then drop it. Ids are short, dot-free and permanent — each " +
+      "stored value carries the id of the key that sealed it. Unset: a key derived " +
+      'from SESSION_SECRET, which is always accepted last, under the id "s0".',
+    tags: ["auth"],
+  },
   PUBLIC_BASE_URL: {
     schema: z.url().default("https://localhost:5173"),
     documentation:
@@ -158,6 +171,54 @@ function oauthCreds(id: string | undefined, secret: string | undefined): OAuthCr
   return id && secret ? { id, secret } : null;
 }
 
+/** One key that can decrypt what a session row holds about a device. */
+export interface EncryptionKey {
+  /** Travels inside every value this key seals, so a rotation can keep reading the old ones. */
+  id: string;
+  secret: string;
+}
+
+/** The id of the key derived from SESSION_SECRET — the one that needs no configuring. */
+const FALLBACK_KEY_ID = "s0";
+
+/**
+ * The keys, newest first: the head seals, the whole list opens. Which is the whole of
+ * what a rotation needs — put a new key in front, and yesterday's values keep opening
+ * under the one behind it until they expire.
+ *
+ * The key derived from SESSION_SECRET is always appended, so a deployment that has
+ * never configured any can still read what it wrote — and so dropping the last
+ * explicit key is a return to the starting state rather than a wall.
+ *
+ * A malformed entry throws at boot rather than at the first sign-in: half a key
+ * silently ignored would mean rows nobody can read afterwards.
+ */
+function encryptionKeys(raw: string | undefined, fallback: string): EncryptionKey[] {
+  const keys: EncryptionKey[] = [];
+  for (const entry of raw?.split(",") ?? []) {
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    const sep = trimmed.indexOf(":");
+    const id = trimmed.slice(0, sep).trim();
+    const secret = trimmed.slice(sep + 1).trim();
+    if (sep < 1 || !id || id.includes("."))
+      throw new Error(
+        `Invalid SESSION_ENCRYPTION_KEYS entry: expected <id>:<secret>, with a non-empty id carrying no dot.`,
+      );
+    if (id === FALLBACK_KEY_ID)
+      throw new Error(
+        `SESSION_ENCRYPTION_KEYS cannot use the id "${FALLBACK_KEY_ID}": it names the key derived from SESSION_SECRET.`,
+      );
+    if (keys.some((k) => k.id === id))
+      throw new Error(`Duplicate key id "${id}" in SESSION_ENCRYPTION_KEYS.`);
+    if (secret.length < 16)
+      throw new Error(`The secret of key "${id}" is too short: 16 characters at the very least.`);
+    keys.push({ id, secret });
+  }
+  keys.push({ id: FALLBACK_KEY_ID, secret: fallback });
+  return keys;
+}
+
 /** Everything needed to send a message, present only when the whole set is configured. */
 export interface MailConfig {
   host: string;
@@ -178,6 +239,12 @@ export interface AppConfig {
   };
   auth: {
     sessionSecret: string;
+    /**
+     * Keys for what a session row holds about a device (auth/session-crypto.ts),
+     * newest first: the head seals, the whole list opens. Never empty — the last one
+     * is derived from SESSION_SECRET.
+     */
+    encryptionKeys: EncryptionKey[];
     /**
      * Public origin, without a trailing slash. Used to build the OAuth redirect_uri
      * and the activation links that go out by e-mail — the two things that have to
@@ -231,6 +298,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     },
     auth: {
       sessionSecret: resolved.get("SESSION_SECRET"),
+      encryptionKeys: encryptionKeys(
+        resolved.get("SESSION_ENCRYPTION_KEYS"),
+        resolved.get("SESSION_SECRET"),
+      ),
       // Trailing slashes would produce a double slash in the redirect_uri, which
       // the providers compare byte for byte.
       publicBaseUrl: resolved.get("PUBLIC_BASE_URL").replace(/\/+$/, ""),

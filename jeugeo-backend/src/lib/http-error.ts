@@ -77,6 +77,9 @@ export const API_ERRORS = {
   password_already_set: [409, "This account already has a password."],
   method_not_linked: [404, "This sign-in method is not linked to this account."],
   last_auth_method: [409, "An account must keep at least one sign-in method."],
+  // Ending a session that isn't this account's — or was ended a moment ago, from
+  // another device or by its own expiry. Deliberately the same answer either way.
+  no_such_session: [404, "This session does not exist."],
 
   // Proving an e-mail address: the activation link, and the relay that carries it.
   mail_unavailable: [503, "This server cannot send e-mail: no SMTP relay is configured."],

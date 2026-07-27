@@ -168,6 +168,56 @@ export const profiles = pgTable(
   ],
 );
 
+// An open session: one row per device signed into an account. The cookie holds
+// nothing but a reference to this row, which is what makes a session *revocable* —
+// deleting the row signs that device out at once, wherever it is. A self-contained
+// cookie never could: it is a fact the browser holds, and nothing can take back.
+//
+// The token in the cookie is a bearer credential like the pending links above, and
+// is treated the same: 32 random bytes, only their sha256 here, looked up by digest.
+//
+// `authAt` is when the account last authenticated — the freshness a step-up asks for
+// (see auth/session.ts). It lives here rather than in the cookie, so switching
+// profile, the thing that rewrites a session most often, no longer has to carry it
+// over by hand. `lastSeenAt` and `expiresAt` slide together, at most once an hour, so
+// a session in daily use never expires under its owner and one left alone for a month
+// does.
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    /** The profile playing on this device. Null until one is picked — and again if it is deleted. */
+    profileId: uuid("profile_id").references(() => profiles.id, { onDelete: "set null" }),
+    /** sha256 hex of the token in the cookie. The token itself is never stored. */
+    tokenHash: text("token_hash").notNull(),
+    /** When the account last proved who it is, on this device. */
+    authAt: timestamp("auth_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    /**
+     * Who opened it, for a "signed-in devices" screen: what one recognises one's own
+     * phone by. Both are **sealed** (AES-256-GCM under a key derived from
+     * SESSION_SECRET — see auth/session-crypto.ts) rather than stored as they came:
+     * an IP address says where somebody lives, a user agent is half a fingerprint,
+     * and neither is ever matched or filtered on, only shown back to the account they
+     * belong to. So the same bargain the token hashes make — a stolen dump alone
+     * yields nothing — applies to the only personal data these rows carry.
+     */
+    ip: text("ip"),
+    userAgent: text("user_agent"),
+  },
+  (t) => [
+    uniqueIndex("sessions_token_idx").on(t.tokenHash),
+    // "Sign every device out" — what spending a reset link does — is one delete here.
+    index("sessions_account_idx").on(t.accountId),
+    index("sessions_expires_idx").on(t.expiresAt),
+  ],
+);
+
 // A finished game, owned by a profile. Aggregates are stored for cheap querying;
 // `rounds` keeps the raw per-round data so any new stat can be recomputed.
 export const games = pgTable(
@@ -198,5 +248,7 @@ export type AuthMethodRow = typeof authMethods.$inferSelect;
 export type EmailVerificationRow = typeof emailVerifications.$inferSelect;
 export type PasswordResetRow = typeof passwordResets.$inferSelect;
 export type ProfileRow = typeof profiles.$inferSelect;
+export type SessionRow = typeof sessions.$inferSelect;
+export type NewSessionRow = typeof sessions.$inferInsert;
 export type GameRow = typeof games.$inferSelect;
 export type NewGameRow = typeof games.$inferInsert;

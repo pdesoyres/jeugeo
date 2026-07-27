@@ -6,6 +6,7 @@ import {
   findAccountById,
   setPendingEmail,
 } from "../accounts/accounts-repository.ts";
+import { listDevices, SessionsResponseSchema } from "../auth/devices.ts";
 import { RESEND_COOLDOWN_S, resendCooldown, sendVerification } from "../auth/email-verification.ts";
 import {
   AUTH_PROVIDERS,
@@ -18,13 +19,8 @@ import {
 import { findPasswordMethod, upsertPasswordMethod } from "../auth/methods-repository.ts";
 import { hashPassword, verifyPasswordOrDecoy } from "../auth/password.ts";
 import { buildSessionPayload, SessionResponseSchema } from "../auth/session-payload.ts";
-import {
-  clearSession,
-  isFreshAuth,
-  readSession,
-  requireFreshAuth,
-  touchAuth,
-} from "../auth/session.ts";
+import { clearSession, isFreshAuth, requireFreshAuth, touchAuth } from "../auth/session.ts";
+import { deleteSessionOfAccount } from "../auth/sessions-repository.ts";
 import { requireMail } from "../mail/mailer.ts";
 import { apiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
@@ -76,7 +72,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
         log.error({ err, account: account.id }, "Could not send the activation e-mail");
       }
       log.info({ account: account.id }, "Account claimed an e-mail, awaiting verification");
-      return reply.send(await buildSessionPayload(reply, readSession(req)));
+      return reply.send(await buildSessionPayload(req, reply));
     },
   );
 
@@ -119,20 +115,18 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
 
   /**
    * The whole picture, answered by every route below so one round-trip suffices.
-   * `fresh` is read from the request, so a route that *just* authenticated (the
-   * cookie it set is not in `req`) says so by passing it.
+   * `fresh` is read straight from the session, which a route that *just*
+   * authenticated has already moved (`touchAuth` writes the row and the request's
+   * copy of it), so there is nothing to pass along.
    */
-  async function methodsPayload(
-    req: FastifyRequest,
-    fresh: boolean = isFreshAuth(req),
-  ): Promise<AuthMethodsPayload> {
+  async function methodsPayload(req: FastifyRequest): Promise<AuthMethodsPayload> {
     const accountId = req.accountId!;
     const methods = await listAuthMethods(accountId);
     const linked = new Set(methods.map((m) => m.provider));
     return {
       methods,
       canRemove: methods.length > 1,
-      fresh,
+      fresh: isFreshAuth(req),
       // Configured but not linked yet: the unique index on (account_id, provider)
       // allows a single method per provider per account.
       linkable: enabledProviders().filter((p) => !linked.has(p)),
@@ -205,9 +199,9 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!(await verifyPasswordOrDecoy(req.body.current, method?.secret)))
         throw apiError("invalid_password", "The current password is incorrect.");
       await upsertPasswordMethod(accountId, await hashPassword(req.body.password));
-      touchAuth(req, reply);
+      await touchAuth(req);
       log.info({ account: accountId }, "Password changed");
-      return reply.send(await methodsPayload(req, true));
+      return reply.send(await methodsPayload(req));
     },
   );
 
@@ -226,8 +220,46 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!method) throw apiError("no_password");
       if (!(await verifyPasswordOrDecoy(req.body.password, method.secret)))
         throw apiError("invalid_password");
-      touchAuth(req, reply);
+      await touchAuth(req);
       return reply.send({ fresh: true });
+    },
+  );
+
+  // --- Open sessions -------------------------------------------------------
+  // The other half of making a session revocable: seeing the list and being able to
+  // say "not that one". Here rather than one rung in, with the sign-in methods,
+  // because they are the same question asked twice — who can get in, and who is
+  // already in — and neither waits on an address being proved.
+  //
+  // No step-up, deliberately, and it is the one mutation of this file without one.
+  // A step-up proves the hands on the keyboard own the account; what this does is
+  // *remove* an access, so the worst a passer-by on an unlocked device can do with
+  // it is sign that account out of its other devices — a nuisance, never a takeover,
+  // and they already hold the session anyway. Meanwhile the person it is really for
+  // is someone who just realised a stranger is signed in, and making them find their
+  // password first is friction at the exact wrong moment.
+
+  app.get(
+    "/account/sessions",
+    { schema: { response: { 200: SessionsResponseSchema } } },
+    async (req, reply) => reply.send(await listDevices(req.accountId!, req.session?.id ?? null)),
+  );
+
+  app.delete(
+    "/account/sessions/:id",
+    { schema: { params: z.object({ id: z.uuid() }), response: { 200: SessionsResponseSchema } } },
+    async (req, reply) => {
+      const accountId = req.accountId!;
+      // Scoped to this account in the statement itself, so another account's session
+      // and one that has just expired are the same answer — and neither is a way of
+      // learning that some id exists.
+      if (!(await deleteSessionOfAccount(req.params.id, accountId)))
+        throw apiError("no_such_session");
+      // Ending the session asking *is* signing out, so the cookie goes with it. The
+      // client re-probes and the shell routes to the sign-in screen by itself.
+      if (req.session?.id === req.params.id) await clearSession(req, reply);
+      log.info({ account: accountId }, "Session ended from the account screen");
+      return reply.send(await listDevices(accountId, req.session?.id ?? null));
     },
   );
 
@@ -240,10 +272,13 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
     { schema: { response: { 200: SessionResponseSchema } } },
     async (req, reply) => {
       requireFreshAuth(req);
-      await deleteAccount(req.accountId!);
-      clearSession(reply);
-      log.info({ account: req.accountId }, "Account deleted");
-      return reply.send(await buildSessionPayload(reply, null));
+      const accountId = req.accountId!;
+      // The account's sessions cascade with it — every device it was open on, not
+      // just this one — so all that is left here is the cookie.
+      await deleteAccount(accountId);
+      await clearSession(req, reply);
+      log.info({ account: accountId }, "Account deleted");
+      return reply.send(await buildSessionPayload(req, reply));
     },
   );
 };

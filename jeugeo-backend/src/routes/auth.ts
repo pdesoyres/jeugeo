@@ -15,7 +15,7 @@ import {
   SessionResponseSchema,
   soleProfileId,
 } from "../auth/session-payload.ts";
-import { clearSession, readSession, startSession } from "../auth/session.ts";
+import { clearSession, startSession } from "../auth/session.ts";
 import { requireMail } from "../mail/mailer.ts";
 import { apiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
@@ -71,7 +71,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       ).catch((err: unknown) => {
         throw signupConflict(err);
       });
-      const state = startSession(reply, created.account.id, created.profile.id);
+      await startSession(req, reply, created.account.id, created.profile.id);
 
       // A relay that hiccups must not undo a sign-up that happened: the screen this
       // answer lands on offers to send another link, which is the fix either way.
@@ -81,7 +81,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         log.error({ err, account: created.account.id }, "Could not send the activation e-mail");
       }
       log.info({ email }, "Account registered, awaiting e-mail verification");
-      return reply.code(201).send(await buildSessionPayload(reply, state));
+      return reply.code(201).send(await buildSessionPayload(req, reply));
     },
   );
 
@@ -93,7 +93,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     { schema: { querystring: z.object({ token: z.string().min(1).max(200) }) } },
     async (req, reply) => {
       const outcome = await consumeVerification(req.query.token);
-      const session = readSession(req);
+      const session = req.session;
       reply.header("cache-control", "no-store");
 
       if (!outcome.ok) {
@@ -128,9 +128,9 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         throw apiError("invalid_credentials");
 
       // Land straight on the only profile; otherwise the client shows the picker.
-      const state = startSession(reply, account.id, await soleProfileId(account.id));
+      await startSession(req, reply, account.id, await soleProfileId(account.id));
       log.info({ account: account.id }, "Account logged in");
-      return reply.code(200).send(await buildSessionPayload(reply, state));
+      return reply.code(200).send(await buildSessionPayload(req, reply));
     },
   );
 
@@ -159,6 +159,10 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   // leaves behind: the cookie is cleared. Following a reset link proves control of a
   // mailbox, not that the hands on this device are the account's — and the new
   // password deserves to be used at once, on the screen this lands on.
+  //
+  // Every *other* device is signed out too, inside the same transaction as the new
+  // password (see auth/password-reset-repository.ts): taking the password back has to
+  // take the account back with it, or a thief keeps the session they already had.
   app.post(
     "/auth/password/reset",
     {
@@ -170,8 +174,8 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req, reply) => {
       const outcome = await consumePasswordReset(req.body.token, req.body.password);
       if (!outcome.ok) throw apiError(outcome.code);
-      clearSession(reply);
-      return reply.send(await buildSessionPayload(reply, null));
+      await clearSession(req, reply);
+      return reply.send(await buildSessionPayload(req, reply));
     },
   );
 
@@ -179,8 +183,8 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     "/auth/logout",
     { schema: { response: { 200: SessionResponseSchema } } },
     async (req, reply) => {
-      clearSession(reply);
-      return reply.send(await buildSessionPayload(reply, null));
+      await clearSession(req, reply);
+      return reply.send(await buildSessionPayload(req, reply));
     },
   );
 
@@ -196,7 +200,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     "/auth/session",
     { schema: { response: { 200: SessionResponseSchema } } },
-    async (req, reply) => reply.send(await buildSessionPayload(reply, readSession(req))),
+    async (req, reply) => reply.send(await buildSessionPayload(req, reply)),
   );
 };
 

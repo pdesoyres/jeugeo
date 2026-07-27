@@ -32,8 +32,8 @@ The game requires an account, and an account holds several **profiles** (family
 style: one account, one player per profile). The e-mail is the account's unique
 key; the profile name is unique across the whole base and is the identity shown
 on the leaderboard. Games, records and the per-player options belong to the
-**profile**, not to the account. Sessions use a signed cookie holding
-`{ accountId, profileId, at }`.
+**profile**, not to the account. A session is a row in `sessions`; the cookie holds
+nothing but a signed token naming it — see **Holding the session**.
 
 Accounts created before the e-mail migration still sign in with their old pseudo
 (`users.login`) until they claim an e-mail on a blocking screen — the API refuses
@@ -58,7 +58,7 @@ can be registered at the wrong depth by accident:
 | Rung          | Guard             | What lives there                                                                                                 |
 | ------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------- |
 | public        | —                 | `/auth/{register,login,logout,session,providers,verify}`, `/auth/password/{forgot,reset}`, the OAuth round-trips |
-| authenticated | `requireAuth`     | `/auth/email(/resend)`, `/account/{methods,password,reauth}`, `DELETE /account`                                  |
+| authenticated | `requireAuth`     | `/auth/email(/resend)`, `/account/{methods,password,reauth,sessions}`, `DELETE /account`                         |
 | verified      | `requireVerified` | `/profiles` — create, select, rename, delete                                                                     |
 | playing       | `requireProfile`  | `/games`, `/records`, `/leaderboard`, `/options`                                                                 |
 
@@ -69,8 +69,10 @@ name-reservation service. Signing up already reserves one — inherent to creati
 account before proving it — but nothing has to multiply that. What deliberately
 stays at the `requireAuth` rung is only what an account owes us _before_ it can get
 anywhere: settling its e-mail, the sign-in methods (linking an IdP is the other way
-of settling it, and `/account/confirm` reads `/account/methods` on the way), and
-leaving — nobody should have to prove an address to stop existing.
+of settling it, and `/account/confirm` reads `/account/methods` on the way), the open
+sessions (who can get in and who is already in are the same question asked twice, and
+neither waits on an address being proved), and leaving — nobody should have to prove
+an address to stop existing.
 
 - **The account is created first, unverified.** It holds the address against
   `users_email_lower_idx` from that moment — the price of existing early enough to
@@ -134,12 +136,13 @@ keeping in mind:
   to another account is refused outright (`email_taken`) — never merged, never
   duplicated. And an identity already linked elsewhere is refused too
   (`identity_taken`): identities are never moved between accounts.
-- **Step-up ("sudo").** `at` in the session cookie is when the account last
-  authenticated. Past `AUTH_REAUTH_MAX_AGE_S`, anything sensitive (linking or
+- **Step-up ("sudo").** `sessions.auth_at` is when the account last authenticated
+  _on this device_. Past `AUTH_REAUTH_MAX_AGE_S`, anything sensitive (linking or
   removing a method, setting a first password, deleting the account) answers
-  `403 reauth_required` and the client routes to `/account/confirm`. Cookies
-  issued before this existed read as `at: 0` — stale, never signed out. Anything
-  that rewrites the cookie without authenticating must carry `at` over.
+  `403 reauth_required` and the client routes to `/account/confirm`. It moves in
+  exactly one place, `touchAuth`, so switching profile cannot reopen the window by
+  accident — which it used to take a rule to prevent, back when the value rode in
+  the cookie and every rewrite had to carry it over by hand.
   **`PUT /account/password` is the exception, and the reason the rule exists.**
   What a step-up buys is the proof that the hands on the keyboard own the account,
   and that form already asks for the current password — the very secret
@@ -154,7 +157,8 @@ keeping in mind:
   sign-up proves it with an activation link instead — see **Proving the e-mail**
   above.
 
-Cookies, all `HttpOnly` + `SameSite=Lax` + `Path=/`: `__Host-session`,
+Cookies, all `HttpOnly` + `SameSite=Lax` + `Path=/`: `__Host-session` (signed,
+carries the session token and nothing else),
 `__Host-oauth-flow` (signed, carries the intent of a round-trip),
 `__Host-oauth-state-<provider>` and `__Host-oauth-verifier-<provider>` (the
 plugin's CSRF state and PKCE verifier, cleared by the callback). **They all
@@ -162,6 +166,75 @@ require https — hitting the backend directly on `http://localhost:8080` makes
 every one of them vanish in silence.** That is debugging trap number one; use the
 Vite origin (`https://localhost:5173`), or set `COOKIE_SECURE=false`, which drops
 both the `Secure` flag and the `__Host-` prefix everywhere at once.
+
+### Holding the session
+
+**A session is a row, and the cookie is a reference to it.** `sessions` holds the
+account, the profile playing, `auth_at`, and when it was last seen; the cookie holds
+a token — 32 random bytes, only their sha256 stored, exactly like the links that go
+out by mail. That is what makes a session **revocable**: deleting the row signs that
+device out wherever it is, which a self-contained cookie could never be made to do.
+
+- **Resolved once per request.** `resolveSession` is an `onRequest` hook at the root
+  of the API (`routes/api.ts`), and everything below — the guards included — reads
+  `req.session`. Reading a cookie was free and could be done five times in a handler;
+  reading a row is a query, so it happens once and is passed along. A route that opens
+  or ends a session leaves the result there too, which is why `buildSessionPayload`
+  takes the request rather than a state.
+- **It slides, at most once an hour.** 30 days from the last sighting, row and cookie
+  together, so a session in daily use never expires under its owner. Refreshing on
+  every request would be a write per request for a value nothing reads to the second.
+  Expired rows are swept when a session is created — the same trick the pending links
+  use, and the reason the app still needs no cron.
+- **It can be looked at, and closed.** `GET /account/sessions` and
+  `DELETE /account/sessions/:id` are the "📱 Appareils" tab of `<gq-account>`
+  (`auth/devices.ts` decides what an account sees of its own sessions). **This device
+  is always the first line**, then the others by when they were last seen: the sliding
+  refresh only happens once an hour, so the row the reader can place without thinking
+  would otherwise drift under a device seen more recently. The delete is
+  scoped by account _in the statement_, so another account's session and one that
+  just expired are the same 404 — neither is a way of learning that an id exists. It
+  is the one mutation of that file **without a step-up**: what it does is remove an
+  access, so the worst a passer-by can do is sign the account out of its own devices,
+  while the person it is for has just seen a stranger on the list. Ending the current
+  session is allowed and _is_ a sign-out (the cookie goes with it); the screen offers
+  no button for it, because signing out lives in the header.
+- **What it knows about the device is encrypted.** The IP address and the user agent
+  are sealed with AES-256-GCM (`auth/session-crypto.ts`); they exist only to be shown
+  back to their own account on that screen, and are never matched or filtered on. A
+  stolen dump therefore says nothing about where anyone lives. The key is derived from
+  the secret, so it defends the database, not the server — anyone holding the
+  environment holds the key. The browser and the platform travel apart
+  (`{ browser, platform }`, either one null when nothing was recognised rather than
+  guessed): the sentence they make is French copy, and that lives in the frontend.
+- **Rotating that key** is what `SESSION_ENCRYPTION_KEYS` is for: `<id>:<secret>`,
+  comma-separated, **the first one seals and every one of them opens**, and each
+  stored value carries the id of the key that sealed it. So a rotation is: put the new
+  key in front, deploy, wait out the sessions that used the old one (30 days at most),
+  drop it. Dropping it early costs nothing worse than device lines reading as unknown
+  — an unreadable value answers null, never an error. The key derived from
+  `SESSION_SECRET` is always accepted last, under the id `s0`, which is what lets a
+  deployment that has never configured any still read what it wrote.
+
+**The cookies from before this existed are adopted, not refused.** Everyone in
+production holds a self-contained cookie the day this deploys, so `session.ts` reads
+the three old shapes one last time (`{ accountId, profileId, at }`, the multi-account
+`{ ids, cur }`, and a bare account id), turns each into a real session carrying its
+`at`, and hands back a token. Nobody is signed out by the deploy — which matters most
+to the accounts still owing us an e-mail, since the screen that claims one sits behind
+`requireAuth`, and **a legacy account that forgot its password has no reset link to
+fall back on** (that flow demands a verified address it does not have). The token for
+an adopted cookie is derived from the cookie (HMAC under `SESSION_SECRET`) rather than
+drawn at random, so the handful of requests a browser fires at once converge on one
+row instead of each opening a session.
+
+That branch has a date, not a memo: past `DEADLINE` a legacy cookie is simply refused.
+It is deliberately twice what it needs to be — nothing writes a legacy cookie any
+more, so every one of them dies of its own 30-day `maxAge` within a month of the
+deploy, and any presented later is one no browser could still hold. Until then it
+concedes one thing: a legacy cookie in the wrong hands stays as unrevocable as it is
+today, re-adopting itself even after a reset ended every session. That is exactly the
+status quo it replaces, and exactly what deleting the block ends.
 
 ### Forgetting the password
 
@@ -203,9 +276,14 @@ reset into a failure. (`PUT`/`POST /account/password` do not send it — those a
 guarded by the current password or a step-up, so the hands are already known to be
 the owner's. Extending it there would cost nothing but noise.)
 
-Spending one **clears the session cookie** and answers the empty session, exactly
-like `/auth/logout`: following a link proves control of a mailbox, not that the
-hands on this device are the account's. The screen then lands on `/login?reset=1`,
+Spending one **ends every session of the account** — not just this device's — in the
+same transaction as the new password, so the deed and the revocation commit together
+or not at all (`commitReset`). That is the point of the whole flow rather than a
+tidy-up: "that wasn't me" is answered by taking the password back, and it would
+answer nothing if the device already signed in stayed signed in. The device asking
+goes with the rest and gets the empty session, exactly like `/auth/logout`: following
+a link proves control of a mailbox, not that the hands on this device are the
+account's. The screen then lands on `/login?reset=1`,
 where the new password gets its first use. The mail points at the _frontend_
 (`/password/reset?token=…`), unlike the activation link which points at us —
 following it is not the operation, typing a new password is — and `<gq-reset-password>`
@@ -220,11 +298,11 @@ provider (the address moved at Google, ours did not). That address stays the
 recovery channel, so a mailbox that is later recycled or reassigned becomes a way
 in. Nothing an attacker can trigger — every write to `accounts.email` needs a
 session on that account — but the reason `email_verified` is demanded, the password
-condition is not negotiable, and the change is announced by mail. One thing is
-deliberately _not_ done and would be the next hardening: open sessions elsewhere are
-not revoked, because cookies are self-contained and signed and there is no
-server-side store to revoke against. It would take a version counter on the account,
-carried in the cookie and bumped by a reset.
+condition is not negotiable, and the change is announced by mail. What used to be
+missing here — a thief keeping the session they already had, because a self-contained
+cookie left nothing to revoke — is what **Holding the session** now answers, and the
+reason it exists at all. The one gap left is the legacy cookies, until their deadline
+passes.
 
 ### Who holds state
 
@@ -466,9 +544,9 @@ Two rules keep the first two honest:
 
 - **A screen holds _which_ round-trip is in flight, never merely that one is.** A
   spinner is an answer to a click, so it has to appear on the control that was clicked
-  — `<gq-account>` alone draws a "Retirer" per sign-in method and a "Supprimer" per
-  profile. Hence the `Job` union those pages carry (`` `unlink:${provider}` ``,
-  `` `pick:${id}` ``) instead of a boolean, and hence `run()` in `<gq-account>` taking
+  — `<gq-account>` alone draws a "Retirer" per sign-in method, a "Supprimer" per
+  profile and a "Déconnecter" per device. Hence the `Job` union those pages carry
+  (`` `unlink:${provider}` ``, `` `end-session:${id}` ``, `` `pick:${id}` ``) instead of a boolean, and hence `run()` in `<gq-account>` taking
   the job as its first argument: being the one door every mutation goes through, it is
   the one place that can know. **One at a time** — the control running says so, every
   other one stops answering, which is also what keeps a single field from ending up
@@ -509,8 +587,14 @@ Env is loaded by mise from `.env` (committed, non-secret) and `.env.local`
 `@clevercloud/reglage` in `jeugeo-backend/src/config.ts`. Key values:
 
 - `DATABASE_URL` — Postgres; local docker-compose, prod = Clever Cloud add-on URI.
-- `SESSION_SECRET` — signs the session cookie and the OAuth flow cookie. Has a dev
-  default; set it in prod.
+- `SESSION_SECRET` — signs the session cookie and the OAuth flow cookie, and is the
+  last-resort key for what a session row knows about a device. Has a dev default;
+  set it in prod. Changing it signs everyone out.
+- `SESSION_ENCRYPTION_KEYS` — optional, `<id>:<secret>` comma-separated, newest
+  first: the head encrypts the IP address and user agent stored with a session, the
+  whole list decrypts. This is the rotation handle — see **Holding the session**. A
+  malformed entry (no id, a dot in it, a secret under 16 characters, the reserved id
+  `s0`) refuses to boot rather than quietly writing rows nobody can read back.
 - `PUBLIC_BASE_URL` — the app's public origin. The two things that have to be
   absolute are built from it, because both are followed from outside the app: the
   OAuth `redirect_uri` (which providers compare character for character) and the

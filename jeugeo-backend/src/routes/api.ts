@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { requireAuth, requireProfile, requireVerified } from "../auth/guards.ts";
+import { resolveSession } from "../auth/session.ts";
 import { pingDb } from "../db/client.ts";
 import { getLogger } from "../lib/logger.ts";
 import { accountRoutes } from "./account.ts";
@@ -15,6 +16,12 @@ const log = getLogger("api");
 // FastifyPluginAsyncZod type) and inherited by every child plugin, so route
 // modules get Zod-typed request/response without repeating withTypeProvider.
 export const apiRoutes: FastifyPluginAsyncZod = async (app) => {
+  // The session is a row now, not a cookie one can re-read for free, so it is
+  // resolved once here — above the ladder, because the public rung reads it too (the
+  // session probe, the OAuth callbacks) — and everything below goes through
+  // `req.session`. It never throws: whether a route minds is the guards' business.
+  app.addHook("onRequest", resolveSession);
+
   const HealthResponse = z.object({ status: z.string(), db: z.enum(["up", "down"]) });
   app.get(
     "/health",

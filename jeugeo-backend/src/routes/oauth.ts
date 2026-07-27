@@ -14,13 +14,7 @@ import { type IdpProfile, PROVIDERS } from "../auth/oauth-profiles.ts";
 import { type IdpProvider, IDP_PROVIDERS, reconcileMethod } from "../auth/methods.ts";
 import { findMethod, insertMethod } from "../auth/methods-repository.ts";
 import { soleProfileId } from "../auth/session-payload.ts";
-import {
-  COOKIE_PREFIX,
-  isFreshAuth,
-  readSession,
-  startSession,
-  touchAuth,
-} from "../auth/session.ts";
+import { COOKIE_PREFIX, isFreshAuth, startSession, touchAuth } from "../auth/session.ts";
 import { config } from "../config.ts";
 import { apiError, ApiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
@@ -66,7 +60,7 @@ function withParam(path: string, key: string, value: string): string {
  */
 function errorTarget(req: FastifyRequest, flow: FlowState | null, code: string): string {
   if (flow && flow.i !== "login") return withParam(flow.n, "authError", code);
-  if (flow || !readSession(req)) return `/login?authError=${code}`;
+  if (flow || !req.session) return `/login?authError=${code}`;
   return `/account?authError=${code}`;
 }
 
@@ -138,7 +132,7 @@ export const oauthRoutes: FastifyPluginAsyncZod = async (app) => {
       const next = safeNext(req.query.next);
 
       if (intent === "link" || intent === "reauth") {
-        const session = readSession(req);
+        const session = req.session;
         if (!session) return redirect(reply, "/login?authError=session_changed");
         // Linking is a sensitive operation, and a navigation: the frontend can't
         // intercept a 403, so the freshness check has to happen here and hand over
@@ -219,7 +213,7 @@ export const oauthRoutes: FastifyPluginAsyncZod = async (app) => {
 
         if (flow.i === "login") {
           if (method) {
-            startSession(reply, method.accountId, await soleProfileId(method.accountId));
+            await startSession(req, reply, method.accountId, await soleProfileId(method.accountId));
             log.info({ provider, subject: digest(profile.subject) }, "Signed in through an IdP");
             return redirect(reply, flow.n);
           }
@@ -236,7 +230,7 @@ export const oauthRoutes: FastifyPluginAsyncZod = async (app) => {
               subject: profile.subject,
               label: profile.label,
             });
-            startSession(reply, account.id, null);
+            await startSession(req, reply, account.id, null);
             log.info(
               { provider, subject: digest(profile.subject) },
               "Account created through an IdP",
@@ -254,14 +248,14 @@ export const oauthRoutes: FastifyPluginAsyncZod = async (app) => {
         // Both remaining intents act on the account the flow was started for, and
         // only that one: someone may have signed out, or signed in as someone else,
         // in another tab while the consent screen was open.
-        const session = readSession(req);
+        const session = req.session;
         if (!session || session.accountId !== flow.a) return fail("session_changed");
 
         if (flow.i === "reauth") {
           // Prove you still own an identity *already* linked to this account. It
           // creates nothing, links nothing and claims nothing.
           if (!method || method.accountId !== session.accountId) return fail("wrong_identity");
-          touchAuth(req, reply);
+          await touchAuth(req);
           log.info({ provider, account: session.accountId }, "Re-authenticated through an IdP");
           return redirect(reply, flow.n);
         }

@@ -1,7 +1,7 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { buildSessionPayload, SessionResponseSchema } from "../auth/session-payload.ts";
-import { authAt, readSession, writeSession } from "../auth/session.ts";
+import { setSessionProfile } from "../auth/session.ts";
 import {
   createProfile,
   deleteProfile,
@@ -20,8 +20,8 @@ import { ProfileNameSchema, signupConflict } from "./auth.ts";
 // Mounted behind requireVerified, one rung below the game routes: a profile name is
 // unique base-wide and is what the leaderboard shows, so reserving one is not
 // something an unproved address gets to do (see auth/guards.ts). Switching profile
-// is not an authentication either way, so `at` is carried over untouched by the
-// routes that rewrite the cookie.
+// is not an authentication, which `setSessionProfile` is what says: it moves the
+// session's profile and leaves its `authAt` alone.
 
 const log = getLogger("profiles");
 
@@ -49,8 +49,8 @@ export const profileRoutes: FastifyPluginAsyncZod = async (app) => {
         throw signupConflict(err);
       });
       // A brand-new profile takes over: you create it to play with it.
-      const state = writeSession(reply, { accountId, profileId: profile.id, at: authAt(req) });
-      return reply.code(201).send(await buildSessionPayload(reply, state));
+      await setSessionProfile(req, profile.id);
+      return reply.code(201).send(await buildSessionPayload(req, reply));
     },
   );
 
@@ -67,8 +67,8 @@ export const profileRoutes: FastifyPluginAsyncZod = async (app) => {
       const accountId = req.accountId!;
       const profile = await findProfileForAccount(req.body.profileId, accountId);
       if (!profile) throw apiError("no_such_profile");
-      const state = writeSession(reply, { accountId, profileId: profile.id, at: authAt(req) });
-      return reply.send(await buildSessionPayload(reply, state));
+      await setSessionProfile(req, profile.id);
+      return reply.send(await buildSessionPayload(req, reply));
     },
   );
 
@@ -87,12 +87,14 @@ export const profileRoutes: FastifyPluginAsyncZod = async (app) => {
       await renameProfile(profile.id, req.body.name).catch((err: unknown) => {
         throw signupConflict(err);
       });
-      return reply.send(await buildSessionPayload(reply, readSession(req)));
+      return reply.send(await buildSessionPayload(req, reply));
     },
   );
 
-  // Delete a profile and everything it played. The active profile is re-resolved
-  // by buildSessionPayload (it falls back to the last remaining one).
+  // Delete a profile and everything it played. Every session that was playing it
+  // loses it (the foreign key sets it null, here and on the family's other devices),
+  // and the active profile is re-resolved by buildSessionPayload — which falls back
+  // to the last remaining one.
   app.delete(
     "/profiles/:id",
     { schema: { params: IdParams, response: { 200: SessionResponseSchema } } },
@@ -105,7 +107,7 @@ export const profileRoutes: FastifyPluginAsyncZod = async (app) => {
 
       await deleteProfile(profile.id);
       log.info({ account: accountId, profile: profile.id }, "Profile deleted");
-      return reply.send(await buildSessionPayload(reply, readSession(req)));
+      return reply.send(await buildSessionPayload(req, reply));
     },
   );
 };

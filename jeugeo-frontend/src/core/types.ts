@@ -65,6 +65,28 @@ export interface AuthMethodsPayload {
   linkable: AuthProvider[];
 }
 
+/**
+ * An open session of this account, as the "Appareils" tab lists it: enough to
+ * recognise a device, and a handle to end it with. The browser and the platform come
+ * apart, because the sentence they make ("Firefox sur Linux") is French copy and that
+ * lives here; either is null when the server recognised nothing rather than guessing.
+ */
+export interface SessionDevice {
+  id: string;
+  /** The session asking — the row that must not read as somebody else's. */
+  current: boolean;
+  browser: string | null;
+  platform: string | null;
+  ip: string | null;
+  /** ISO dates. */
+  lastSeenAt: string;
+  createdAt: string;
+}
+
+export interface SessionsPayload {
+  sessions: SessionDevice[];
+}
+
 /** Which external providers this server can sign people in with. */
 export interface ProvidersPayload {
   providers: AuthProvider[];

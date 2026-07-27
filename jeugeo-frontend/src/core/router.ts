@@ -12,8 +12,9 @@ export const paths = {
   account: "/account",
   /** The same page, arriving to create a profile: the caret goes in the field. */
   accountNewProfile: "/account?new",
-  /** Its two other tabs: the ways into the account, and deleting it. */
+  /** Its three other tabs: the ways in, the devices already in, and deleting it. */
   accountConnections: "/account/connections",
+  accountDevices: "/account/devices",
   accountDelete: "/account/delete",
   /** Blocking screen for accounts that still sign in with their old pseudo. */
   claimEmail: "/account/email",

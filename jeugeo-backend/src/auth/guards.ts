@@ -2,20 +2,21 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { findAccountById } from "../accounts/accounts-repository.ts";
 import { findProfileForAccount } from "../profiles/profiles-repository.ts";
 import { apiError } from "../lib/http-error.ts";
-import { clearSession, readSession } from "./session.ts";
+import { clearSession } from "./session.ts";
 
 // The three preHandler guards, meant to be added once on an encapsulated plugin so
 // every child route inherits it (see routes/api.ts). They nest, one per rung of the
 // sign-in ladder, and each assumes the one outside it has already run:
 //
-//   requireAuth     — a signed-in account (cookie only, no database round-trip).
+//   requireAuth     — a signed-in account, as resolved by the onRequest hook that
+//                     runs above all of them (auth/session.ts).
 //   requireVerified — plus an e-mail that somebody has proved to read.
 //   requireProfile  — plus a profile of that account actually playing. Game data
 //                     hangs off the profile, so this is what /games & co need.
 
-/** Attaches `req.accountId` / `req.profileId` from the cookie, or throws 401. */
+/** Attaches `req.accountId` / `req.profileId` from the session, or throws 401. */
 export async function requireAuth(req: FastifyRequest): Promise<void> {
-  const state = readSession(req);
+  const state = req.session;
   if (!state) throw apiError("unauthorized");
   req.accountId = state.accountId;
   req.profileId = state.profileId;
@@ -39,8 +40,10 @@ export async function requireAuth(req: FastifyRequest): Promise<void> {
 export async function requireVerified(req: FastifyRequest, reply: FastifyReply): Promise<void> {
   const account = await findAccountById(req.accountId!);
   if (!account) {
-    // The account vanished (deleted elsewhere) but the cookie survived.
-    clearSession(reply);
+    // The account vanished between the hook above and here. Its sessions went with
+    // it (they cascade), so this is belt and braces — but a cookie naming nothing
+    // has no business surviving the round-trip that noticed.
+    await clearSession(req, reply);
     throw apiError("unauthorized");
   }
   if (!account.email) throw apiError("email_required");

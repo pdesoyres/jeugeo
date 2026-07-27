@@ -94,6 +94,7 @@ const MESSAGES: Record<string, string> = {
   method_not_linked: "Ce mode de connexion n'est pas configuré.",
   password_already_set: "Ce compte a déjà un mot de passe.",
   no_password: "Ce compte n'a pas de mot de passe : confirmez avec Google ou GitHub.",
+  no_such_session: "Cette session n'existe plus : elle a déjà été fermée ou a expiré.",
 
   // Profiles
   profile_required: "Choisissez un profil pour jouer.",

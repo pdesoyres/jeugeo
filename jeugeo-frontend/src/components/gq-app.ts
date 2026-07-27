@@ -275,7 +275,7 @@ export class GqApp extends LitElement {
       enter: this.gateEnter("profile", "ok"),
       render: () => html`<gq-profiles></gq-profiles>`,
     },
-    // "Mon compte" is one page with three tabs, one URL each.
+    // "Mon compte" is one page with four tabs, one URL each.
     {
       path: paths.account,
       enter: this.overlayEnter(),
@@ -285,6 +285,11 @@ export class GqApp extends LitElement {
       path: paths.accountConnections,
       enter: this.overlayEnter(),
       render: () => html`<gq-account tab="connections"></gq-account>`,
+    },
+    {
+      path: paths.accountDevices,
+      enter: this.overlayEnter(),
+      render: () => html`<gq-account tab="devices"></gq-account>`,
     },
     {
       path: paths.accountDelete,

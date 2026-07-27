@@ -14,6 +14,7 @@ import type {
   ProvidersPayload,
   Records,
   SessionPayload,
+  SessionsPayload,
 } from "./types.ts";
 
 /** A refusal from our API: what it refused (`code`) and with which status. */
@@ -109,6 +110,15 @@ export const apiSetPassword = (password: string): Promise<AuthMethodsPayload> =>
   apiFetch("/api/account/password", jsonBody("POST", { password }));
 export const apiChangePassword = (current: string, password: string): Promise<AuthMethodsPayload> =>
   apiFetch("/api/account/password", jsonBody("PUT", { current, password }));
+// ---- open sessions ----
+// The devices this account is signed in on, and ending one of them. Both answer the
+// whole list, so the screen refreshes in a single round-trip — same bargain as the
+// sign-in methods above.
+export const apiSessions = (): Promise<SessionsPayload> => apiFetch("/api/account/sessions");
+/** End one session. Ending the current one signs this device out, cookie included. */
+export const apiEndSession = (id: string): Promise<SessionsPayload> =>
+  apiFetch(`/api/account/sessions/${id}`, { method: "DELETE" });
+
 /** Confirm the identity with a password, reopening the step-up window. */
 export const apiReauthPassword = (password: string): Promise<{ fresh: boolean }> =>
   apiFetch("/api/account/reauth", jsonBody("POST", { password }));

@@ -57,6 +57,13 @@
       "when": 1785108483701,
       "tag": "0007_lyrical_millenium_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1785112316767,
+      "tag": "0008_brown_dreaming_celestial",
+      "breakpoints": true
     }
   ]
 }

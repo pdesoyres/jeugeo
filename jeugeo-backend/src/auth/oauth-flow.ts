@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { config } from "../config.ts";
 import type { IdpProvider } from "./methods.ts";
-import { COOKIE_PREFIX, nowS } from "./session.ts";
+import { COOKIE_PREFIX } from "./session.ts";
 
 // The state we need to carry across a round-trip to an identity provider: what the
 // user was trying to do, which account it was for, and where to land afterwards.
@@ -13,6 +13,11 @@ import { COOKIE_PREFIX, nowS } from "./session.ts";
 const COOKIE = `${COOKIE_PREFIX}oauth-flow`;
 /** Long enough to read a consent screen, short enough to be a non-issue if leaked. */
 const MAX_AGE_S = 600;
+
+/** Current time in epoch seconds, the unit `exp` is stored in — it rides in a cookie. */
+function nowS(): number {
+  return Math.floor(Date.now() / 1000);
+}
 
 /**
  * Why we are sending someone to a provider:

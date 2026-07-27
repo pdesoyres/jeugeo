@@ -16,6 +16,8 @@ import { fields } from "../design-system/styles/controls.ts";
 import {
   apiAuthMethods,
   apiChangePassword,
+  apiEndSession,
+  apiSessions,
   apiSetPassword,
   apiUnlinkMethod,
   oauthStartUrl,
@@ -46,7 +48,7 @@ import {
   stage,
   stagePath,
 } from "../core/session.ts";
-import type { AuthMethodsPayload, AuthProvider } from "../core/types.ts";
+import type { AuthMethodsPayload, AuthProvider, SessionDevice } from "../core/types.ts";
 import { fieldValue, type GqInput } from "../design-system/components/gq-input.ts";
 import "../design-system/components/gq-button.ts";
 import "../design-system/components/gq-link.ts";
@@ -56,17 +58,50 @@ import "../design-system/components/gq-tabs.ts";
 import "./components/gq-page.ts";
 
 /** Which sub-page of the account is showing; the router sets it from the URL. */
-export type AccountTab = "profiles" | "connections" | "delete";
+export type AccountTab = "profiles" | "connections" | "devices" | "delete";
 
 /** The tab strip, in order — one URL each, so the strip is a strip of links. */
 const TABS: { key: AccountTab; href: string; label: string }[] = [
   { key: "profiles", href: paths.account, label: "👤 Profils" },
   { key: "connections", href: paths.accountConnections, label: "🔑 Connexions" },
+  { key: "devices", href: paths.accountDevices, label: "📱 Appareils" },
   { key: "delete", href: paths.accountDelete, label: "🗑 Supprimer" },
 ];
 
 /** Human date for the "added on …" line. */
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" });
+
+/**
+ * "il y a 3 minutes" — when a device was last used, which is the one thing that tells
+ * the phone in one's pocket from the one left at a friend's. An absolute date would
+ * make the reader do the subtraction.
+ */
+const agoFmt = new Intl.RelativeTimeFormat("fr-FR", { numeric: "auto" });
+const AGO_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["year", 365 * 86_400_000],
+  ["month", 30 * 86_400_000],
+  ["day", 86_400_000],
+  ["hour", 3_600_000],
+  ["minute", 60_000],
+];
+/**
+ * What a device is called on the list: "Firefox sur Linux", or as much of it as the
+ * server recognised. It sends the two halves apart precisely so the sentence can be
+ * built here, in French — and says null rather than guessing, which is what
+ * "Appareil inconnu" then stands for.
+ */
+function deviceName(device: SessionDevice): string {
+  const { browser, platform } = device;
+  if (browser && platform) return `${browser} sur ${platform}`;
+  return browser ?? platform ?? "Appareil inconnu";
+}
+
+function ago(iso: string): string {
+  const delta = Date.now() - new Date(iso).getTime();
+  for (const [unit, ms] of AGO_UNITS)
+    if (delta >= ms) return agoFmt.format(-Math.floor(delta / ms), unit);
+  return "à l'instant";
+}
 
 /**
  * Which form a failure belongs to. This page draws several at once, so a message
@@ -95,6 +130,7 @@ type Job =
   | "delete-account"
   | `rename:${string}`
   | `delete-profile:${string}`
+  | `end-session:${string}`
   | `unlink:${AuthProvider}`;
 
 /** Named here rather than left to the general copy: it says what did *not* happen. */
@@ -132,14 +168,17 @@ export class GqAccount extends LitElement {
         margin-bottom: 0;
       }
 
-      /* Sign-in methods: one row per way into the account. */
-      .method-list {
+      /* Two lists of the same shape: one row per way into the account, and one per
+         device already in. Same thing said twice — a name, its details, an action. */
+      .method-list,
+      .device-list {
         display: flex;
         flex-direction: column;
         gap: 8px;
         margin: 6px 0 10px;
       }
-      .method-row {
+      .method-row,
+      .device-row {
         display: flex;
         align-items: center;
         gap: 10px;
@@ -254,6 +293,11 @@ export class GqAccount extends LitElement {
   /** null until the methods have loaded — and after a load that failed. */
   @state() private auth: AuthMethodsPayload | null = null;
   @state() private methodsLoaded = false;
+  /** The open sessions, same convention: null both before and after a failed load. */
+  @state() private devices: SessionDevice[] | null = null;
+  @state() private devicesLoaded = false;
+  /** Whether the list has been asked for — not the same as it having arrived. */
+  private devicesRequested = false;
   /** Which password form is open: set a first one, or change the existing one. */
   @state() private passwordForm: "set" | "change" | null = null;
   /** The tab of the previous render, to detect a switch (null before the first). */
@@ -308,7 +352,7 @@ export class GqAccount extends LitElement {
     this.renderRoot.querySelector<GqInput>("#new-profile")?.focus();
   }
 
-  // The router reuses this element across the three tabs and only updates `tab`,
+  // The router reuses this element across the four tabs and only updates `tab`,
   // so a switch closes whatever was open and drops the messages of the tab left.
   override willUpdate(_changed: PropertyValues<this>): void {
     if (this.shown !== null && this.shown !== this.tab) {
@@ -318,6 +362,10 @@ export class GqAccount extends LitElement {
       this.notice = null;
     }
     this.shown = this.tab;
+    // The devices are asked for when their tab is first shown, not on the way into
+    // the page: three tabs out of four never draw them, and "Utilisé il y a 3 minutes"
+    // read from a list fetched ten minutes ago would be a lie.
+    if (this.tab === "devices" && !this.devicesRequested) void this.loadDevices();
   }
 
   /** The URL of the tab showing — where a round-trip through an IdP comes back. */
@@ -332,6 +380,20 @@ export class GqAccount extends LitElement {
       this.auth = null;
     } finally {
       this.methodsLoaded = true;
+    }
+  }
+
+  private async loadDevices(): Promise<void> {
+    // Marked as asked for straight away — this is called from willUpdate, which runs
+    // again before the answer lands — and as *loaded* only once it has, since that is
+    // what tells "still coming" from "could not be fetched".
+    this.devicesRequested = true;
+    try {
+      this.devices = (await apiSessions()).sessions;
+    } catch {
+      this.devices = null;
+    } finally {
+      this.devicesLoaded = true;
     }
   }
 
@@ -575,6 +637,61 @@ export class GqAccount extends LitElement {
     `;
   }
 
+  // ---- devices tab ----
+  // The other half of a session being revocable: seeing what is open, and closing
+  // what one doesn't recognise. The row for this very device carries no button —
+  // signing out is the header's job, and it is the one place it lives.
+
+  private async doEndSession(device: SessionDevice): Promise<void> {
+    if (!confirm(`Déconnecter ${deviceName(device)} ? Cet appareil devra se reconnecter.`)) return;
+    this.notice = null;
+    if (
+      await this.run(`end-session:${device.id}`, async () => {
+        this.devices = (await apiEndSession(device.id)).sessions;
+      })
+    )
+      this.notice = "Cet appareil a été déconnecté.";
+  }
+
+  private renderDevice(device: SessionDevice) {
+    // The IP is the tie-breaker when two devices describe themselves the same way,
+    // so it is shown — but after what one actually recognises.
+    const meta = [device.ip, `Utilisé ${ago(device.lastSeenAt)}`].filter(Boolean).join(" · ");
+    return html`
+      <div class="device-row">
+        <span class="mname">${deviceName(device)}</span>
+        <span class="mmeta">${meta}</span>
+        ${device.current
+          ? html`<span class="tick" title="La session que vous utilisez">✓ Cet appareil</span>`
+          : html`<gq-link
+              danger
+              title="Fermer cette session"
+              ?loading=${this.job === `end-session:${device.id}`}
+              ?disabled=${this.waiting}
+              @click=${() => void this.doEndSession(device)}
+            >
+              🗑 Déconnecter
+            </gq-link>`}
+      </div>
+    `;
+  }
+
+  private renderDevices() {
+    // null both before the list arrives and after a load that failed — two different
+    // things to say, and only one of them is a wait.
+    if (!this.devices)
+      return this.devicesLoaded
+        ? html`<gq-message kind="empty">Impossible de charger vos appareils.</gq-message>`
+        : html`<gq-loading></gq-loading>`;
+    return html`
+      <p class="hint">
+        Les appareils sur lesquels ce compte est connecté. Un que vous ne reconnaissez pas ?
+        Déconnectez-le, puis <b>changez votre mot de passe</b> pour qu'il ne puisse pas revenir.
+      </p>
+      <div class="device-list">${this.devices.map((d) => this.renderDevice(d))}</div>
+    `;
+  }
+
   // ---- profiles tab ----
 
   private async doDeleteProfile(id: string, name: string): Promise<void> {
@@ -713,6 +830,8 @@ export class GqAccount extends LitElement {
     switch (this.tab) {
       case "connections":
         return this.renderConnections();
+      case "devices":
+        return this.renderDevices();
       case "delete":
         return this.renderDelete();
       case "profiles":
