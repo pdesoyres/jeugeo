@@ -149,6 +149,72 @@ const configSchema = {
     documentation: "Display name shown next to MAIL_FROM in the recipient's inbox.",
     tags: ["mail"],
   },
+  // --- Rate limiting -------------------------------------------------------
+  // Four buckets, each a count over a window, and every one of them a knob: what a
+  // sensible ceiling is depends on the deployment, not on the code (see
+  // lib/rate-limit.ts for what each one covers).
+  RATE_LIMIT_ENABLED: {
+    schema: z.stringbool().default(true),
+    documentation:
+      "Whether the API is rate limited at all. Set to false to poke at the endpoints " +
+      "from a script without being throttled — it switches every bucket below off at " +
+      "once, and it is the only reason any of them can be bypassed.",
+    tags: ["rate-limit"],
+  },
+  RATE_LIMIT_API_MAX: {
+    schema: z.coerce.number().int().min(1).default(600),
+    documentation:
+      "Requests allowed under /api per window, per account (or per IP address when " +
+      "nobody is signed in). The net under everything else: generous enough that only " +
+      "a script trips it, since a family sharing one account shares one budget.",
+    tags: ["rate-limit"],
+  },
+  RATE_LIMIT_API_WINDOW_S: {
+    schema: z.coerce.number().int().min(1).default(60),
+    documentation: "Length of the RATE_LIMIT_API_MAX window, in seconds.",
+    tags: ["rate-limit"],
+  },
+  RATE_LIMIT_CREDENTIALS_MAX: {
+    schema: z.coerce.number().int().min(1).default(10),
+    documentation:
+      "Attempts allowed per window on the endpoints that check a secret or spend a " +
+      "mailed link (signing in, re-authenticating, changing the password, the OAuth " +
+      "round-trips, the activation / reset / deletion links). The brute-force ceiling.",
+    tags: ["rate-limit"],
+  },
+  RATE_LIMIT_CREDENTIALS_WINDOW_S: {
+    schema: z.coerce.number().int().min(1).default(60),
+    documentation: "Length of the RATE_LIMIT_CREDENTIALS_MAX window, in seconds.",
+    tags: ["rate-limit"],
+  },
+  RATE_LIMIT_MAIL_MAX: {
+    schema: z.coerce.number().int().min(1).default(5),
+    documentation:
+      "E-mails one subject may cause per window (signing up, claiming or correcting " +
+      "an address, asking for another activation link, a password reset, a deletion " +
+      "link). Guards the relay's quota and, above all, somebody else's inbox — which " +
+      "is why it is counted per address as well as per asker.",
+    tags: ["rate-limit"],
+  },
+  RATE_LIMIT_MAIL_WINDOW_S: {
+    schema: z.coerce.number().int().min(1).default(900),
+    documentation: "Length of the RATE_LIMIT_MAIL_MAX window, in seconds.",
+    tags: ["rate-limit"],
+  },
+  RATE_LIMIT_ACCOUNT_MAX: {
+    schema: z.coerce.number().int().min(1).default(20),
+    documentation:
+      "Mutations allowed per window on an account and its profiles (linking or " +
+      "removing a sign-in method, closing a session, creating / renaming / deleting a " +
+      "profile, deleting the account). Tighter than the API net, loose enough that " +
+      "nobody clicking meets it.",
+    tags: ["rate-limit"],
+  },
+  RATE_LIMIT_ACCOUNT_WINDOW_S: {
+    schema: z.coerce.number().int().min(1).default(60),
+    documentation: "Length of the RATE_LIMIT_ACCOUNT_MAX window, in seconds.",
+    tags: ["rate-limit"],
+  },
   COOKIE_SECURE: {
     schema: z.stringbool().default(true),
     documentation:
@@ -230,6 +296,15 @@ export interface MailConfig {
   fromName: string;
 }
 
+/**
+ * One rate-limiting bucket: how many requests a subject may make, over how long.
+ * What a subject is depends on the bucket — see lib/rate-limit.ts.
+ */
+export interface RateLimitBucket {
+  max: number;
+  windowS: number;
+}
+
 export interface AppConfig {
   log: {
     level: LogLevel;
@@ -259,6 +334,17 @@ export interface AppConfig {
   };
   /** null when the relay isn't configured: sign-ups are then refused, not silently dropped. */
   mail: MailConfig | null;
+  /**
+   * How much of the API one subject may ask for. `enabled` false lifts every bucket
+   * at once — the only way any of them is bypassed (see lib/rate-limit.ts).
+   */
+  rateLimit: {
+    enabled: boolean;
+    api: RateLimitBucket;
+    credentials: RateLimitBucket;
+    mail: RateLimitBucket;
+    account: RateLimitBucket;
+  };
   /**
    * Human-readable dump of every resolved value, with `secret` options masked.
    * Delegates to reglage's own formatting — safe to log at startup.
@@ -309,6 +395,25 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       cookieSecure: resolved.get("COOKIE_SECURE"),
       google: oauthCreds(resolved.get("GOOGLE_CLIENT_ID"), resolved.get("GOOGLE_CLIENT_SECRET")),
       github: oauthCreds(resolved.get("GITHUB_CLIENT_ID"), resolved.get("GITHUB_CLIENT_SECRET")),
+    },
+    rateLimit: {
+      enabled: resolved.get("RATE_LIMIT_ENABLED"),
+      api: {
+        max: resolved.get("RATE_LIMIT_API_MAX"),
+        windowS: resolved.get("RATE_LIMIT_API_WINDOW_S"),
+      },
+      credentials: {
+        max: resolved.get("RATE_LIMIT_CREDENTIALS_MAX"),
+        windowS: resolved.get("RATE_LIMIT_CREDENTIALS_WINDOW_S"),
+      },
+      mail: {
+        max: resolved.get("RATE_LIMIT_MAIL_MAX"),
+        windowS: resolved.get("RATE_LIMIT_MAIL_WINDOW_S"),
+      },
+      account: {
+        max: resolved.get("RATE_LIMIT_ACCOUNT_MAX"),
+        windowS: resolved.get("RATE_LIMIT_ACCOUNT_WINDOW_S"),
+      },
     },
     mail:
       smtpHost && smtpUser && smtpPassword && mailFrom

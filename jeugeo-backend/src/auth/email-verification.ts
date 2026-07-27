@@ -7,7 +7,6 @@ import {
   commitVerification,
   deleteVerification,
   findVerificationByHash,
-  findVerificationForAccount,
   replaceVerification,
 } from "./email-verification-repository.ts";
 
@@ -31,8 +30,12 @@ const log = getLogger("email-verification");
  */
 const TTL_S = 60 * 60;
 
-/** How often the same account may ask for another link. */
-export const RESEND_COOLDOWN_S = 1;
+/**
+ * How often another link may be asked for is not decided here: it is the mail bucket,
+ * counted per account like every other send (lib/rate-limit.ts). One ceiling for every
+ * message this app can be made to send beats one cooldown per flow — five ways of
+ * sending would otherwise add up to five budgets.
+ */
 
 /** What became of a click on an activation link. */
 export type VerificationOutcome =
@@ -65,18 +68,6 @@ export async function sendVerification(accountId: string, email: string): Promis
   await replaceVerification(accountId, email, digest(token), expiresAt);
   const link = `${config.auth.publicBaseUrl}/api/auth/verify?token=${token}`;
   await sendVerificationEmail(email, link);
-}
-
-/**
- * Seconds still to wait before this account may ask for another link, or 0 when it
- * may ask now. Guards nothing but the mailbox: without it, a held-down button turns
- * the app into a way of flooding someone else's inbox.
- */
-export async function resendCooldown(accountId: string): Promise<number> {
-  const pending = await findVerificationForAccount(accountId);
-  if (!pending) return 0;
-  const elapsed = (Date.now() - pending.createdAt.getTime()) / 1000;
-  return Math.max(0, Math.ceil(RESEND_COOLDOWN_S - elapsed));
 }
 
 /**

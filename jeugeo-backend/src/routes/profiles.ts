@@ -11,6 +11,7 @@ import {
 } from "../profiles/profiles-repository.ts";
 import { apiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
+import { limited } from "../lib/rate-limit.ts";
 import { ProfileNameSchema, signupConflict } from "./auth.ts";
 
 // The players inside an account: creating one, switching to another, renaming and
@@ -31,9 +32,14 @@ const MAX_PROFILES = 6;
 const IdParams = z.object({ id: z.uuid() });
 
 export const profileRoutes: FastifyPluginAsyncZod = async (app) => {
+  // The two routes that take a name are in the account bucket, since a profile name is
+  // unique base-wide: without a ceiling, a script could walk the name space to find out
+  // which ones are taken. Switching profile is left to the API net — it is a click in
+  // the header menu, and it reserves nothing.
   app.post(
     "/profiles",
     {
+      ...limited("account"),
       schema: {
         body: z.object({ name: ProfileNameSchema }),
         response: { 201: SessionResponseSchema },
@@ -75,6 +81,7 @@ export const profileRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch(
     "/profiles/:id",
     {
+      ...limited("account"),
       schema: {
         params: IdParams,
         body: z.object({ name: ProfileNameSchema }),
@@ -97,7 +104,10 @@ export const profileRoutes: FastifyPluginAsyncZod = async (app) => {
   // to the last remaining one.
   app.delete(
     "/profiles/:id",
-    { schema: { params: IdParams, response: { 200: SessionResponseSchema } } },
+    {
+      ...limited("account"),
+      schema: { params: IdParams, response: { 200: SessionResponseSchema } },
+    },
     async (req, reply) => {
       const accountId = req.accountId!;
       const profile = await findProfileForAccount(req.params.id, accountId);

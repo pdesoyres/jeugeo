@@ -4,6 +4,7 @@ import { requireAuth, requireProfile, requireVerified } from "../auth/guards.ts"
 import { resolveSession } from "../auth/session.ts";
 import { pingDb } from "../db/client.ts";
 import { getLogger } from "../lib/logger.ts";
+import { installRateLimit, unlimited } from "../lib/rate-limit.ts";
 import { accountRoutes } from "./account.ts";
 import { authRoutes } from "./auth.ts";
 import { gameRoutes } from "./games.ts";
@@ -22,10 +23,19 @@ export const apiRoutes: FastifyPluginAsyncZod = async (app) => {
   // `req.session`. It never throws: whether a route minds is the guards' business.
   app.addHook("onRequest", resolveSession);
 
+  // How much one subject may ask for. Installed here, after the session and before
+  // every route, because that is the order the buckets need: a request is counted
+  // against the account when there is one (see lib/rate-limit.ts), and the routes
+  // below name their bucket as they are declared.
+  await installRateLimit(app);
+
   const HealthResponse = z.object({ status: z.string(), db: z.enum(["up", "down"]) });
   app.get(
     "/health",
-    { schema: { response: { 200: HealthResponse, 503: HealthResponse } } },
+    // The one route outside every bucket: the platform reads it to decide whether this
+    // instance takes traffic, so a 429 here would take the app out of rotation rather
+    // than slow anybody down.
+    { ...unlimited, schema: { response: { 200: HealthResponse, 503: HealthResponse } } },
     async (_req, reply) => {
       // Readiness check: report database connectivity and fail (503) when it's
       // down, so the platform routes around this instance until it recovers.

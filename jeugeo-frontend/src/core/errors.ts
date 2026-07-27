@@ -76,8 +76,10 @@ const MESSAGES: Record<string, string> = {
     "Ce lien d'activation n'est pas valide. Il a peut-être déjà servi : demandez-en un nouveau.",
   verification_expired:
     "Ce lien d'activation a expiré (il ne vaut qu'une heure). Demandez-en un nouveau ci-dessous.",
+  // Le nombre d'e-mails autorisés est réglable côté serveur, donc pas de délai chiffré
+  // ici : c'est l'en-tête retry-after qui le porte.
   verification_throttled:
-    "Un e-mail vient d'être envoyé. Patientez une minute avant d'en redemander un.",
+    "Plusieurs e-mails viennent d'être envoyés. Patientez un moment avant d'en redemander un.",
 
   // Le mot de passe oublié
   reset_invalid:
@@ -92,7 +94,7 @@ const MESSAGES: Record<string, string> = {
   deletion_expired:
     "Ce lien de suppression a expiré (il ne vaut que 30 minutes). Demandez-en un nouveau depuis Mon compte.",
   deletion_throttled:
-    "Un e-mail vient d'être envoyé. Patientez une minute avant d'en redemander un.",
+    "Plusieurs e-mails viennent d'être envoyés. Patientez un moment avant d'en redemander un.",
 
   identity_taken: "Ce compte Google / GitHub est déjà lié à un autre compte GéoQuizz.",
   provider_already_linked: "Ce mode de connexion est déjà associé à votre compte.",

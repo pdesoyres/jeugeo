@@ -6,13 +6,9 @@ import {
   findAccountById,
   setPendingEmail,
 } from "../accounts/accounts-repository.ts";
-import {
-  deletionCooldown,
-  REQUEST_COOLDOWN_S,
-  requestAccountDeletion,
-} from "../auth/account-deletion.ts";
+import { requestAccountDeletion } from "../auth/account-deletion.ts";
 import { listDevices, SessionsResponseSchema } from "../auth/devices.ts";
-import { RESEND_COOLDOWN_S, resendCooldown, sendVerification } from "../auth/email-verification.ts";
+import { sendVerification } from "../auth/email-verification.ts";
 import {
   AUTH_PROVIDERS,
   type AuthMethodsPayload,
@@ -29,6 +25,7 @@ import { deleteSessionOfAccount } from "../auth/sessions-repository.ts";
 import { requireMail } from "../mail/mailer.ts";
 import { apiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
+import { limited } from "../lib/rate-limit.ts";
 import { EmailSchema, PasswordSchema, signupConflict } from "./auth.ts";
 
 // The account itself: the address that identifies it, the ways of signing into it,
@@ -58,6 +55,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     "/auth/email",
     {
+      ...limited("mail"),
       schema: { body: z.object({ email: EmailSchema }), response: { 200: SessionResponseSchema } },
     },
     async (req, reply) => {
@@ -81,25 +79,23 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
-  // Send the pending link again — the answer to "nothing arrived". Throttled per
-  // account: without it, a held-down button is a way of flooding someone else's
-  // inbox, since the address is by definition not proved to be the sender's.
+  // Send the pending link again — the answer to "nothing arrived". In the mail bucket
+  // like everything that sends, and the route where it matters most: without it, a
+  // held-down button is a way of flooding someone else's inbox, since the address is
+  // by definition not proved to be the sender's. Signed in, so the bucket counts the
+  // account, which is what a change of network cannot shake off.
   app.post(
     "/auth/email/resend",
-    { schema: { response: { 200: z.object({ email: z.string() }) } } },
+    {
+      ...limited("mail", "verification_throttled"),
+      schema: { response: { 200: z.object({ email: z.string() }) } },
+    },
     async (req, reply) => {
       const account = await findAccountById(req.accountId!);
       if (!account) throw apiError("unauthorized");
       if (!account.email) throw apiError("email_required");
       if (account.emailVerifiedAt) throw apiError("email_already_set");
       requireMail();
-
-      const wait = await resendCooldown(account.id);
-      if (wait > 0)
-        throw apiError(
-          "verification_throttled",
-          `Another e-mail can be sent in ${wait}s (one every ${RESEND_COOLDOWN_S}s).`,
-        );
 
       // Nothing durable to protect this time, so a relay failure is the answer.
       await sendVerification(account.id, account.email).catch((err: unknown) => {
@@ -147,6 +143,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     "/account/methods/:provider",
     {
+      ...limited("account"),
       schema: {
         params: z.object({ provider: z.enum(AUTH_PROVIDERS) }),
         response: { 200: AuthMethodsResponseSchema },
@@ -166,6 +163,9 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     "/account/password",
     {
+      // In the account bucket and not the credentials one: it checks no secret, it
+      // sets one. What guards it is the step-up.
+      ...limited("account"),
       schema: {
         body: z.object({ password: PasswordSchema }),
         response: { 200: AuthMethodsResponseSchema },
@@ -193,6 +193,9 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   app.put(
     "/account/password",
     {
+      // The credentials bucket, because it asks for the current password: it is one of
+      // the three places in the API where a password can be guessed at.
+      ...limited("credentials"),
       schema: {
         body: z.object({ current: PasswordSchema, password: PasswordSchema }),
         response: { 200: AuthMethodsResponseSchema },
@@ -215,6 +218,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     "/account/reauth",
     {
+      ...limited("credentials"),
       schema: {
         body: z.object({ password: PasswordSchema }),
         response: { 200: z.object({ fresh: z.boolean() }) },
@@ -252,7 +256,10 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.delete(
     "/account/sessions/:id",
-    { schema: { params: z.object({ id: z.uuid() }), response: { 200: SessionsResponseSchema } } },
+    {
+      ...limited("account"),
+      schema: { params: z.object({ id: z.uuid() }), response: { 200: SessionsResponseSchema } },
+    },
     async (req, reply) => {
       const accountId = req.accountId!;
       // Scoped to this account in the statement itself, so another account's session
@@ -283,7 +290,10 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   // back — the account's key, not necessarily the mailbox in front of the visitor.
   app.post(
     "/account/deletion",
-    { schema: { response: { 200: z.object({ email: z.string() }) } } },
+    {
+      ...limited("mail", "deletion_throttled"),
+      schema: { response: { 200: z.object({ email: z.string() }) } },
+    },
     async (req, reply) => {
       requireFreshAuth(req);
       const account = await findAccountById(req.accountId!);
@@ -293,13 +303,6 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       // leave through the DELETE below instead.
       if (!account.email || !account.emailVerifiedAt) throw apiError("email_unverified");
       requireMail();
-
-      const wait = await deletionCooldown(account.id);
-      if (wait > 0)
-        throw apiError(
-          "deletion_throttled",
-          `Another e-mail can be sent in ${wait}s (one every ${REQUEST_COOLDOWN_S}s).`,
-        );
 
       // Nothing durable is riding on this — the account is deleted by the link, not
       // by the asking — so a relay that refuses is the answer, and asking again is
@@ -322,7 +325,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   // it has the second key, and using it is not optional.
   app.delete(
     "/account",
-    { schema: { response: { 200: SessionResponseSchema } } },
+    { ...limited("account"), schema: { response: { 200: SessionResponseSchema } } },
     async (req, reply) => {
       requireFreshAuth(req);
       const account = await findAccountById(req.accountId!);

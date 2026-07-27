@@ -9,7 +9,6 @@ import {
   commitReset,
   deleteReset,
   findResetByHash,
-  findResetForAccount,
   replaceReset,
 } from "./password-reset-repository.ts";
 
@@ -50,9 +49,6 @@ const log = getLogger("password-reset");
  */
 const TTL_S = 30 * 60;
 
-/** How often the same account may have a reset link mailed to it. */
-const REQUEST_COOLDOWN_S = 60;
-
 /** What became of a reset link being spent. */
 export type ResetOutcome =
   | { ok: true; accountId: string }
@@ -69,16 +65,20 @@ function digest(token: string): string {
  * "an account exists at this address" is precisely what a stranger typing addresses
  * into the form would be after.
  *
- * Which is also why the send is detached rather than awaited — an answer that takes
- * an SMTP round-trip longer when the account exists would tell that stranger just as
- * plainly — and why being throttled is silence rather than a 429: one a minute per
- * account, so a held-down button can't flood a mailbox that isn't the sender's.
+ * Which is also why the send is detached rather than awaited: an answer that takes an
+ * SMTP round-trip longer when the account exists would tell that stranger just as
+ * plainly.
+ *
+ * How many links a mailbox can be made to receive is not decided here. The route
+ * charges the mail bucket for the address itself, *before* looking anything up
+ * (routes/auth.ts), which is what lets that one ceiling be answered out loud without
+ * answering the question this silence exists for: it counts what was typed into the
+ * form, never what was sent.
  */
 export async function requestPasswordReset(email: string): Promise<void> {
   const account = await findAccountByEmail(email);
   if (!account?.email || !account.emailVerifiedAt) return;
   if (!(await findPasswordMethod(account.id))) return;
-  if ((await resetCooldown(account.id)) > 0) return;
 
   // base64url: it travels in a query string, so nothing in it needs escaping.
   const token = randomBytes(32).toString("base64url");
@@ -114,14 +114,6 @@ function notifyPasswordChanged(accountId: string, email: string): void {
   void sendPasswordChangedEmail(email, link).catch((err: unknown) => {
     log.error({ err, account: accountId }, "Could not send the password change notice");
   });
-}
-
-/** Seconds still to wait before this account may be mailed another link, or 0. */
-async function resetCooldown(accountId: string): Promise<number> {
-  const pending = await findResetForAccount(accountId);
-  if (!pending) return 0;
-  const elapsed = (Date.now() - pending.createdAt.getTime()) / 1000;
-  return Math.max(0, Math.ceil(REQUEST_COOLDOWN_S - elapsed));
 }
 
 /**

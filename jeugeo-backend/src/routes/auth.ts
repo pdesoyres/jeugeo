@@ -21,6 +21,7 @@ import { requireMail } from "../mail/mailer.ts";
 import { apiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
 import { uniqueViolation } from "../lib/pg-error.ts";
+import { chargeMail, limited } from "../lib/rate-limit.ts";
 
 const log = getLogger("auth");
 
@@ -58,7 +59,12 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   // address typed wrong.
   app.post(
     "/auth/register",
-    { schema: { body: RegisterBody, response: { 201: SessionResponseSchema } } },
+    {
+      // In the mail bucket rather than a bucket of its own: signing up sends a
+      // message, and a script that creates accounts is a script that sends mail.
+      ...limited("mail"),
+      schema: { body: RegisterBody, response: { 201: SessionResponseSchema } },
+    },
     async (req, reply) => {
       // Before anything durable: an account nobody can ever activate is worse than a
       // refused sign-up, and it would hold the address hostage on its way out.
@@ -91,7 +97,10 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   // happened in the query string — never a JSON error body nobody would render.
   app.get(
     "/auth/verify",
-    { schema: { querystring: z.object({ token: z.string().min(1).max(200) }) } },
+    {
+      ...limited("credentials"),
+      schema: { querystring: z.object({ token: z.string().min(1).max(200) }) },
+    },
     async (req, reply) => {
       const outcome = await consumeVerification(req.query.token);
       const session = req.session;
@@ -115,7 +124,12 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.post(
     "/auth/login",
-    { schema: { body: LoginBody, response: { 200: SessionResponseSchema } } },
+    {
+      // The brute-force ceiling, and the reason the credentials bucket exists: the
+      // same 401 for every kind of failure buys nothing if it can be asked for all day.
+      ...limited("credentials"),
+      schema: { body: LoginBody, response: { 200: SessionResponseSchema } },
+    },
     async (req, reply) => {
       const { identifier, password } = req.body;
       const account = identifier.includes("@")
@@ -141,16 +155,22 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   // e-mail address and a stranger typing addresses into it must learn nothing.
 
   // Ask for a link. Answers 204 whatever happened: whether an account exists at that
-  // address, whether it proved it, whether it has a password at all and whether a
-  // link just went out are all the same answer (see auth/password-reset.ts). Hence
-  // no response schema either — there is nothing to describe.
+  // address, whether it proved it, and whether it has a password at all are all the
+  // same answer (see auth/password-reset.ts). Hence no response schema either — there
+  // is nothing to describe.
   app.post(
     "/auth/password/forgot",
-    { schema: { body: z.object({ email: EmailSchema }) } },
+    { ...limited("mail"), schema: { body: z.object({ email: EmailSchema }) } },
     async (req, reply) => {
       // A server that cannot send is not a secret about anyone: refuse plainly, as
       // signing up does, rather than promise a link nobody will ever receive.
       requireMail();
+      // The bucket above counts the *asker*, which is all a hook can see. This counts
+      // the address, which is the mailbox a link would land in — the thing actually
+      // worth defending, and the only thing a botnet cannot spread out. It runs before
+      // anything is looked up, on purpose: counting attempts rather than sends is what
+      // keeps a 429 here from answering the question the 204 refuses to.
+      await chargeMail(req, reply, req.body.email);
       await requestPasswordReset(req.body.email);
       return reply.code(204).send();
     },
@@ -167,6 +187,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     "/auth/password/reset",
     {
+      ...limited("credentials"),
       schema: {
         body: z.object({ token: z.string().min(1).max(200), password: PasswordSchema }),
         response: { 200: SessionResponseSchema },
@@ -196,6 +217,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     "/auth/account/delete",
     {
+      ...limited("credentials"),
       schema: {
         body: z.object({ token: z.string().min(1).max(200) }),
         response: { 200: SessionResponseSchema },

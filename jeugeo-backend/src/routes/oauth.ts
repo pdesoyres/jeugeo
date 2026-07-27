@@ -18,6 +18,7 @@ import { COOKIE_PREFIX, isFreshAuth, startSession, touchAuth } from "../auth/ses
 import { config } from "../config.ts";
 import { apiError, ApiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
+import { limited } from "../lib/rate-limit.ts";
 import { signupConflict } from "./auth.ts";
 
 // Signing in through Google or GitHub. This module both registers the
@@ -126,31 +127,40 @@ export const oauthRoutes: FastifyPluginAsyncZod = async (app) => {
 
     // Leaving for the provider. We own this route rather than using the plugin's
     // startRedirectPath, because the intent cookie has to be set first.
-    app.get(`${base}/start`, { schema: { querystring: StartQuery } }, async (req, reply) => {
-      const ns = namespace();
-      const { intent } = req.query;
-      const next = safeNext(req.query.next);
+    //
+    // Both halves of the round-trip sit in the credentials bucket: this is a way of
+    // signing in, and every attempt costs the provider a token exchange and us a
+    // profile fetch. It takes two requests, so the ceiling is half of what it reads —
+    // still several times what anyone gets through a consent screen in a minute.
+    app.get(
+      `${base}/start`,
+      { ...limited("credentials"), schema: { querystring: StartQuery } },
+      async (req, reply) => {
+        const ns = namespace();
+        const { intent } = req.query;
+        const next = safeNext(req.query.next);
 
-      if (intent === "link" || intent === "reauth") {
-        const session = req.session;
-        if (!session) return redirect(reply, "/login?authError=session_changed");
-        // Linking is a sensitive operation, and a navigation: the frontend can't
-        // intercept a 403, so the freshness check has to happen here and hand over
-        // to the confirmation screen, which resumes the flow afterwards.
-        if (intent === "link" && !isFreshAuth(req))
-          return redirect(
-            reply,
-            `/account/confirm?next=${encodeURIComponent(next)}&pending=link%3A${provider}`,
-          );
-        setFlowCookie(reply, { p: provider, i: intent, a: session.accountId, n: next });
-      } else {
-        setFlowCookie(reply, { p: provider, i: "login", n: next });
-      }
+        if (intent === "link" || intent === "reauth") {
+          const session = req.session;
+          if (!session) return redirect(reply, "/login?authError=session_changed");
+          // Linking is a sensitive operation, and a navigation: the frontend can't
+          // intercept a 403, so the freshness check has to happen here and hand over
+          // to the confirmation screen, which resumes the flow afterwards.
+          if (intent === "link" && !isFreshAuth(req))
+            return redirect(
+              reply,
+              `/account/confirm?next=${encodeURIComponent(next)}&pending=link%3A${provider}`,
+            );
+          setFlowCookie(reply, { p: provider, i: intent, a: session.accountId, n: next });
+        } else {
+          setFlowCookie(reply, { p: provider, i: "login", n: next });
+        }
 
-      // Returns the URI and sets the state (and PKCE verifier) cookies on `reply`.
-      const uri = await ns.generateAuthorizationUri(req, reply);
-      return redirect(reply, uri);
-    });
+        // Returns the URI and sets the state (and PKCE verifier) cookies on `reply`.
+        const uri = await ns.generateAuthorizationUri(req, reply);
+        return redirect(reply, uri);
+      },
+    );
 
     // Coming back from the provider. The order below matters: the flow cookie is
     // consumed first (so no failure can leave a replayable one behind), and the
@@ -158,6 +168,7 @@ export const oauthRoutes: FastifyPluginAsyncZod = async (app) => {
     app.get(
       `${base}/callback`,
       {
+        ...limited("credentials"),
         schema: {
           querystring: z
             .object({ code: z.string().optional(), error: z.string().optional() })

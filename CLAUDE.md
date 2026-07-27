@@ -92,10 +92,11 @@ opened).
   `/login?verified=1`. An expired link is never a dead end: signing in still works
   on an unverified account, which is how one gets back to the screen that mails
   another.
-- **`POST /auth/email/resend` is throttled** (one a minute, `verification_throttled`):
-  the address is by definition not proved to be the asker's, so an unthrottled
-  button is a way of flooding someone else's inbox. Correcting the address is not
-  throttled — a typo has to be fixable at once.
+- **`POST /auth/email/resend` is rate limited** — the mail bucket, counted per
+  account, answering `verification_throttled` (see **How much one may ask for**): the
+  address is by definition not proved to be the asker's, so an unlimited button is a
+  way of flooding someone else's inbox. Correcting the address shares that budget
+  rather than one of its own, which is the point of there being a single mail bucket.
 - **An IdP is never sent an activation link, and must not be.** The mail exists to
   prove someone reads the address; the provider has already proved exactly that, and
   we only ever accept an address it declares verified (`email_verified === true` for
@@ -262,10 +263,17 @@ reported.** The form takes an e-mail address from an anonymous stranger, so
   The condition is re-checked when the link is spent, so even a forged row cannot
   give a password to an IdP-only account.
 
-All three answer `204` regardless, the send is **detached** rather than awaited (an
+All three answer `204` regardless, and the send is **detached** rather than awaited (an
 answer that takes an SMTP round-trip longer when the account exists tells the same
-story), and being **throttled** — one a minute per account — is silence, not a 429.
-Only spending a link can fail out loud: `reset_invalid` / `reset_expired`.
+story). Only spending a link can fail out loud: `reset_invalid` / `reset_expired`.
+
+**How many links a mailbox can be made to receive is the mail bucket's business, and
+this route is counted twice** — once against whoever is asking, and once against the
+address typed into the form, before anything at all is looked up (see **How much one
+may ask for**). That second count is what protects the mailbox against an asker who
+changes address every request, and counting attempts rather than sends is what lets its
+429 be said out loud without answering the question the `204` refuses to: it comes back
+for an address that has an account here and for one that has none, alike.
 
 **Spending a link mails the account to say its password changed.** That notice is
 the counterweight to everything the mechanism concedes: a reset link turns control
@@ -314,10 +322,10 @@ cannot be undone. So it takes **two keys**, and one of them is a mailbox:
 
 - **asking** — `POST /account/deletion`, at the `requireAuth` rung, behind a step-up
   like every other sensitive operation there. It destroys nothing: it mails the
-  address keying the account a link, throttled to one a minute
-  (`deletion_throttled`, said out loud — unlike the password-reset one, the asker
-  is signed in and it is their own mailbox), and answers that address, which is
-  what `<gq-account>`'s "🗑 Supprimer" tab says back;
+  address keying the account a link — the mail bucket, counted per account and
+  answering `deletion_throttled` out loud, which it can afford to be since the asker is
+  signed in and it is their own mailbox — and answers that address, which is what
+  `<gq-account>`'s "🗑 Supprimer" tab says back;
 - **confirming** — `POST /auth/account/delete`, public, spends the link. The token
   is the same bearer credential as the other two (32 random bytes, only its sha256
   stored, one row per account in `account_deletions`, single use, bound to the
@@ -356,6 +364,69 @@ account. An account that _has_ proved its address is refused there
 become unverified. No screen reaches that route today — the account page sits at the
 top of the ladder, exactly as it did before the link existed — but the rung's rule
 demands it exist.
+
+### How much one may ask for
+
+Everything above assumes an asker who is asking once. **Rate limiting is what makes
+that assumption true**, and it lives in one place, `lib/rate-limit.ts`, built on
+`@fastify/rate-limit` — used for what it is, a counter with a window and a store,
+rather than for its global mode: "sensitive" is a property of an endpoint and nothing
+else can tell. Four buckets, each a count over a window that is **entirely
+configuration** (`RATE_LIMIT_*`, defaults in `config.ts`), and each declared route by
+route with `...limited("mail")` in the route's options:
+
+| Bucket        | Default   | What is in it                                                                                                                             |
+| ------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `api`         | 600 / 1 m | The net under everything below `/api`, added as a hook at the root. Only a script meets it.                                               |
+| `credentials` | 10 / 1 m  | A secret is checked or a mailed link is spent: `/auth/login`, `/account/reauth`, `PUT /account/password`, the OAuth pair, the three links |
+| `mail`        | 5 / 15 m  | A message goes out: `/auth/register`, `/auth/email(/resend)`, `/auth/password/forgot`, `/account/deletion`                                |
+| `account`     | 20 / 1 m  | The account or its profiles change: the methods, a session closed, `DELETE /account`, and the two profile routes that take a name         |
+
+**The subject a request is counted against is the account when one is signed in, and
+the IP address otherwise.** The account is the better key wherever there is one: it is
+what an attacker is after and what a mail lands on, it survives a change of network,
+and it doesn't make one household share a budget. The IP address is the fallback for
+the public rungs, where there is nothing else to count. Which is what `req.session`
+decides, resolved by the hook above all of this — so a bucket is an `onRequest` hook
+and never earlier.
+
+- **A bucket is shared by every route that opts into it**: one limiter, one store, so
+  five ways of sending a mail cannot add up to five mail budgets. Asking for another
+  activation link spends the same five as asking for a deletion link, deliberately.
+  That is also why the buckets are built once in that module rather than declared as
+  the plugin's own `config.rateLimit` per route, which gives every route a store of
+  its own.
+- **A 429 is an ordinary failure**: the uniform `{ status, code, message }` body,
+  `retry-after` carrying the wait, and `rate_limited` as its code — which the frontend
+  already had copy for. A route with a sentence of its own passes a code instead
+  (`limited("mail", "verification_throttled")`), which is what keeps the two throttle
+  messages that used to be raised by hand.
+- **`/api/health` is the one route outside every bucket** (`...unlimited`): the
+  platform reads it to decide whether the instance takes traffic, so a 429 there would
+  not slow an abuser down, it would take the app out of rotation.
+- **`RATE_LIMIT_ENABLED=false` lifts all four at once**, and is the only way any of
+  them is bypassed. It is an allow list matching everybody — what the plugin checks
+  before it touches a store.
+- **Nothing here survives a restart, and nothing is shared between instances.** The
+  store is an in-memory LRU, so scaling the app out divides every ceiling by the number
+  of instances and a redeploy resets them. Acceptable for what these buckets defend —
+  a mailbox and a password guess — and the fix, when it stops being, is the plugin's
+  `redis` option and nothing else.
+
+**The per-account cooldowns this replaced are gone** — the "one mail a minute" that
+`email-verification.ts`, `password-reset.ts` and `account-deletion.ts` each read off
+their own pending row. One ceiling over every message the app can be made to send is
+both stricter and the only one that can be tuned without a deploy. What stays with the
+flows is what belongs to their meaning rather than to their traffic: one pending link
+per account, an hour on an activation link, thirty minutes on the other two.
+
+**`/auth/password/forgot` is the one that needed thought**, because it must not answer
+whether an account exists. It is counted twice: once by the bucket, against whoever is
+asking, and once by the handler against **the address typed into the form** — the
+mailbox a link would land in, and the only key a botnet cannot spread itself over
+(`chargeMail`). That second count runs _before_ anything is looked up, and counting
+attempts rather than sends is exactly what lets its 429 be said out loud: it comes back
+for an address that has an account here and for one that has none, alike.
 
 ### Who holds state
 
@@ -674,6 +745,13 @@ Env is loaded by mise from `.env` (committed, non-secret) and `.env.local`
   password is an SMTP key, never the account password.
 - `AUTH_REAUTH_MAX_AGE_S` — how long an authentication stays fresh (default 900).
   Set it to `10` to exercise the step-up path in dev.
+- `RATE_LIMIT_ENABLED` (default true) and the four buckets, each a `_MAX` over a
+  `_WINDOW_S`: `RATE_LIMIT_API_*` (600 / 60), `RATE_LIMIT_CREDENTIALS_*` (10 / 60),
+  `RATE_LIMIT_MAIL_*` (5 / 900), `RATE_LIMIT_ACCOUNT_*` (20 / 60). See **How much one
+  may ask for**. Nothing has to be set; `RATE_LIMIT_ENABLED=false` lifts all four,
+  which is what to reach for when a script keeps meeting a 429, and setting a `_MAX`
+  to `1` is how to exercise one on purpose. Every value is logged at boot with its
+  source (env or default), like the rest of the config.
 - `COOKIE_SECURE` — `false` only for dev over plain http; it drops the `Secure`
   flag _and_ the `__Host-` prefix together. The fallback if the Google console
   refuses an https localhost redirect URI (then also drop `basicSsl()` from
@@ -708,3 +786,8 @@ Set `PUBLIC_BASE_URL` to the production domain and the SMTP credentials
 wrong base URL every activation link points elsewhere. The four IdP provider
 credentials are genuinely optional. Leave `COOKIE_SECURE` alone — the default
 `true` is the right one everywhere but local http.
+
+The rate-limit buckets need nothing set either, but their store is per-instance and
+in memory: **scaling the app to several instances divides every ceiling by that
+number** (see **How much one may ask for**). One instance is the assumption the
+defaults are written for.

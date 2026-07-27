@@ -38,18 +38,6 @@ export async function findResetByHash(tokenHash: string): Promise<PasswordResetR
   return rows[0];
 }
 
-/** This account's pending link, if one is still waiting to be followed. */
-export async function findResetForAccount(
-  accountId: string,
-): Promise<PasswordResetRow | undefined> {
-  const rows = await db
-    .select()
-    .from(passwordResets)
-    .where(eq(passwordResets.accountId, accountId))
-    .limit(1);
-  return rows[0];
-}
-
 export async function deleteReset(id: string): Promise<void> {
   await db.delete(passwordResets).where(eq(passwordResets.id, id));
 }

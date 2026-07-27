@@ -44,26 +44,14 @@ export async function findDeletionByHash(
   return rows[0];
 }
 
-/** This account's pending link, if one is still waiting to be followed. */
-export async function findDeletionForAccount(
-  accountId: string,
-): Promise<AccountDeletionRow | undefined> {
-  const rows = await db
-    .select()
-    .from(accountDeletions)
-    .where(eq(accountDeletions.accountId, accountId))
-    .limit(1);
-  return rows[0];
-}
-
 export async function deleteDeletion(id: string): Promise<void> {
   await db.delete(accountDeletions).where(eq(accountDeletions.id, id));
 }
 
 /**
  * Drop whatever link this account has pending. Used when the relay refuses the mail
- * that was carrying it: the row would otherwise sit there throttling the retry, and
- * a link nobody received is worth nothing to anyone.
+ * that was carrying it: a link nobody received is worth nothing to anyone, and worth
+ * less than nothing if it is still spendable.
  */
 export async function deleteDeletionForAccount(accountId: string): Promise<void> {
   await db.delete(accountDeletions).where(eq(accountDeletions.accountId, accountId));

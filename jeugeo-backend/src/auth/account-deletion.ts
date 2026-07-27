@@ -7,7 +7,6 @@ import {
   deleteDeletion,
   deleteDeletionForAccount,
   findDeletionByHash,
-  findDeletionForAccount,
   replaceDeletion,
 } from "./account-deletion-repository.ts";
 
@@ -44,8 +43,10 @@ const log = getLogger("account-deletion");
  */
 const TTL_S = 30 * 60;
 
-/** How often the same account may have a deletion link mailed to it. */
-export const REQUEST_COOLDOWN_S = 60;
+/**
+ * How often a link may be asked for is not decided here: it is the mail bucket,
+ * counted per account like every other send (lib/rate-limit.ts).
+ */
 
 /** What became of a deletion link being spent. */
 export type DeletionOutcome =
@@ -63,9 +64,11 @@ function digest(token: string): string {
  * an unproved address is not a confirmation channel, it is merely a claim.
  *
  * Throws whatever the relay throws — nothing durable has happened as far as the
- * visitor is concerned, so the screen says the mail did not go out and offers to
- * ask again. The row goes with the failure, or the throttle would answer that very
- * retry with "an e-mail was just sent" about a mail nobody ever received.
+ * visitor is concerned, so the screen says the mail did not go out and offers to ask
+ * again. The row goes with the failure: a token that reached nobody has no business
+ * staying spendable, and the retry replaces it anyway. What the retry does cost is one
+ * of the mail bucket's slots, since that counts what was asked for and not what was
+ * delivered — which is the only honest thing it can count.
  */
 export async function requestAccountDeletion(accountId: string, email: string): Promise<void> {
   // base64url: it travels in a query string, so nothing in it needs escaping.
@@ -83,14 +86,6 @@ export async function requestAccountDeletion(accountId: string, email: string): 
     throw err;
   }
   log.info({ account: accountId }, "Account deletion link sent");
-}
-
-/** Seconds still to wait before this account may be mailed another link, or 0. */
-export async function deletionCooldown(accountId: string): Promise<number> {
-  const pending = await findDeletionForAccount(accountId);
-  if (!pending) return 0;
-  const elapsed = (Date.now() - pending.createdAt.getTime()) / 1000;
-  return Math.max(0, Math.ceil(REQUEST_COOLDOWN_S - elapsed));
 }
 
 /**

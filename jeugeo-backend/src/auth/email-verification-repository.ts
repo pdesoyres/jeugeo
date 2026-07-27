@@ -40,18 +40,6 @@ export async function findVerificationByHash(
   return rows[0];
 }
 
-/** This account's pending link, if it is still waiting for one. */
-export async function findVerificationForAccount(
-  accountId: string,
-): Promise<EmailVerificationRow | undefined> {
-  const rows = await db
-    .select()
-    .from(emailVerifications)
-    .where(eq(emailVerifications.accountId, accountId))
-    .limit(1);
-  return rows[0];
-}
-
 export async function deleteVerification(id: string): Promise<void> {
   await db.delete(emailVerifications).where(eq(emailVerifications.id, id));
 }
