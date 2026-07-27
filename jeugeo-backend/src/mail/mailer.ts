@@ -47,6 +47,17 @@ function mailSettings(): MailConfig {
  * does reuse the connection, and rebuilding it per message would re-handshake TLS
  * every time. Port 587 is STARTTLS (`secure: false` — the upgrade happens after
  * EHLO), 465 is implicit TLS; anything else follows the same rule as 587.
+ *
+ * **The upgrade is demanded, never merely hoped for** (`requireTLS`). Left to
+ * itself, a STARTTLS session only becomes encrypted if the relay advertises the
+ * capability — so whoever sits on the path answers EHLO without it and is handed
+ * the AUTH exchange (the relay's SMTP key, which sends mail as our validated
+ * sender) and then every message body, links included. Those links are bearer
+ * credentials: an intercepted reset link is the account, an intercepted deletion
+ * link is the account erased. So a channel that cannot be encrypted sends nothing
+ * at all — the connection simply fails, which the senders below already report as
+ * any other refusal by the relay. `minVersion` pins the floor Node happens to
+ * default to today, so no future default can quietly negotiate TLS 1.0 underneath us.
  */
 function transport(): Transporter {
   const mail = mailSettings();
@@ -54,6 +65,8 @@ function transport(): Transporter {
     host: mail.host,
     port: mail.port,
     secure: mail.port === 465,
+    requireTLS: true,
+    tls: { minVersion: "TLSv1.2" },
     auth: { user: mail.user, pass: mail.password },
   });
   return transporter;

@@ -824,7 +824,13 @@ Env is loaded by mise from `.env` (committed, non-secret) and `.env.local`
   OAuth providers, this one is not optional: without it `POST /auth/register` and
   `POST /auth/email` answer `503 mail_unavailable`, so **no account can be created
   at all**. `MAIL_FROM` must be a sender validated at the relay, and the Brevo
-  password is an SMTP key, never the account password.
+  password is an SMTP key, never the account password. **The channel is encrypted
+  or nothing is sent**: on 587 the STARTTLS upgrade is _required_ rather than
+  opportunistic (`requireTLS`, floor at TLS 1.2 — see `mail/mailer.ts`), so a relay
+  that does not offer it fails the send instead of handing whoever is on the path the
+  SMTP key and then the links themselves, which are bearer credentials. A relay
+  reachable only in the clear — a plaintext test one included — is therefore not
+  usable here; point `SMTP_HOST` at one that speaks TLS.
 - `AUTH_REAUTH_MAX_AGE_S` — how long an authentication stays fresh (default 900).
   Set it to `10` to exercise the step-up path in dev.
 - `TRUST_PROXY_HOPS` — how many reverse proxies stand in front of the app (default

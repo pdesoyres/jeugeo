@@ -122,7 +122,11 @@ const configSchema = {
   },
   SMTP_PORT: {
     schema: z.coerce.number().int().min(1).max(65535).default(587),
-    documentation: "SMTP port. 587 (the default) means STARTTLS; 465 switches to implicit TLS.",
+    documentation:
+      "SMTP port. 587 (the default) means STARTTLS; 465 switches to implicit TLS. " +
+      "Either way the session is encrypted or nothing is sent: the STARTTLS upgrade " +
+      "is required, not opportunistic, so a relay reachable only in the clear fails " +
+      "the send rather than leaking the credentials and the links it carries.",
     tags: ["mail"],
   },
   SMTP_USER: {
