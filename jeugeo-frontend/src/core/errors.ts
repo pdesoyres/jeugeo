@@ -136,9 +136,19 @@ export function errorCode(err: unknown): string {
   return err instanceof ApiError ? err.code : "network_error";
 }
 
-/** The message for a code, or a generic sentence. */
+/**
+ * The message for a code, or a generic sentence.
+ *
+ * A code is not always ours: an OAuth round-trip reports its own in the query string
+ * (`?authError=`), and a query string is written by whoever wrote the link. So the
+ * table is asked by own key — `MESSAGES` is an object literal, and indexing one with
+ * `constructor` or `toString` answers a function rather than undefined, which would
+ * end up on screen as the sentence. A key it never declared is a failure we know
+ * nothing about, and reads as one.
+ */
 export function messageForCode(code: string | null): string | null {
   if (!code) return null;
+  if (!Object.hasOwn(MESSAGES, code)) return FALLBACK;
   return MESSAGES[code] ?? FALLBACK;
 }
 
@@ -261,12 +271,22 @@ function deletedMessage(value: string | null): string | null {
   return value ? "Votre compte et toutes ses parties ont été supprimés." : null;
 }
 
-/** The success message for a `?linked=` value. */
+/**
+ * The success message for a `?linked=` value — `already`, or the provider the OAuth
+ * callback names, and nothing else.
+ *
+ * That value comes out of the URL, and this sentence is shown in the app's own voice,
+ * as a confirmed success, to a visitor who need not be signed in. So whatever names no
+ * provider we hold a label for says nothing at all, rather than being repeated back as
+ * if we had confirmed it: a link anyone can mail must not get to write the copy of the
+ * login screen. Own key again, for the reason `messageForCode` states — a plain lookup
+ * would take `constructor` for a label.
+ */
 export function linkedMessage(value: string | null): string | null {
   if (!value) return null;
   if (value === "already") return "Ce mode de connexion était déjà associé à votre compte.";
-  const label = providerLabels[value as AuthProvider] ?? value;
-  return `${label} est maintenant associé à votre compte.`;
+  if (!Object.hasOwn(providerLabels, value)) return null;
+  return `${providerLabels[value as AuthProvider]} est maintenant associé à votre compte.`;
 }
 
 /**
