@@ -21,6 +21,10 @@ export const paths = {
   verifyEmail: "/account/verify",
   /** "Confirmez votre identité" — the step-up screen sensitive operations route to. */
   confirmIdentity: "/account/confirm",
+  /** "Mot de passe oublié" — where one asks for a reset link, from the login screen. */
+  forgotPassword: "/password/forgot",
+  /** Where that link lands, token in the query string. Reachable signed in or not. */
+  resetPassword: "/password/reset",
   /** "Qui joue ?" — the profile picker. */
   profiles: "/profiles",
   options: "/options",

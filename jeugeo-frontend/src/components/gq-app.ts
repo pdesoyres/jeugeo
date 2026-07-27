@@ -43,6 +43,8 @@ import "./gq-hud.ts";
 // components tied to the router, and the only reason this file names them.
 import "../pages/gq-menu.ts";
 import "../pages/gq-auth.ts";
+import "../pages/gq-forgot-password.ts";
+import "../pages/gq-reset-password.ts";
 import "../pages/gq-claim-email.ts";
 import "../pages/gq-verify-email.ts";
 import "../pages/gq-profiles.ts";
@@ -236,6 +238,21 @@ export class GqApp extends LitElement {
       path: paths.login,
       enter: this.gateEnter("login"),
       render: () => html`<gq-auth></gq-auth>`,
+    },
+    {
+      // Asking for a reset link: the way out of the login screen, so it stands on
+      // the same rung — an account already signed in has "Mon compte" for that.
+      path: paths.forgotPassword,
+      enter: this.gateEnter("login"),
+      render: () => html`<gq-forgot-password></gq-forgot-password>`,
+    },
+    {
+      // Where the reset link lands, and the one screen the ladder has no say over:
+      // the mail is opened wherever it is opened, and this device may well hold a
+      // session — someone else's, or the very account whose password is forgotten.
+      path: paths.resetPassword,
+      enter: this.gateEnter("login", "email", "verify", "profile", "ok"),
+      render: () => html`<gq-reset-password></gq-reset-password>`,
     },
     {
       // Blocking: a pre-e-mail account has to claim an e-mail before playing.

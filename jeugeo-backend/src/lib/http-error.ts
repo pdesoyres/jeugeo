@@ -88,6 +88,11 @@ export const API_ERRORS = {
     "An e-mail was just sent. Wait a moment before asking for another.",
   ],
 
+  // Resetting a forgotten password. Asking for a link never fails on the account's
+  // account (see auth/password-reset.ts): only spending one can be refused.
+  reset_invalid: [400, "This password reset link is not valid."],
+  reset_expired: [410, "This password reset link has expired."],
+
   // Profiles
   profile_required: [403, "Choose a profile to play."],
   profile_name_taken: [409, "This profile name is already taken."],

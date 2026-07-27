@@ -1,5 +1,5 @@
 import nodemailer, { type Transporter } from "nodemailer";
-import { config } from "../config.ts";
+import { config, type MailConfig } from "../config.ts";
 import { apiError } from "../lib/http-error.ts";
 import { getLogger } from "../lib/logger.ts";
 
@@ -9,9 +9,13 @@ import { getLogger } from "../lib/logger.ts";
 // would need to send refuses up front with `mail_unavailable` rather than creating
 // something nobody can ever activate.
 //
-// Only one kind of message exists so far: the activation link. It is written here,
-// in French, because it is the one piece of user-facing copy the backend owns — the
-// frontend never sees it.
+// Three messages exist: the activation link, the password reset link, and the word
+// that a password just changed. All are written here, in French, because they are
+// the one piece of user-facing copy the backend owns — the frontend never sees them.
+//
+// The first two ask for something; the third asks for nothing, which is the whole
+// point of it. It is the only thing that reaches the account's owner when somebody
+// else has taken the account's password — see auth/password-reset.ts.
 
 const log = getLogger("mail");
 
@@ -28,13 +32,23 @@ export function requireMail(): void {
 }
 
 /**
+ * The relay's settings, for the senders below. They are only ever reached on a
+ * server that can send — every caller checks first — so this is the assertion that
+ * says so, and it fails as the same refusal rather than as a null dereference.
+ */
+function mailSettings(): MailConfig {
+  if (!config.mail) throw apiError("mail_unavailable");
+  return config.mail;
+}
+
+/**
  * The SMTP transport, built once and kept: nodemailer pools nothing by default but
  * does reuse the connection, and rebuilding it per message would re-handshake TLS
  * every time. Port 587 is STARTTLS (`secure: false` — the upgrade happens after
  * EHLO), 465 is implicit TLS; anything else follows the same rule as 587.
  */
 function transport(): Transporter {
-  const mail = config.mail!;
+  const mail = mailSettings();
   transporter ??= nodemailer.createTransport({
     host: mail.host,
     port: mail.port,
@@ -50,7 +64,7 @@ function transport(): Transporter {
  * reported (the account exists, and the screen it lands on can ask for another one).
  */
 export async function sendVerificationEmail(to: string, link: string): Promise<void> {
-  const mail = config.mail!;
+  const mail = mailSettings();
   await transport().sendMail({
     from: { name: mail.fromName, address: mail.from },
     to,
@@ -59,6 +73,43 @@ export async function sendVerificationEmail(to: string, link: string): Promise<v
     html: verificationHtml(link),
   });
   log.info({ to }, "Verification e-mail sent");
+}
+
+/**
+ * Send a password reset link to the address the account is keyed by. Throws when the
+ * relay refuses; the caller detaches this call precisely because nobody is told
+ * whether it happened (see auth/password-reset.ts).
+ */
+export async function sendPasswordResetEmail(to: string, link: string): Promise<void> {
+  const mail = mailSettings();
+  await transport().sendMail({
+    from: { name: mail.fromName, address: mail.from },
+    to,
+    subject: "Réinitialisez votre mot de passe — GéoQuizz",
+    text: resetText(link),
+    html: resetHtml(link),
+  });
+  log.info({ to }, "Password reset e-mail sent");
+}
+
+/**
+ * Tell the account that its password just changed. Carries no link to click and
+ * grants nothing — it exists so that a change nobody at this address asked for is
+ * *noticed*, which is the only defence left once somebody else holds the password.
+ *
+ * `recoverLink` points at the screen that mails a reset link, because that is the
+ * one useful thing to do about it: take the password back.
+ */
+export async function sendPasswordChangedEmail(to: string, recoverLink: string): Promise<void> {
+  const mail = mailSettings();
+  await transport().sendMail({
+    from: { name: mail.fromName, address: mail.from },
+    to,
+    subject: "Votre mot de passe a été modifié — GéoQuizz",
+    text: passwordChangedText(recoverLink),
+    html: passwordChangedHtml(recoverLink),
+  });
+  log.info({ to }, "Password change notice sent");
 }
 
 /** The plain-text part — the one that survives every client, so it says everything. */
@@ -97,6 +148,75 @@ function verificationHtml(link: string): string {
     l'origine d'aucune inscription, ignorez ce message&nbsp;: sans ce clic, le compte
     reste inutilisable.
   </p>
+</div>`;
+}
+
+/**
+ * The reset link, in plain text. It says what to do if the request came from someone
+ * else — nothing — and why that is enough: the current password keeps working, and
+ * the link dies on its own.
+ */
+function resetText(link: string): string {
+  return [
+    "Vous avez demandé à réinitialiser votre mot de passe GéoQuizz.",
+    "",
+    "Choisissez-en un nouveau ici :",
+    link,
+    "",
+    "Ce lien est valable 30 minutes et ne peut servir qu'une fois.",
+    "Si vous n'êtes à l'origine d'aucune demande, ignorez ce message : votre mot de",
+    "passe actuel reste valable, et ce lien expirera tout seul.",
+  ].join("\n");
+}
+
+/** The HTML part. Plain for the same reasons as the activation one above. */
+function resetHtml(link: string): string {
+  const href = escapeHtml(link);
+  return `<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:16px;line-height:1.5;color:#0f2d36">
+  <h1 style="font-size:20px;margin:0 0 16px">Mot de passe oublié&nbsp;?</h1>
+  <p style="margin:0 0 24px">Choisissez un nouveau mot de passe pour votre compte GéoQuizz&nbsp;:</p>
+  <p style="margin:0 0 24px">
+    <a href="${href}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#0e7c86;color:#fff;text-decoration:none;font-weight:600">Choisir un nouveau mot de passe</a>
+  </p>
+  <p style="margin:0 0 8px;font-size:14px;color:#4a6a73">Ou copiez ce lien dans votre navigateur&nbsp;:</p>
+  <p style="margin:0 0 24px;font-size:14px;word-break:break-all"><a href="${href}" style="color:#0e7c86">${href}</a></p>
+  <p style="margin:0;font-size:14px;color:#4a6a73">
+    Ce lien est valable <strong>30 minutes</strong> et ne peut servir qu'une fois. Si
+    vous n'êtes à l'origine d'aucune demande, ignorez ce message&nbsp;: votre mot de
+    passe actuel reste valable, et ce lien expirera tout seul.
+  </p>
+</div>`;
+}
+
+/**
+ * The notice, in plain text. It leads with the fact and puts the reassurance second:
+ * somebody who did ask for this stops reading at the first line, and somebody who
+ * did not has to reach the second.
+ */
+function passwordChangedText(recoverLink: string): string {
+  return [
+    "Le mot de passe de votre compte GéoQuizz vient d'être modifié.",
+    "",
+    "Si vous êtes à l'origine de ce changement, il n'y a rien à faire.",
+    "",
+    "Sinon, quelqu'un d'autre a la main sur votre compte : reprenez-la tout de suite",
+    "en choisissant un nouveau mot de passe.",
+    recoverLink,
+  ].join("\n");
+}
+
+/** The HTML part. Plain for the same reasons as the two above. */
+function passwordChangedHtml(recoverLink: string): string {
+  const href = escapeHtml(recoverLink);
+  return `<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:16px;line-height:1.5;color:#0f2d36">
+  <h1 style="font-size:20px;margin:0 0 16px">Votre mot de passe a été modifié</h1>
+  <p style="margin:0 0 16px">Le mot de passe de votre compte GéoQuizz vient d'être modifié.</p>
+  <p style="margin:0 0 24px">Si vous êtes à l'origine de ce changement, il n'y a rien à faire.</p>
+  <p style="margin:0 0 16px">Sinon, quelqu'un d'autre a la main sur votre compte&nbsp;: reprenez-la tout de suite en choisissant un nouveau mot de passe.</p>
+  <p style="margin:0 0 24px">
+    <a href="${href}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#0e7c86;color:#fff;text-decoration:none;font-weight:600">Reprendre mon compte</a>
+  </p>
+  <p style="margin:0;font-size:14px;word-break:break-all"><a href="${href}" style="color:#0e7c86">${href}</a></p>
 </div>`;
 }
 

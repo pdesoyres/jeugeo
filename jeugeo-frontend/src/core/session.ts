@@ -13,6 +13,7 @@ import {
   apiRegister,
   apiRenameProfile,
   apiResendVerification,
+  apiResetPassword,
   apiSelectProfile,
   apiSession,
   apiSetEmail,
@@ -189,6 +190,15 @@ export async function setEmail(email: string): Promise<void> {
 /** Ask for the pending activation link again. Refused if one just went out. */
 export async function resendVerification(): Promise<void> {
   await apiResendVerification();
+}
+
+/**
+ * Choose a new password from a link mailed to the account's address. It signs this
+ * device out — the server clears the cookie — so the mirror takes the empty session
+ * the call answers with, exactly as a logout does.
+ */
+export async function resetPassword(token: string, password: string): Promise<void> {
+  apply(await apiResetPassword(token, password));
 }
 
 /** Create a profile and start playing as it. */

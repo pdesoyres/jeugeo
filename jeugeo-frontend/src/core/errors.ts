@@ -78,6 +78,12 @@ const MESSAGES: Record<string, string> = {
     "Ce lien d'activation a expiré (il ne vaut qu'une heure). Demandez-en un nouveau ci-dessous.",
   verification_throttled:
     "Un e-mail vient d'être envoyé. Patientez une minute avant d'en redemander un.",
+
+  // Le mot de passe oublié
+  reset_invalid:
+    "Ce lien de réinitialisation n'est plus valide. Il a peut-être déjà servi : demandez-en un nouveau.",
+  reset_expired:
+    "Ce lien de réinitialisation a expiré (il ne vaut que 30 minutes). Demandez-en un nouveau.",
   identity_taken: "Ce compte Google / GitHub est déjà lié à un autre compte GéoQuizz.",
   provider_already_linked: "Ce mode de connexion est déjà associé à votre compte.",
   wrong_identity: "Ce n'est pas l'identité associée à votre compte.",
@@ -224,6 +230,15 @@ function verifiedMessage(value: string | null): string | null {
   return value ? "Votre adresse e-mail est confirmée. Connectez-vous pour jouer." : null;
 }
 
+/**
+ * The success message for a `?reset=1`: a password was just chosen from a link, and
+ * the reset signed this device out on purpose — so the login screen is where it lands,
+ * and the new password is what gets it back in.
+ */
+function resetMessage(value: string | null): string | null {
+  return value ? "Votre mot de passe est modifié. Connectez-vous avec le nouveau." : null;
+}
+
 /** The success message for a `?linked=` value. */
 export function linkedMessage(value: string | null): string | null {
   if (!value) return null;
@@ -245,7 +260,10 @@ export function takeUrlOutcome(
   const params = new URLSearchParams(location.search);
   const error = messageForCode(params.get("authError"));
   const message =
-    error ?? linkedMessage(params.get("linked")) ?? verifiedMessage(params.get("verified"));
+    error ??
+    linkedMessage(params.get("linked")) ??
+    verifiedMessage(params.get("verified")) ??
+    resetMessage(params.get("reset"));
   if (!message) return null;
   history.replaceState({}, "", cleanPath);
   return { message, kind: error ? "error" : "ok" };

@@ -168,6 +168,9 @@ export class GqAuth extends LitElement {
             ${isLogin ? "Se connecter" : "Créer le compte"}
           </gq-button>
         </form>
+        ${isLogin
+          ? html`<gq-link href=${paths.forgotPassword}>Mot de passe oublié ?</gq-link>`
+          : nothing}
         <gq-provider-buttons
           separator
           .providers=${this.providers}

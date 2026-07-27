@@ -7,6 +7,7 @@ import {
 } from "../accounts/accounts-repository.ts";
 import { consumeVerification, sendVerification } from "../auth/email-verification.ts";
 import { enabledProviders } from "../auth/methods.ts";
+import { consumePasswordReset, requestPasswordReset } from "../auth/password-reset.ts";
 import { findPasswordMethod } from "../auth/methods-repository.ts";
 import { hashPassword, verifyPasswordOrDecoy } from "../auth/password.ts";
 import {
@@ -130,6 +131,47 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       const state = startSession(reply, account.id, await soleProfileId(account.id));
       log.info({ account: account.id }, "Account logged in");
       return reply.code(200).send(await buildSessionPayload(reply, state));
+    },
+  );
+
+  // --- Forgetting the password ---------------------------------------------
+  // Public by necessity: whoever needs this cannot sign in. Which is also what makes
+  // the pair below the most disclosure-prone thing in the API — the form takes an
+  // e-mail address and a stranger typing addresses into it must learn nothing.
+
+  // Ask for a link. Answers 204 whatever happened: whether an account exists at that
+  // address, whether it proved it, whether it has a password at all and whether a
+  // link just went out are all the same answer (see auth/password-reset.ts). Hence
+  // no response schema either — there is nothing to describe.
+  app.post(
+    "/auth/password/forgot",
+    { schema: { body: z.object({ email: EmailSchema }) } },
+    async (req, reply) => {
+      // A server that cannot send is not a secret about anyone: refuse plainly, as
+      // signing up does, rather than promise a link nobody will ever receive.
+      requireMail();
+      await requestPasswordReset(req.body.email);
+      return reply.code(204).send();
+    },
+  );
+
+  // Spend one. Answers the session view like /auth/logout, because that is what it
+  // leaves behind: the cookie is cleared. Following a reset link proves control of a
+  // mailbox, not that the hands on this device are the account's — and the new
+  // password deserves to be used at once, on the screen this lands on.
+  app.post(
+    "/auth/password/reset",
+    {
+      schema: {
+        body: z.object({ token: z.string().min(1).max(200), password: PasswordSchema }),
+        response: { 200: SessionResponseSchema },
+      },
+    },
+    async (req, reply) => {
+      const outcome = await consumePasswordReset(req.body.token, req.body.password);
+      if (!outcome.ok) throw apiError(outcome.code);
+      clearSession(reply);
+      return reply.send(await buildSessionPayload(reply, null));
     },
   );
 

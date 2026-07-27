@@ -117,6 +117,35 @@ export const emailVerifications = pgTable(
   ],
 );
 
+// A pending password reset: the link we mailed to an account that forgot its
+// password, waiting to be spent. Same shape and same rules as the activation link
+// above, for the same reason — it is a bearer credential, so only its sha256 lives
+// here, one row per account (asking again replaces it), and it is deleted the
+// moment it is used.
+//
+// `email` is the address it was mailed to. A link only ever goes to an address the
+// account has *proved*, so this column is what makes the link die if that key moves
+// afterwards: it would then be proving something about a mailbox nobody vouched for.
+export const passwordResets = pgTable(
+  "password_resets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    /** sha256 hex of the token in the link. The token itself is never stored. */
+    tokenHash: text("token_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("password_resets_token_idx").on(t.tokenHash),
+    // One pending link per account: asking for another kills the previous one.
+    uniqueIndex("password_resets_account_idx").on(t.accountId),
+  ],
+);
+
 // A player within an account — one account, several profiles (family style). The
 // name is what the leaderboard shows and is unique across the whole base (matched
 // case-insensitively), and the game options belong to the profile so everyone in
@@ -167,6 +196,7 @@ export const games = pgTable(
 export type AccountRow = typeof accounts.$inferSelect;
 export type AuthMethodRow = typeof authMethods.$inferSelect;
 export type EmailVerificationRow = typeof emailVerifications.$inferSelect;
+export type PasswordResetRow = typeof passwordResets.$inferSelect;
 export type ProfileRow = typeof profiles.$inferSelect;
 export type GameRow = typeof games.$inferSelect;
 export type NewGameRow = typeof games.$inferInsert;

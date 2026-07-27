@@ -55,12 +55,12 @@ The API is laid out as that same ladder — one encapsulated Fastify child per r
 in `routes/api.ts`, each adding its guard once so no handler repeats it and nothing
 can be registered at the wrong depth by accident:
 
-| Rung          | Guard             | What lives there                                                                |
-| ------------- | ----------------- | ------------------------------------------------------------------------------- |
-| public        | —                 | `/auth/{register,login,logout,session,providers,verify}`, the OAuth round-trips |
-| authenticated | `requireAuth`     | `/auth/email(/resend)`, `/account/{methods,password,reauth}`, `DELETE /account` |
-| verified      | `requireVerified` | `/profiles` — create, select, rename, delete                                    |
-| playing       | `requireProfile`  | `/games`, `/records`, `/leaderboard`, `/options`                                |
+| Rung          | Guard             | What lives there                                                                                                 |
+| ------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| public        | —                 | `/auth/{register,login,logout,session,providers,verify}`, `/auth/password/{forgot,reset}`, the OAuth round-trips |
+| authenticated | `requireAuth`     | `/auth/email(/resend)`, `/account/{methods,password,reauth}`, `DELETE /account`                                  |
+| verified      | `requireVerified` | `/profiles` — create, select, rename, delete                                                                     |
+| playing       | `requireProfile`  | `/games`, `/records`, `/leaderboard`, `/options`                                                                 |
 
 **The profiles sit behind verification, and that is the point of the middle rung.**
 A profile name is unique across the whole base and is the identity the leaderboard
@@ -122,10 +122,10 @@ keeping in mind:
   authentication `WHERE` clause. E-mail uniqueness stays on `users_email_lower_idx`.
 - **An IdP sign-in never rewrites `accounts.email`.** It only refreshes the
   method's own `email` / `label`. That is what makes a changed address at the
-  provider harmless: it can't be used to take over the key of another account. If
-  e-mail-based account recovery is ever added, this threat model changes and needs
-  re-reading. Unlinking a method doesn't clear `accounts.email` either — the
-  e-mail is the account's key, not a property of the method that supplied it.
+  provider harmless: it can't be used to take over the key of another account.
+  Unlinking a method doesn't clear `accounts.email` either — the e-mail is the
+  account's key, not a property of the method that supplied it. **Password recovery
+  is what makes that freezing cost something** — see **Forgetting the password**.
 - **The last method can't be removed** (`409 last_auth_method`), which is the only
   thing preventing an account from being locked out of itself. Removing the very
   method the current session was opened with _is_ allowed: the session cookie is
@@ -162,6 +162,69 @@ require https — hitting the backend directly on `http://localhost:8080` makes
 every one of them vanish in silence.** That is debugging trap number one; use the
 Vite origin (`https://localhost:5173`), or set `COOKIE_SECURE=false`, which drops
 both the `Secure` flag and the `__Host-` prefix everywhere at once.
+
+### Forgetting the password
+
+`POST /auth/password/forgot` mails a link, `POST /auth/password/reset` spends it —
+public, necessarily: whoever needs them cannot sign in. The token is the same kind
+of bearer credential as the activation one, and is treated the same (32 random
+bytes, only its sha256 stored, one row per account in `password_resets`, single
+use, bound to the address it went to). **Thirty minutes**, half the activation
+link's hour: this one opens the account rather than confirming an address, and it
+is asked for by somebody sitting in front of their mailbox.
+
+**Three conditions decide whether anything is sent, and none of them is ever
+reported.** The form takes an e-mail address from an anonymous stranger, so
+"there is an account here" is exactly what it must not answer:
+
+- the address **belongs to an account**;
+- that address is **verified**. A reset link is a way _into_ the account, so it
+  only ever goes to a mailbox somebody proved to read. An account that never
+  followed its activation link is not stranded — it has that link instead;
+- the account **signs in with a password**. There is nothing to reset otherwise —
+  and this is a guard, not a nicety: granting a _first_ password to whoever reads
+  the mailbox is precisely what `POST /account/password` demands a step-up for.
+  The condition is re-checked when the link is spent, so even a forged row cannot
+  give a password to an IdP-only account.
+
+All three answer `204` regardless, the send is **detached** rather than awaited (an
+answer that takes an SMTP round-trip longer when the account exists tells the same
+story), and being **throttled** — one a minute per account — is silence, not a 429.
+Only spending a link can fail out loud: `reset_invalid` / `reset_expired`.
+
+**Spending a link mails the account to say its password changed.** That notice is
+the counterweight to everything the mechanism concedes: a reset link turns control
+of a mailbox into control of the account, and this is the only thing that reaches
+the owner when the two are no longer the same person's. It grants nothing and asks
+nothing — it points at `/password/forgot`, so the answer to "that wasn't me" is to
+take the password straight back. Detached and never awaited, like the link itself:
+the password _has_ changed, and a relay that hiccups must not turn a successful
+reset into a failure. (`PUT`/`POST /account/password` do not send it — those are
+guarded by the current password or a step-up, so the hands are already known to be
+the owner's. Extending it there would cost nothing but noise.)
+
+Spending one **clears the session cookie** and answers the empty session, exactly
+like `/auth/logout`: following a link proves control of a mailbox, not that the
+hands on this device are the account's. The screen then lands on `/login?reset=1`,
+where the new password gets its first use. The mail points at the _frontend_
+(`/password/reset?token=…`), unlike the activation link which points at us —
+following it is not the operation, typing a new password is — and `<gq-reset-password>`
+lifts the token out of the URL and wipes it from the address bar on the way in.
+
+**What this changes about the threat model above.** `accounts.email` used to be a
+key and a lookup handle; it is now also a credential — control of that mailbox is
+control of the account, which is the deal any password recovery makes. The IdP
+interaction is worth stating plainly: because an IdP sign-in deliberately never
+rewrites `accounts.email`, an account's key can be _stale_ with respect to the
+provider (the address moved at Google, ours did not). That address stays the
+recovery channel, so a mailbox that is later recycled or reassigned becomes a way
+in. Nothing an attacker can trigger — every write to `accounts.email` needs a
+session on that account — but the reason `email_verified` is demanded, the password
+condition is not negotiable, and the change is announced by mail. One thing is
+deliberately _not_ done and would be the next hardening: open sessions elsewhere are
+not revoked, because cookies are self-contained and signed and there is no
+server-side store to revoke against. It would take a version counter on the account,
+carried in the cookie and bumped by a reset.
 
 ### Who holds state
 

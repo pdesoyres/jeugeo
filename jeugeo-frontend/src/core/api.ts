@@ -77,6 +77,15 @@ export const apiSetEmail = (email: string): Promise<SessionPayload> =>
 /** Send the pending activation link again (throttled server-side). */
 export const apiResendVerification = (): Promise<{ email: string }> =>
   apiFetch("/api/auth/email/resend", { method: "POST" });
+/**
+ * Ask for a password reset link. Succeeds whatever the address turns out to be: the
+ * server tells nobody whether an account exists at it, so neither can this.
+ */
+export const apiForgotPassword = (email: string): Promise<void> =>
+  apiFetch("/api/auth/password/forgot", jsonBody("POST", { email }));
+/** Spend a reset link. The session, if there was one, is cleared along with it. */
+export const apiResetPassword = (token: string, password: string): Promise<SessionPayload> =>
+  apiFetch("/api/auth/password/reset", jsonBody("POST", { token, password }));
 export const apiCreateProfile = (name: string): Promise<SessionPayload> =>
   apiFetch("/api/profiles", jsonBody("POST", { name }));
 export const apiSelectProfile = (profileId: string): Promise<SessionPayload> =>
