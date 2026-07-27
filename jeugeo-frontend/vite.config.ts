@@ -25,6 +25,42 @@ export default defineConfig({
     },
   },
   server: {
+    // The dev counterpart of the policy in `jeugeo-backend/src/lib/csp.ts`. In
+    // production the backend serves the document and its header is the one the
+    // browser enforces; here Vite serves it, so the page would have no policy at
+    // all unless this one existed — and a CSP nobody exercises in dev is a CSP
+    // discovered in production.
+    //
+    // It cannot be the same policy, and the differences are exactly Vite's dev
+    // machinery — everything else (the origins the app itself talks to) is
+    // copied over unchanged, so a host added to one file has to be added to the
+    // other:
+    //
+    //   'unsafe-inline' in script-src   the HMR client and the plugins inject
+    //                                   inline module scripts into the page.
+    //   'unsafe-inline' in style-src    dev CSS arrives as <style> elements
+    //                                   pushed by the HMR client, and the error
+    //                                   overlay builds its own.
+    //   ws: wss: in connect-src         the HMR socket. wss over the https dev
+    //                                   server, ws if COOKIE_SECURE=false sends
+    //                                   you back to plain http.
+    //
+    // So dev proves the *origins* right and cannot prove the inline rules right;
+    // what it would miss is caught by loading the built app from the backend
+    // (`pnpm build && pnpm start`), which is the only place the real policy runs.
+    headers: {
+      "content-security-policy": [
+        "default-src 'none'",
+        "script-src 'self' 'unsafe-inline'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src https://fonts.gstatic.com",
+        "img-src 'self' https://flagcdn.com",
+        "connect-src 'self' ws: wss: https://raw.githubusercontent.com",
+        "form-action 'self'",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+      ].join("; "),
+    },
     proxy: {
       // Upstream is plain http; the browser still talks https to Vite.
       "/api": "http://localhost:8080",

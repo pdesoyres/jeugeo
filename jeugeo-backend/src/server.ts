@@ -4,6 +4,7 @@ import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import { serializerCompiler, validatorCompiler } from "fastify-type-provider-zod";
 import { config } from "./config.ts";
+import { registerContentSecurityPolicy } from "./lib/csp.ts";
 import { registerErrorHandler } from "./lib/http-error.ts";
 import { getLogger } from "./lib/logger.ts";
 import { apiRoutes } from "./routes/api.ts";
@@ -38,6 +39,12 @@ export async function buildServer() {
   // Render every thrown error (routes, plugins, validation) as the uniform
   // { error, code } body. Set on the root instance so all children inherit it.
   registerErrorHandler(app);
+
+  // What the page may load, on every response we send. Set on the root instance
+  // for the same reason as the handler above: it is a property of the app, not
+  // of a route. See lib/csp.ts — in dev the document comes from Vite, so the
+  // policy that governs the page is the one in the frontend's vite.config.ts.
+  registerContentSecurityPolicy(app);
 
   // One app, one origin. The platform has no domain-level redirection for a Node
   // runtime, so the app is what carries the old names to the current one: every

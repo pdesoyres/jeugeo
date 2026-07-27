@@ -428,6 +428,44 @@ mailbox a link would land in, and the only key a botnet cannot spread itself ove
 attempts rather than sends is exactly what lets its 429 be said out loud: it comes back
 for an address that has an account here and for one that has none, alike.
 
+### What the page may load
+
+The counterpart of the rate limits, aimed at the browser rather than at the API: a
+**Content-Security-Policy** that starts from `default-src 'none'` and adds one line
+per thing the frontend genuinely does. Everything it does not name — a worker, a
+frame, a media file, an object — is refused without a word, because an unnamed
+directive falls back to that `'none'`. `script-src 'self'` is the line that matters
+(Vite emits exactly one `<script type="module" src=…>` and nothing else is inline, so
+no nonce is needed and none is granted); the rest is depth: `base-uri 'none'`,
+`form-action 'self'` — every submit here is a `fetch` — and `frame-ancestors 'none'`,
+which is the clickjacking answer.
+
+**It is written twice, and that is structural.** A policy governs the response that
+carried it, so what protects the page is whatever served the _document_ — the backend
+in production (`lib/csp.ts`, an `onSend` hook on the root instance, so the API's JSON
+carries it too), and **Vite in dev** (`server.headers` in `jeugeo-frontend/vite.config.ts`),
+where the backend only ever answers `/api`. The third-party origins are copied between
+the two by hand, so a host added to `game/core/constants.ts` or to `index.html` has to be
+added to both — the browser cancels the request otherwise, and says so in the console.
+
+The origins are: `fonts.googleapis.com` (the stylesheet the document links) and
+`fonts.gstatic.com` (the files it then fetches, hence no `'self'` — we ship no font),
+`flagcdn.com` for the flag pictures, and `raw.githubusercontent.com` for every GeoJSON
+the game loads.
+
+**What dev cannot prove is exactly the inline rules.** Vite's HMR client injects inline
+module scripts, dev CSS arrives as `<style>` elements pushed by that client, and the
+error overlay builds its own — so the dev policy concedes `'unsafe-inline'` on
+`script-src` and `style-src`, plus `ws:`/`wss:` on `connect-src` for the HMR socket. The
+real policy grants neither, and `style-src-attr 'unsafe-inline'` is the one inline thing
+it does allow: `style="…"` attributes are a directive of their own, and `<gq-stats>`
+draws its bars by height while `index.html` hides the map's `<svg>` that way. Note what
+this does _not_ cover — a `<style>` element, or a stylesheet built by script. The
+components' own CSS crosses that line by being constructed stylesheets
+(`adoptedStyleSheets`), which CSP does not police. So the only way to exercise the
+policy the visitor meets is to load the built app from the backend
+(`pnpm build && pnpm start`).
+
 ### Who holds state
 
 **State is held by the pages and by the shell, and by nothing deeper.** A page
