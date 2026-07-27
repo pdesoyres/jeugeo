@@ -401,7 +401,10 @@ what an attacker is after and what a mail lands on, it survives a change of netw
 and it doesn't make one household share a budget. The IP address is the fallback for
 the public rungs, where there is nothing else to count. Which is what `req.session`
 decides, resolved by the hook above all of this — so a bucket is an `onRequest` hook
-and never earlier.
+and never earlier. **That fallback is worth exactly what `req.ip` is worth**, which is
+why `server.ts` trusts `X-Forwarded-For` a counted number of hops (`TRUST_PROXY_HOPS`)
+and never the whole chain: the chain starts with what the caller wrote, so trusting all
+of it would let every request name its own bucket.
 
 - **A bucket is shared by every route that opts into it**: one limiter, one store, so
   five ways of sending a mail cannot add up to five mail budgets. Asking for another
@@ -810,6 +813,16 @@ Env is loaded by mise from `.env` (committed, non-secret) and `.env.local`
   password is an SMTP key, never the account password.
 - `AUTH_REAUTH_MAX_AGE_S` — how long an authentication stays fresh (default 900).
   Set it to `10` to exercise the step-up path in dev.
+- `TRUST_PROXY_HOPS` — how many reverse proxies stand in front of the app (default
+  `1`, the Clever Cloud edge). `X-Forwarded-For` is then read exactly that many hops
+  deep, which is what makes `req.ip` the address the edge observed instead of the
+  leftmost entry of a header the caller wrote — and `req.ip` is the rate-limit key of
+  every anonymous request and the address a session row keeps about a device. `0` is
+  "nothing in front of me": the socket address. Add one per extra proxy, and no more —
+  every hop trusted is a hop that can forge the ones behind it. Dev needs nothing set,
+  since Vite proxies `/api` without adding the header at all; note that hitting the
+  backend **directly** on `localhost:8080` under the default `1` still lets the caller
+  choose its own `req.ip`, which is what `0` is there for.
 - `RATE_LIMIT_ENABLED` (default true) and the four buckets, each a `_MAX` over a
   `_WINDOW_S`: `RATE_LIMIT_API_*` (600 / 60), `RATE_LIMIT_CREDENTIALS_*` (10 / 60),
   `RATE_LIMIT_MAIL_*` (5 / 900), `RATE_LIMIT_ACCOUNT_*` (20 / 60). See **How much one
@@ -856,3 +869,10 @@ The rate-limit buckets need nothing set either, but their store is per-instance 
 in memory: **scaling the app to several instances divides every ceiling by that
 number** (see **How much one may ask for**). One instance is the assumption the
 defaults are written for.
+
+`TRUST_PROXY_HOPS` counts what sits between the client and this process, and the
+default `1` _is_ that count here: the platform's edge, and nothing else. **Putting
+anything in front of it — a CDN, another proxy — means adding a hop**, or `req.ip`
+stops at that proxy's address and every anonymous caller lands in one bucket. Too high
+is the worse mistake of the two, since a hop trusted for nothing is a hop whose header
+anybody can write.

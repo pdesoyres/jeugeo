@@ -23,13 +23,25 @@ export async function buildServer() {
   const distDir = fileURLToPath(new URL("../../jeugeo-frontend/dist", import.meta.url));
 
   // Fastify logs through the same scribe logger as the rest of the app.
-  // trustProxy: on Clever Cloud the app sits behind the platform's edge, so the
-  // socket address is always the proxy's. Trusting X-Forwarded-For makes `req.ip`
-  // the real client.
+  //
+  // trustProxy: on Clever Cloud the app sits behind the platform's edge, so the socket
+  // address is always the proxy's and the caller is in X-Forwarded-For. What is trusted
+  // is a **hop count** and never `true`: that header is a chain, and the chain *begins*
+  // with what the client itself wrote. Trusting all of it makes `req.ip` the leftmost
+  // entry — a value any caller can choose — and `req.ip` is the key every rate-limit
+  // bucket counts an anonymous request against (lib/rate-limit.ts) as well as what a
+  // session stores about a device (auth/session.ts). Counting hops instead stops the
+  // walk at the last proxy we actually put in front of the app, so `req.ip` is the
+  // address that proxy observed. `TRUST_PROXY_HOPS` is that count — 1 for the edge, 0
+  // for a process with nothing in front of it, where the socket address is the only
+  // truthful answer. Through Vite in dev the question doesn't arise (it proxies /api
+  // here without adding the header at all); reaching the backend *directly* on
+  // localhost:8080 with the default 1, on the other hand, still lets the caller pick
+  // its own `req.ip`, which is what 0 is there for.
   const app = Fastify({
     loggerInstance: getLogger("http"),
     disableRequestLogging: true,
-    trustProxy: true,
+    trustProxy: config.http.trustProxyHops,
   });
 
   // Zod schemas on routes drive validation (request) and serialization (response).

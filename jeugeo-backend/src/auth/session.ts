@@ -150,9 +150,10 @@ function expiry(): Date {
 /**
  * Who is opening this session, as it will be stored: sealed, because an IP address
  * and a user agent are the one thing here that says something about a person (see
- * auth/session-crypto.ts). `req.ip` is the real client — the server trusts the
- * platform's X-Forwarded-For — and the agent is capped, since it is a header and
- * headers are whatever the sender says they are.
+ * auth/session-crypto.ts). `req.ip` is the address the proxy in front of us observed
+ * — server.ts reads X-Forwarded-For a counted number of hops deep and never the whole
+ * chain, or this line would store whatever the caller cared to write — and the agent
+ * is capped, since it is a header and headers are whatever the sender says they are.
  */
 function fingerprint(req: FastifyRequest): { ip: string | null; userAgent: string | null } {
   return { ip: seal(req.ip), userAgent: seal(req.headers["user-agent"]?.slice(0, 300)) };

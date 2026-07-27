@@ -149,6 +149,23 @@ const configSchema = {
     documentation: "Display name shown next to MAIL_FROM in the recipient's inbox.",
     tags: ["mail"],
   },
+  // --- What the wire says about the caller ----------------------------------
+  // How deep X-Forwarded-For is believed, which is what decides `req.ip` — the key
+  // every rate-limit bucket counts an anonymous request against, and the address a
+  // session stores about a device. A count, never "trust the lot": the chain begins
+  // with whatever the client wrote.
+  TRUST_PROXY_HOPS: {
+    schema: z.coerce.number().int().min(0).max(10).default(1),
+    documentation:
+      "Number of reverse proxies standing in front of this process. 1 (the default) is " +
+      "the Clever Cloud edge: X-Forwarded-For is then read exactly one hop deep, so " +
+      "`req.ip` is the address the edge observed rather than whatever a caller wrote in " +
+      "front of it. 0 means nothing is in front — the socket address is the client, " +
+      "which is what a process reached directly must use. Add one per extra proxy (a " +
+      "CDN ahead of the platform, say); every hop trusted is a hop able to forge the " +
+      "ones behind it.",
+    tags: ["http"],
+  },
   // --- Rate limiting -------------------------------------------------------
   // Four buckets, each a count over a window, and every one of them a knob: what a
   // sensible ceiling is depends on the deployment, not on the code (see
@@ -334,6 +351,15 @@ export interface AppConfig {
   };
   /** null when the relay isn't configured: sign-ups are then refused, not silently dropped. */
   mail: MailConfig | null;
+  http: {
+    /**
+     * How many reverse proxies stand in front of the app. proxy-addr walks
+     * X-Forwarded-For that many hops back from the socket and no further, so `req.ip`
+     * is the address the nearest proxy we trust observed; 0 leaves it the socket
+     * address. See server.ts — everything reading `req.ip` rests on this.
+     */
+    trustProxyHops: number;
+  };
   /**
    * How much of the API one subject may ask for. `enabled` false lifts every bucket
    * at once — the only way any of them is bypassed (see lib/rate-limit.ts).
@@ -395,6 +421,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       cookieSecure: resolved.get("COOKIE_SECURE"),
       google: oauthCreds(resolved.get("GOOGLE_CLIENT_ID"), resolved.get("GOOGLE_CLIENT_SECRET")),
       github: oauthCreds(resolved.get("GITHUB_CLIENT_ID"), resolved.get("GITHUB_CLIENT_SECRET")),
+    },
+    http: {
+      trustProxyHops: resolved.get("TRUST_PROXY_HOPS"),
     },
     rateLimit: {
       enabled: resolved.get("RATE_LIMIT_ENABLED"),
