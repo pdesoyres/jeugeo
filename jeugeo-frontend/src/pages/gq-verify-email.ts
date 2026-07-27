@@ -16,6 +16,7 @@ import { apiProviders } from "../core/api.ts";
 import {
   type Failure,
   type FieldMap,
+  errorCode,
   fieldError,
   formError,
   reportFailure,
@@ -127,10 +128,20 @@ export class GqVerifyEmail extends LitElement {
       this.correcting = false;
       this.notice = `Un lien d'activation vient de partir vers ${email}.`;
     } catch (err) {
-      this.failure = reportFailure(err, EMAIL_FIELDS);
+      // A stale authentication is not a failure but an intermediate step: the address
+      // named here becomes the account's key, so the API asks who is typing before it
+      // takes it. Confirm, and this screen is where it comes back to — the same detour
+      // the Google/GitHub buttons below already make.
+      if (errorCode(err) === "reauth_required") this.goConfirm();
+      else this.failure = reportFailure(err, EMAIL_FIELDS);
     } finally {
       this.busy = null;
     }
+  }
+
+  /** Send the visitor to confirm their identity, then come back here to correct. */
+  private goConfirm(): void {
+    navigate(`${paths.confirmIdentity}?next=${encodeURIComponent(paths.verifyEmail)}`);
   }
 
   /**

@@ -80,7 +80,13 @@ opened).
   `users_email_lower_idx` from that moment — the price of existing early enough to
   own a session, a profile and a pending link. The consequence is that a typo, or a
   stranger, reserves an address nobody proved; that is what `POST /auth/email`
-  answers, by letting any account whose address is _unverified_ replace it.
+  answers, by letting any account whose address is _unverified_ replace it — **behind
+  a step-up**, like every other sensitive mutation of that rung. The address it names
+  is about to become the account's key, and therefore its recovery channel, so a
+  session on its own must not be able to write it: that would make an unlocked device
+  (or an adopted legacy cookie, never fresh by design) a way of taking a legacy
+  account over, pseudo and all. Linking an IdP — the other way of settling an unproved
+  address — has always demanded it, and now the two agree.
 - **The pseudo of a legacy account survives its claim.** It is retired only when
   the link is followed (`commitVerification`), so a mistyped address can never lock
   an account out of itself.
@@ -141,8 +147,9 @@ keeping in mind:
   (`identity_taken`): identities are never moved between accounts.
 - **Step-up ("sudo").** `sessions.auth_at` is when the account last authenticated
   _on this device_. Past `AUTH_REAUTH_MAX_AGE_S`, anything sensitive (linking or
-  removing a method, setting a first password, asking for the link that deletes the
-  account) answers `403 reauth_required` and the client routes to `/account/confirm`. It moves in
+  removing a method, setting a first password, claiming or correcting the account's
+  e-mail, asking for the link that deletes the account) answers `403 reauth_required`
+  and the client routes to `/account/confirm`. It moves in
   exactly one place, `touchAuth`, so switching profile cannot reopen the window by
   accident — which it used to take a rule to prevent, back when the value rode in
   the cookie and every rewrite had to carry it over by hand.
@@ -223,10 +230,16 @@ device out wherever it is, which a self-contained cookie could never be made to 
 production holds a self-contained cookie the day this deploys, so `session.ts` reads
 the three old shapes one last time (`{ accountId, profileId, at }`, the multi-account
 `{ ids, cur }`, and a bare account id), turns each into a real session carrying its
-`at`, and hands back a token. Nobody is signed out by the deploy — which matters most
-to the accounts still owing us an e-mail, since the screen that claims one sits behind
-`requireAuth`, and **a legacy account that forgot its password has no reset link to
-fall back on** (that flow demands a verified address it does not have). The token for
+`at`, and hands back a token. Nobody is signed out by the deploy — the accounts still
+owing us an e-mail included, since the screen that claims one sits behind `requireAuth`.
+**What adoption is not is an authentication**: `at` is carried over exactly as the
+cookie held it (0 in the older shapes, so never fresh), and claiming an address takes a
+step-up like every other sensitive operation — so a legacy account proves it owns
+itself, with its password or an IdP it links, before that address becomes its key.
+Holding the cookie is not that proof, and the account that can produce neither stays
+where it is: it owes us an address it cannot claim, which is the price of the same
+mechanism refusing a stranger sitting at its device. (Its own reset link is no way out
+either: **that flow demands a verified address it does not have**.) The token for
 an adopted cookie is derived from the cookie (HMAC under `SESSION_SECRET`) rather than
 drawn at random, so the handful of requests a browser fires at once converge on one
 row instead of each opening a session.

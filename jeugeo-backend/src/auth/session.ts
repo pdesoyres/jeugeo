@@ -234,10 +234,14 @@ export function requireFreshAuth(req: FastifyRequest): void {
 // --- The cookies from before this existed --------------------------------------
 // Everyone in production is holding a self-contained cookie the day this deploys, so
 // those are *adopted* rather than refused: read once, turned into a real session, and
-// replaced by a token. Nobody is signed out by the deploy — which matters most to the
-// accounts that still owe us an e-mail, since the screen that claims one sits behind
-// requireAuth, and a legacy account that forgot its password has no reset link to
-// fall back on (that flow demands a verified address it doesn't have).
+// replaced by a token. Nobody is signed out by the deploy — the accounts that still owe
+// us an e-mail included, since the screen that claims one sits behind requireAuth.
+//
+// What adoption is not is an authentication: `at` is carried over exactly as the cookie
+// held it (0 in the older shapes, hence never fresh), and claiming an address demands a
+// step-up like every other sensitive operation. So a legacy account still proves it owns
+// itself — with its password, or an IdP it links — before that address becomes its key.
+// Holding the cookie is not that proof, which is the whole point of it being one.
 //
 // The window has a date rather than a memo, and DEADLINE is deliberately twice what
 // it needs to be: nothing writes a legacy cookie any more, so every one of them dies

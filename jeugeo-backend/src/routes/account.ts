@@ -51,6 +51,16 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   // A verified address, on the other hand, is the account's key and stays put:
   // `email_already_set`. Changing it would need proving the new one before
   // releasing the old, which is a flow of its own and doesn't exist yet.
+  //
+  // It takes a step-up, like every other sensitive mutation of this file. The address
+  // named here becomes the account's key the moment the link is followed — and with
+  // it the recovery channel that `/auth/password/forgot` opens the account through,
+  // while `commitVerification` retires the pseudo a legacy account was signing in
+  // with. A session on its own must therefore not be enough: it would turn holding an
+  // unlocked device (or an adopted legacy cookie, whose `authAt` is stale by design)
+  // into owning the account. The other way of settling an unproved address already
+  // demands exactly this — routes/oauth.ts refuses a stale session on `intent=link`
+  // and hands over to /account/confirm — and this is what makes the two agree.
 
   app.post(
     "/auth/email",
@@ -59,6 +69,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       schema: { body: z.object({ email: EmailSchema }), response: { 200: SessionResponseSchema } },
     },
     async (req, reply) => {
+      requireFreshAuth(req);
       const account = await findAccountById(req.accountId!);
       if (!account) throw apiError("unauthorized");
       if (account.emailVerifiedAt) throw apiError("email_already_set");

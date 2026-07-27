@@ -15,6 +15,7 @@ import { apiProviders } from "../core/api.ts";
 import {
   type Failure,
   type FieldMap,
+  errorCode,
   fieldError,
   formError,
   reportFailure,
@@ -75,10 +76,21 @@ export class GqClaimEmail extends LitElement {
       // it hasn't proved, which is exactly the rung <gq-verify-email> stands on.
       navigate(stagePath());
     } catch (err) {
-      this.failure = reportFailure(err, CLAIM_FIELDS);
+      // A stale authentication is not a failure but an intermediate step: the address
+      // claimed here becomes the account's key, so the API asks who is typing before
+      // it takes it. Confirm, and this screen is where it comes back to — the same
+      // detour the Google/GitHub buttons below already make (routes/oauth.ts sends a
+      // stale link flow to that very screen).
+      if (errorCode(err) === "reauth_required") this.goConfirm();
+      else this.failure = reportFailure(err, CLAIM_FIELDS);
     } finally {
       this.busy = null;
     }
+  }
+
+  /** Send the visitor to confirm their identity, then come back here to claim. */
+  private goConfirm(): void {
+    navigate(`${paths.confirmIdentity}?next=${encodeURIComponent(paths.claimEmail)}`);
   }
 
   private async doLogout(): Promise<void> {
