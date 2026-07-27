@@ -39,6 +39,24 @@ export async function buildServer() {
   // { error, code } body. Set on the root instance so all children inherit it.
   registerErrorHandler(app);
 
+  // One app, one origin. The platform has no domain-level redirection for a Node
+  // runtime, so the app is what carries the old names to the current one: every
+  // host but `PUBLIC_BASE_URL`'s answers a 301 to the same path there. Which is
+  // also why cookies, activation links and the OAuth redirect_uri only ever have
+  // one origin to be issued for.
+  //
+  // Only requests that came through the edge are moved: the platform's health
+  // check reaches the instance by address, and a 301 in its face would fail the
+  // deployment. `x-forwarded-proto` is what the edge always adds and it never has.
+  const canonical = new URL(config.auth.publicBaseUrl);
+  app.addHook("onRequest", async (req, reply) => {
+    if (!req.headers["x-forwarded-proto"]) return;
+    if (req.headers.host === canonical.host) return;
+    return reply
+      .header("cache-control", "no-store")
+      .redirect(`${config.auth.publicBaseUrl}${req.url}`, 301);
+  });
+
   // Signs/verifies the session cookie set by the auth routes.
   await app.register(fastifyCookie, { secret: config.auth.sessionSecret });
 
