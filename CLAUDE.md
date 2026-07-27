@@ -553,8 +553,8 @@ needs the catalogue to reason about a key —
   that one card, `/play/capitales/atlantide` falls back to the card;
 - `/stats/capitales` and `/leaderboard/capitales` narrow to the group. Stats
   filters client-side (a prefix test on keys it already holds); the leaderboard
-  does it in SQL (`mode like 'capitales/%'`), which is the _only_ thing the
-  backend knows about modes;
+  does it in SQL (`mode like 'capitales/%'`), which is all the _ranking_ knows
+  about modes — what the backend holds of the catalogue itself is below;
 - anything spanning several modes ranks on **efficiency** (% of each mode's max)
   rather than raw points — a 45-country continent and a 13-region France do not
   put the same score within reach. `!key.includes("/")` is that test.
@@ -565,6 +565,20 @@ the helpers screens read — `modeLabel` (the two halves joined, "Capitales —
 Europe"), `modeTally`, `modesInGroup`, `scopeOf`. A group is named by what it
 asks; a leaf by whatever tells it apart from its siblings, which is what lets
 those two always join into a sentence.
+
+**The backend holds the keys too, and only to bound what a game may claim.** A
+finished game is scored in the browser and posted to `POST /games`, and those rows
+are not the reporter's own business: `/leaderboard` and `/records` are a `max()`
+over them across every profile, so an unchecked payload decides what everyone else
+sees and nobody can outscore it back. `jeugeo-backend/src/games/modes.ts` is the
+catalogue's spine copied over — the keys, and how many zones each one asks — and
+the route checks a reported game against it: the mode has to exist, the game has to
+be a size that mode plays (its count, plus half again, since several of those lists
+are read off data that moves on its own), a zone is worth at most `BASE_POINTS`, and
+the score has to be what the rounds add up to. It stays a client-computed score —
+nothing here can tell a flawless game from a forged one — but a row can no longer
+claim a mode nobody plays or a score no game could reach. **A mode added to
+`data/modes.ts` has to be added there too**, or the games played on it answer `400`.
 
 **Renaming a key is a data migration.** `games.mode` holds every game ever played;
 `0004_hierarchical_modes.sql` is the hand-written backfill that carried the old
