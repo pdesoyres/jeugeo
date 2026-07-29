@@ -20,24 +20,41 @@
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
-/** A card's heading, lead paragraph and footnote, as its screen writes them. */
+/**
+ * A card's heading, lead paragraph and footnote, as its screen writes them.
+ *
+ * Level 3, declared on the host of whichever screen includes the fragment —
+ * these belong to the *content* of a card rather than to <gq-card> itself,
+ * which is why they are not on that component's own host.
+ */
 export const cardText = css`
+  :host {
+    --gq-card-title-font: var(--gq-font-display);
+    --gq-card-title-font-size: var(--gq-font-size-title-xl);
+    --gq-card-title-margin-bottom: var(--gq-space-xs);
+    --gq-card-lead-color: var(--gq-color-text-muted);
+    --gq-card-lead-font-size: var(--gq-font-size-body-lg);
+    --gq-card-lead-margin-bottom: var(--gq-space-4xl);
+    --gq-card-hint-color: var(--gq-color-text-muted);
+    --gq-card-hint-font-size: var(--gq-font-size-small);
+    --gq-card-hint-margin-top: var(--gq-space-xl);
+  }
   h2 {
-    font-family: var(--serif);
-    font-weight: 600;
-    margin: 0 0 6px;
-    font-size: 25px;
+    font-family: var(--gq-card-title-font);
+    font-weight: var(--gq-font-weight-semibold);
+    margin: 0 0 var(--gq-card-title-margin-bottom);
+    font-size: var(--gq-card-title-font-size);
   }
   p {
-    color: var(--muted);
-    margin: 0 0 20px;
-    font-size: 14px;
+    color: var(--gq-card-lead-color);
+    margin: 0 0 var(--gq-card-lead-margin-bottom);
+    font-size: var(--gq-card-lead-font-size);
   }
   /* A note at the foot of the card, quieter than the lead. */
   .hint {
-    font-size: 12px;
-    color: var(--muted);
-    margin-top: 14px;
+    font-size: var(--gq-card-hint-font-size);
+    color: var(--gq-card-hint-color);
+    margin-top: var(--gq-card-hint-margin-top);
   }
 `;
 
@@ -48,28 +65,39 @@ export class GqCard extends LitElement {
 
   static override styles = css`
     :host {
+      /* Level 3 — the box itself. The accent hairline is the first half of the
+         shadow: a ring at zero blur, so it follows the corner radius the way a
+         border would without taking any room. */
+      --gq-card-width: min(440px, 92vw);
+      --gq-card-width-wide: min(760px, 94vw);
+      --gq-card-padding: var(--gq-pad-card);
+      --gq-card-bg: var(--gq-color-surface);
+      --gq-card-border-color: var(--gq-color-border);
+      --gq-card-radius: var(--gq-radius-xl);
+      --gq-card-ring-color: var(--gq-color-accent-edge);
+      --gq-card-shadow: 0 0 0 var(--gq-border-width) var(--gq-card-ring-color), var(--gq-shadow-xl);
+      --gq-card-head-margin-bottom: var(--gq-space-xl);
+
       display: block;
-      width: min(440px, 92vw);
-      padding: 30px 34px;
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 8px;
+      width: var(--gq-card-width);
+      padding: var(--gq-card-padding);
+      background: var(--gq-card-bg);
+      border: var(--gq-border-width) solid var(--gq-card-border-color);
+      border-radius: var(--gq-card-radius);
       text-align: center;
-      box-shadow:
-        0 0 0 1px rgba(227, 162, 59, 0.25),
-        0 24px 60px rgba(0, 0, 0, 0.55);
+      box-shadow: var(--gq-card-shadow);
     }
     /* The menu lists every mode; widen it so the groups spread into several
        columns (their grid wraps to fit), keeping the card short. The overlay
        scrolls if it still overflows. */
     :host([wide]) {
-      width: min(760px, 94vw);
+      width: var(--gq-card-width-wide);
     }
     .head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 14px;
+      margin-bottom: var(--gq-card-head-margin-bottom);
     }
     .head[hidden] {
       display: none;

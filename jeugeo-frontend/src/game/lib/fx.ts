@@ -21,6 +21,20 @@ const fxc = fx.getContext("2d") as CanvasRenderingContext2D;
 let fxParticles: Particle[] = [];
 let fxRAF: number | null = null;
 
+/**
+ * A design token, resolved.
+ *
+ * Canvas is the one surface in the app that CSS cannot paint: a particle carries
+ * a colour string, not a rule a variable could be substituted into. So the
+ * tokens are read off the document root at the moment a celebration starts —
+ * which is what keeps the confetti part of the theme instead of a palette
+ * hard-coded here and drifting from the rest.
+ */
+function token(name: string, fallback: string): string {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return value || fallback;
+}
+
 export function fxResize(): void {
   fx.width = window.innerWidth;
   fx.height = window.innerHeight;
@@ -82,7 +96,7 @@ function P(o: Partial<Particle>): Particle {
       rot: 0,
       vrot: 0,
       size: 6,
-      color: "#fff",
+      color: token("--gq-white", "#fff"),
       life: 1,
       decay: 0.01,
       shape: "rect" as const,
@@ -112,7 +126,15 @@ function drawStar(
 }
 
 export function launchConfetti(): void {
-  const colors = ["#e3a23b", "#f3bf63", "#4fa885", "#cc5c44", "#dcc4a2", "#f3e9d6"];
+  // The app's own tones, so a change of palette carries into the celebration.
+  const colors = [
+    token("--gq-color-accent", "#e3a23b"),
+    token("--gq-color-accent-hover", "#f3bf63"),
+    token("--gq-color-success", "#4fa885"),
+    token("--gq-color-danger", "#cc5c44"),
+    token("--gq-color-land", "#dcc4a2"),
+    token("--gq-color-text", "#f3e9d6"),
+  ];
   for (let i = 0; i < 150; i++)
     fxParticles.push(
       P({

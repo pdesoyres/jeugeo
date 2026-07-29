@@ -65,6 +65,12 @@ export class GqControl extends LitElement {
     base,
     css`
       :host {
+        /* Level 3 — what every control, dressed or bare, lets a theme name.
+           The looks built on top (see gq-button.ts) add their own. */
+        --gq-control-padding: 0;
+        --gq-control-spinner-gap: 0.55em;
+        --gq-control-disabled-opacity: 0.45;
+
         display: inline-flex;
       }
       :host([hidden]) {
@@ -82,7 +88,7 @@ export class GqControl extends LitElement {
         cursor: pointer;
         background: none;
         border: none;
-        padding: 0;
+        padding: var(--gq-control-padding);
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -93,7 +99,7 @@ export class GqControl extends LitElement {
       /* The gap only exists while there is a spinner to separate from the label,
          so a control that never waits is laid out exactly as before. */
       :host([loading]) .control {
-        gap: 0.55em;
+        gap: var(--gq-control-spinner-gap);
       }
     `,
   ];

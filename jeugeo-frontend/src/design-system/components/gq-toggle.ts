@@ -21,10 +21,24 @@ export class GqToggle extends LitElement {
     base,
     css`
       :host {
+        /* Level 3. Four of these are given and three are derived, because the
+           geometry is interlocked: the knob is what the track's padding leaves
+           of its height, and the travel is what the knob leaves of its width. A
+           theme that widens the track therefore keeps a round knob centred in
+           it, instead of having to solve for three numbers at once. */
+        --gq-toggle-width: var(--gq-space-9xl);
+        --gq-toggle-height: var(--gq-space-6xl);
+        --gq-toggle-padding: var(--gq-space-2xs);
+        --gq-toggle-track-bg: var(--gq-color-border);
+        --gq-toggle-track-bg-checked: var(--gq-color-accent);
+        --gq-toggle-knob-bg: var(--gq-color-text);
+        --gq-toggle-knob-size: calc(var(--gq-toggle-height) - 2 * var(--gq-toggle-padding));
+        --gq-toggle-travel: calc(var(--gq-toggle-width) - var(--gq-toggle-height));
+
         display: block;
         position: relative;
-        width: 48px;
-        height: 27px;
+        width: var(--gq-toggle-width);
+        height: var(--gq-toggle-height);
         flex: none;
       }
       input {
@@ -37,27 +51,27 @@ export class GqToggle extends LitElement {
       span {
         position: absolute;
         inset: 0;
-        background: var(--line);
-        border-radius: 999px;
-        transition: background 0.15s;
+        background: var(--gq-toggle-track-bg);
+        border-radius: var(--gq-radius-full);
+        transition: background var(--gq-transition);
         pointer-events: none;
       }
       span::after {
         content: "";
         position: absolute;
-        top: 3px;
-        left: 3px;
-        width: 21px;
-        height: 21px;
-        background: var(--text);
-        border-radius: 50%;
-        transition: transform 0.15s;
+        top: var(--gq-toggle-padding);
+        left: var(--gq-toggle-padding);
+        width: var(--gq-toggle-knob-size);
+        height: var(--gq-toggle-knob-size);
+        background: var(--gq-toggle-knob-bg);
+        border-radius: var(--gq-radius-round);
+        transition: transform var(--gq-transition);
       }
       input:checked + span {
-        background: var(--accent);
+        background: var(--gq-toggle-track-bg-checked);
       }
       input:checked + span::after {
-        transform: translateX(21px);
+        transform: translateX(var(--gq-toggle-travel));
       }
     `,
   ];

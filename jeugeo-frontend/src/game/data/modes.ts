@@ -11,7 +11,7 @@
 // The labels follow one rule: a group is named by what it asks, and a leaf by
 // whatever tells it apart from its siblings — so `modeLabel()` can join the two
 // with an em dash and always read as a sentence ("Fleuves & rivières — France —
-// Junior", "Mers & océans — Junior").
+// Facile", "Mers & océans — Facile").
 //
 // Data is lazy-loaded and cached on first use.
 import { capitalFor, loadCapitals } from "./capitals.ts";
@@ -181,7 +181,7 @@ export const MODES: Record<string, Mode> = {
   },
 
   "villes/france-junior": {
-    label: "Junior",
+    label: "Facile",
     unit: "villes faciles",
     kind: "place", // locate-by-click mode, not click-the-shape
     cities: CITIES_JUNIOR,
@@ -204,7 +204,7 @@ export const MODES: Record<string, Mode> = {
   // equirectangular. Bering, Chukchi and Ross straddle the ±180° cut and are
   // drawn as two halves at opposite edges — still one clickable shape each.
   "mers/monde-junior": {
-    label: "Junior",
+    label: "Facile",
     unit: "mers et océans à connaître",
     kind: "sea",
     seas: JUNIOR_SEAS,
@@ -226,7 +226,7 @@ export const MODES: Record<string, Mode> = {
   // network stays on the map as context — the same treatment the junior seas mode
   // gives the water it leaves out.
   "fleuves/france-junior": {
-    label: "France — Junior",
+    label: "France — Facile",
     unit: "fleuves à connaître",
     kind: "river",
     rivers: "france",
@@ -235,7 +235,7 @@ export const MODES: Record<string, Mode> = {
     bbox: FR_BBOX,
   },
   "fleuves/france": {
-    label: "France — Confirmé",
+    label: "France",
     unit: "fleuves et rivières",
     kind: "river",
     rivers: "france",

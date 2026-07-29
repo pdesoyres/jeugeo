@@ -28,69 +28,91 @@ export class GqStats extends LitElement {
   static override styles = [
     base,
     css`
+      /* Level 3 — the three tallies, and the histogram under them. The bars are
+         drawn by height from the markup (see CLAUDE.md on style-src-attr); what
+         is themable is everything around that one inline value. */
+      :host {
+        --gq-stats-box-bg: var(--gq-color-surface-raised);
+        --gq-stats-box-radius: var(--gq-radius-3xl);
+        --gq-stats-box-padding: var(--gq-pad-control);
+        --gq-stats-box-font: var(--gq-font-numeric);
+        --gq-stats-box-font-size: var(--gq-font-size-title-md);
+        --gq-stats-hist-height: 140px;
+        --gq-stats-bar-min-width: var(--gq-space-xs);
+        --gq-stats-bar-gradient: linear-gradient(
+          var(--gq-color-accent-hover),
+          var(--gq-color-accent)
+        );
+        --gq-stats-bar-radius: var(--gq-radius-xs) var(--gq-radius-xs) 0 0;
+        --gq-stats-bar-opacity-hover: 0.7;
+        --gq-stats-tip-bg: var(--gq-color-canvas-deep);
+        --gq-stats-tip-border-color: var(--gq-color-border);
+        --gq-stats-tip-radius: var(--gq-radius-xl);
+        --gq-stats-tip-padding: var(--gq-space-2xs) var(--gq-space-md);
+      }
       .grid {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
-        gap: 10px;
-        margin-bottom: 18px;
+        gap: var(--gq-space-md);
+        margin-bottom: var(--gq-space-3xl);
       }
       .box {
-        background: var(--panel-2);
-        border-radius: 12px;
-        padding: 12px 14px;
+        background: var(--gq-stats-box-bg);
+        border-radius: var(--gq-stats-box-radius);
+        padding: var(--gq-stats-box-padding);
       }
       .box b {
-        font-family: var(--mono);
-        font-size: 21px;
-        font-weight: 600;
+        font-family: var(--gq-stats-box-font);
+        font-size: var(--gq-stats-box-font-size);
+        font-weight: var(--gq-font-weight-semibold);
         display: block;
       }
       .box small {
-        color: var(--muted);
-        font-size: 11px;
+        color: var(--gq-color-text-muted);
+        font-size: var(--gq-font-size-caption);
         text-transform: uppercase;
-        letter-spacing: 0.5px;
+        letter-spacing: var(--gq-letter-spacing-caption);
       }
       .hist-title {
-        font-size: 13px;
-        color: var(--muted);
-        margin-bottom: 6px;
+        font-size: var(--gq-font-size-body);
+        color: var(--gq-color-text-muted);
+        margin-bottom: var(--gq-space-xs);
       }
       .hist {
         display: flex;
         align-items: flex-end;
-        gap: 4px;
-        height: 140px;
-        padding: 8px 0;
-        border-bottom: 1px solid var(--line);
+        gap: var(--gq-space-2xs);
+        height: var(--gq-stats-hist-height);
+        padding: var(--gq-space-sm) 0;
+        border-bottom: var(--gq-border-width) solid var(--gq-color-border);
       }
       .bar {
         flex: 1;
-        min-width: 6px;
-        background: linear-gradient(var(--accent-soft), var(--accent));
-        border-radius: 3px 3px 0 0;
+        min-width: var(--gq-stats-bar-min-width);
+        background: var(--gq-stats-bar-gradient);
+        border-radius: var(--gq-stats-bar-radius);
         position: relative;
-        transition: opacity 0.15s;
+        transition: opacity var(--gq-transition);
       }
       .bar:hover {
-        opacity: 0.7;
+        opacity: var(--gq-stats-bar-opacity-hover);
       }
       .tip {
         position: absolute;
         bottom: 100%;
         left: 50%;
         transform: translateX(-50%);
-        margin-bottom: 6px;
+        margin-bottom: var(--gq-space-xs);
         white-space: nowrap;
-        background: var(--sea-deep);
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        padding: 5px 9px;
-        font-size: 11px;
+        background: var(--gq-stats-tip-bg);
+        border: var(--gq-border-width) solid var(--gq-stats-tip-border-color);
+        border-radius: var(--gq-stats-tip-radius);
+        padding: var(--gq-stats-tip-padding);
+        font-size: var(--gq-font-size-caption);
         opacity: 0;
         pointer-events: none;
-        transition: opacity 0.12s;
-        z-index: 5;
+        transition: opacity var(--gq-transition-fast);
+        z-index: var(--gq-z-tooltip);
       }
       .bar:hover .tip {
         opacity: 1;

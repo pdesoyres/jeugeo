@@ -22,16 +22,24 @@ export class GqLink extends GqControl {
   static override styles: CSSResultGroup = [
     GqControl.styles,
     css`
+      :host {
+        /* Level 3 — the discreet control. */
+        --gq-link-color: var(--gq-color-text-muted);
+        --gq-link-color-hover: var(--gq-color-accent);
+        --gq-link-color-danger: var(--gq-color-danger);
+        --gq-link-font-size: var(--gq-font-size-body);
+        --gq-link-padding: var(--gq-space-2xs);
+      }
       .link {
-        color: var(--muted);
-        font-size: 13px;
-        padding: 4px;
+        color: var(--gq-link-color);
+        font-size: var(--gq-link-font-size);
+        padding: var(--gq-link-padding);
       }
       .link:hover {
-        color: var(--accent);
+        color: var(--gq-link-color-hover);
       }
       .link:disabled {
-        opacity: 0.45;
+        opacity: var(--gq-control-disabled-opacity);
       }
       /* A link that waits stops answering like a disabled one, but it is the one
          thing on the screen still happening: it keeps its colour, where the links
@@ -42,7 +50,7 @@ export class GqLink extends GqControl {
       /* After :hover on purpose — a destructive action keeps its colour throughout. */
       .link.danger,
       .link.danger:hover {
-        color: var(--bad);
+        color: var(--gq-link-color-danger);
       }
     `,
   ];

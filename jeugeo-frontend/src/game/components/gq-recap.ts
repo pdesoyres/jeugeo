@@ -22,77 +22,95 @@ export class GqRecap extends LitElement {
   static override styles = [
     cartouche,
     css`
+      /* Level 3 — the final score, the mode's ranking under it, and the three
+         actions at the foot. The card itself is the cartouche's. */
+      :host {
+        --gq-recap-score-font: var(--gq-font-display);
+        --gq-recap-score-font-size: var(--gq-font-size-display);
+        --gq-recap-score-color: var(--gq-color-accent);
+        --gq-recap-board-max-height: 150px;
+        --gq-recap-board-row-padding: var(--gq-space-2xs) var(--gq-space-sm);
+        --gq-recap-board-row-radius: var(--gq-radius-lg);
+        --gq-recap-board-row-bg-me: var(--gq-color-accent-wash);
+        --gq-recap-board-rank-width: var(--gq-space-5xl);
+        --gq-recap-action-padding: var(--gq-space-sm) var(--gq-space-lg);
+        --gq-recap-action-radius: var(--gq-radius-2xl);
+        --gq-recap-action-bg: var(--gq-color-surface-raised);
+        --gq-recap-action-border-color: var(--gq-color-border);
+        --gq-recap-action-bg-primary: var(--gq-color-accent);
+        --gq-recap-action-color-primary: var(--gq-color-text-on-accent);
+      }
       .rc-title {
-        font-size: 11px;
-        color: var(--muted);
+        font-size: var(--gq-font-size-caption);
+        color: var(--gq-color-text-muted);
         text-transform: uppercase;
-        letter-spacing: 1.5px;
+        letter-spacing: var(--gq-letter-spacing-caption-wider);
       }
       .rc-score {
-        font-family: var(--serif);
-        font-size: 36px;
-        font-weight: 600;
-        color: var(--accent);
-        line-height: 1.05;
-        margin: 3px 0;
+        font-family: var(--gq-recap-score-font);
+        font-size: var(--gq-recap-score-font-size);
+        font-weight: var(--gq-font-weight-semibold);
+        color: var(--gq-recap-score-color);
+        line-height: var(--gq-line-height-flat);
+        margin: var(--gq-space-3xs) 0;
       }
       .rc-line {
-        font-size: 13px;
-        color: var(--text);
+        font-size: var(--gq-font-size-body);
+        color: var(--gq-color-text);
       }
       .rc-sub {
-        font-size: 12px;
-        color: var(--muted);
-        margin-top: 2px;
+        font-size: var(--gq-font-size-small);
+        color: var(--gq-color-text-muted);
+        margin-top: var(--gq-space-3xs);
       }
       .rc-record {
-        font-size: 14px;
-        font-weight: 800;
-        margin-top: 6px;
+        font-size: var(--gq-font-size-body-lg);
+        font-weight: var(--gq-font-weight-extrabold);
+        margin-top: var(--gq-space-xs);
       }
       .rc-record.perso {
-        color: var(--warn);
+        color: var(--gq-color-warning);
       }
       .rc-record.global {
-        color: var(--accent);
+        color: var(--gq-color-accent);
       }
       .rc-board {
-        margin-top: 10px;
+        margin-top: var(--gq-space-md);
         text-align: left;
       }
       .rc-board-title {
-        font-size: 11px;
+        font-size: var(--gq-font-size-caption);
         text-transform: uppercase;
-        letter-spacing: 0.5px;
-        color: var(--muted);
-        margin-bottom: 4px;
+        letter-spacing: var(--gq-letter-spacing-caption);
+        color: var(--gq-color-text-muted);
+        margin-bottom: var(--gq-space-2xs);
       }
       .rc-board ol {
         list-style: none;
         margin: 0;
         padding: 0;
-        max-height: 150px;
+        max-height: var(--gq-recap-board-max-height);
         overflow: auto;
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: var(--gq-space-3xs);
       }
       .rc-board li {
         display: flex;
         align-items: center;
-        gap: 8px;
-        padding: 4px 8px;
-        border-radius: 7px;
-        font-size: 13px;
+        gap: var(--gq-space-sm);
+        padding: var(--gq-recap-board-row-padding);
+        border-radius: var(--gq-recap-board-row-radius);
+        font-size: var(--gq-font-size-body);
       }
       .rc-board li.me {
-        background: rgba(227, 162, 59, 0.2);
-        font-weight: 700;
+        background: var(--gq-recap-board-row-bg-me);
+        font-weight: var(--gq-font-weight-bold);
       }
       .rc-board .rk {
-        width: 22px;
+        width: var(--gq-recap-board-rank-width);
         text-align: center;
-        color: var(--muted);
+        color: var(--gq-color-text-muted);
       }
       .rc-board .nm {
         flex: 1;
@@ -102,31 +120,31 @@ export class GqRecap extends LitElement {
       }
       .rc-board .sc {
         font-variant-numeric: tabular-nums;
-        color: var(--accent);
-        font-weight: 700;
+        color: var(--gq-color-accent);
+        font-weight: var(--gq-font-weight-bold);
       }
       .rc-actions {
         display: flex;
-        gap: 6px;
+        gap: var(--gq-space-xs);
         justify-content: center;
-        margin-top: 10px;
+        margin-top: var(--gq-space-md);
       }
       .rc-actions gq-button::part(control) {
-        font-size: 13px;
-        border: 1px solid var(--line);
-        background: var(--panel-2);
-        color: var(--text);
-        border-radius: 9px;
-        padding: 7px 11px;
-        font-weight: 600;
+        font-size: var(--gq-font-size-body);
+        border: var(--gq-border-width) solid var(--gq-recap-action-border-color);
+        background: var(--gq-recap-action-bg);
+        color: var(--gq-color-text);
+        border-radius: var(--gq-recap-action-radius);
+        padding: var(--gq-recap-action-padding);
+        font-weight: var(--gq-font-weight-semibold);
       }
       .rc-actions gq-button.go::part(control) {
-        background: var(--accent);
-        color: var(--on-accent);
+        background: var(--gq-recap-action-bg-primary);
+        color: var(--gq-recap-action-color-primary);
         border: none;
       }
       .rc-actions gq-button:hover::part(control) {
-        border-color: var(--accent);
+        border-color: var(--gq-color-accent);
       }
     `,
   ];

@@ -62,7 +62,7 @@ export class GqVerifyEmail extends LitElement {
       /* The address is what this whole screen is about: it has to be readable at a
          glance, and wrap rather than widen the card. */
       .address {
-        font-weight: 700;
+        font-weight: var(--gq-font-weight-bold);
         overflow-wrap: anywhere;
       }
       /* Two buttons and no form to hold them: the same shape form.stack gives the
@@ -70,8 +70,8 @@ export class GqVerifyEmail extends LitElement {
       .actions {
         display: flex;
         flex-direction: column;
-        gap: 10px;
-        margin-bottom: 12px;
+        gap: var(--gq-space-md);
+        margin-bottom: var(--gq-space-lg);
       }
     `,
   ];
@@ -182,8 +182,7 @@ export class GqVerifyEmail extends LitElement {
         <h2>Vérifiez votre boîte mail</h2>
         <p>
           Un lien d'activation est parti vers <span class="address">${address}</span>. Ouvrez-le
-          pour confirmer que cette adresse est bien la vôtre : c'est elle qui identifie votre
-          compte.
+          pour confirmer que cette adresse est bien la vôtre.
         </p>
         ${message ? html`<gq-message>${message}</gq-message>` : nothing}
         ${this.notice ? html`<gq-message kind="notice">${this.notice}</gq-message>` : nothing}

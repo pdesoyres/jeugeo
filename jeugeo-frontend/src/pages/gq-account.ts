@@ -150,19 +150,31 @@ export class GqAccount extends LitElement {
     base,
     fields,
     css`
+      /* Level 3 — the two lists this screen is mostly made of, and the shape a
+         form takes inside a panel rather than at the foot of a card. */
+      :host {
+        --gq-account-row-padding: var(--gq-pad-row);
+        --gq-account-row-radius: var(--gq-radius-3xl);
+        --gq-account-row-bg: var(--gq-color-surface-raised);
+        --gq-account-row-border-color: var(--gq-color-border-subtle);
+        --gq-account-profile-radius: var(--gq-radius-2xl);
+        --gq-account-profile-padding: var(--gq-space-sm) var(--gq-space-md);
+        --gq-account-profile-border-color: var(--gq-color-border);
+        --gq-account-action-padding: var(--gq-space-lg) var(--gq-space-3xl);
+      }
       .hint {
-        font-size: 12px;
-        color: var(--muted);
-        margin: 0 0 10px;
+        font-size: var(--gq-font-size-small);
+        color: var(--gq-color-text-muted);
+        margin: 0 0 var(--gq-space-md);
       }
       .hint b {
-        color: var(--text);
+        color: var(--gq-color-text);
       }
       /* Page-level feedback sits between the tab strip and the panel it belongs
          to; the messages a form owns are placed by that form (see below). */
       gq-message[kind="error"],
       gq-message[kind="notice"] {
-        margin-bottom: 14px;
+        margin-bottom: var(--gq-space-xl);
       }
       form gq-message {
         margin-bottom: 0;
@@ -174,25 +186,25 @@ export class GqAccount extends LitElement {
       .device-list {
         display: flex;
         flex-direction: column;
-        gap: 8px;
-        margin: 6px 0 10px;
+        gap: var(--gq-space-sm);
+        margin: var(--gq-space-xs) 0 var(--gq-space-md);
       }
       .method-row,
       .device-row {
         display: flex;
         align-items: center;
-        gap: 10px;
-        padding: 11px 14px;
-        border-radius: 12px;
-        background: var(--panel-2);
-        border: 1px solid transparent;
+        gap: var(--gq-space-md);
+        padding: var(--gq-account-row-padding);
+        border-radius: var(--gq-account-row-radius);
+        background: var(--gq-account-row-bg);
+        border: var(--gq-border-width) solid var(--gq-account-row-border-color);
       }
       .mname {
-        font-weight: 600;
+        font-weight: var(--gq-font-weight-semibold);
       }
       .mmeta {
-        color: var(--muted);
-        font-size: 12px;
+        color: var(--gq-color-text-muted);
+        font-size: var(--gq-font-size-small);
         flex: 1;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -201,16 +213,16 @@ export class GqAccount extends LitElement {
       .method-actions {
         display: flex;
         flex-wrap: wrap;
-        gap: 4px 14px;
-        margin-bottom: 6px;
+        gap: var(--gq-space-2xs) var(--gq-space-xl);
+        margin-bottom: var(--gq-space-xs);
       }
 
       /* Profiles: one row each, renamed in place. */
       .profile-list {
         display: flex;
         flex-direction: column;
-        gap: 4px;
-        margin-bottom: 8px;
+        gap: var(--gq-space-2xs);
+        margin-bottom: var(--gq-space-sm);
       }
       .profile-row {
         display: flex;
@@ -218,25 +230,25 @@ export class GqAccount extends LitElement {
            width and sits under the field it is about. */
         flex-wrap: wrap;
         align-items: center;
-        gap: 8px;
-        padding: 8px 10px;
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        background: var(--panel-2);
+        gap: var(--gq-space-sm);
+        padding: var(--gq-account-profile-padding);
+        border: var(--gq-border-width) solid var(--gq-account-profile-border-color);
+        border-radius: var(--gq-account-profile-radius);
+        background: var(--gq-account-row-bg);
       }
       .profile-row gq-message {
         flex-basis: 100%;
       }
       .profile-avatar {
-        font-size: 16px;
-        line-height: 1;
+        font-size: var(--gq-font-size-control);
+        line-height: var(--gq-line-height-flat);
       }
       .profile-name {
-        font-weight: 600;
+        font-weight: var(--gq-font-weight-semibold);
         overflow-wrap: anywhere;
       }
       .tick {
-        color: var(--accent);
+        color: var(--gq-color-accent);
       }
       /* Push the actions to the right of the row (the name grows, they don't).
          While renaming, the field takes the space instead. */
@@ -255,8 +267,8 @@ export class GqAccount extends LitElement {
         display: flex;
         flex-direction: column;
         align-items: start;
-        gap: 8px;
-        margin-bottom: 12px;
+        gap: var(--gq-space-sm);
+        margin-bottom: var(--gq-space-lg);
       }
       .new-profile gq-input {
         align-self: stretch;
@@ -268,7 +280,7 @@ export class GqAccount extends LitElement {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 14px;
+        gap: var(--gq-space-xl);
       }
       .new-profile gq-button,
       .form-actions gq-button {
@@ -276,7 +288,7 @@ export class GqAccount extends LitElement {
       }
       .new-profile gq-button::part(control),
       .form-actions gq-button::part(control) {
-        padding: 12px 18px;
+        padding: var(--gq-account-action-padding);
       }
     `,
   ];

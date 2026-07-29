@@ -1,5 +1,12 @@
-/* Shared design-system stylesheet: tokens + global reset/base, imported by the
-   page entry. Game-specific styles live under ../game/styles. */
+/* Shared design-system stylesheet: the two global token levels, then the reset
+   and the page shell that read them. Imported by the page entry; game-specific
+   styles live under ../game/styles.
+
+   The tokens come in three levels, and only the first two are global —
+   primitives say what a value is, semantic tokens say what it is for, and the
+   third level lives on each component's own `:host`. See tokens/primitives.css
+   for the rule that keeps them apart. */
 @import "./tokens/primitives.css";
+@import "./tokens/semantic.css";
 @import "./styles/reset.css";
 @import "./styles/base.css";

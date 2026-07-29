@@ -30,53 +30,66 @@ export class GqLeaderboard extends LitElement {
   static override styles = [
     base,
     css`
+      /* Level 3 — one ranked row, and the tint that marks the reader's own. */
+      :host {
+        --gq-leaderboard-row-padding: var(--gq-pad-row);
+        --gq-leaderboard-row-radius: var(--gq-radius-3xl);
+        --gq-leaderboard-row-bg: var(--gq-color-surface-raised);
+        --gq-leaderboard-row-border-color: var(--gq-color-border-subtle);
+        --gq-leaderboard-row-bg-me: var(--gq-color-surface-selected);
+        --gq-leaderboard-row-border-color-me: var(--gq-color-accent);
+        --gq-leaderboard-rank-width: var(--gq-space-6xl);
+        --gq-leaderboard-rank-font-size: var(--gq-font-size-control);
+        --gq-leaderboard-score-font-size: var(--gq-font-size-title-xs);
+        --gq-leaderboard-score-color: var(--gq-color-accent);
+      }
       .note {
-        color: var(--muted);
-        font-size: 12px;
-        margin: 0 0 12px;
+        color: var(--gq-color-text-muted);
+        font-size: var(--gq-font-size-small);
+        margin: 0 0 var(--gq-space-lg);
       }
       .list {
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: var(--gq-space-xs);
       }
       .row {
         display: flex;
         align-items: center;
-        gap: 12px;
-        padding: 11px 14px;
-        border-radius: 12px;
-        background: var(--panel-2);
-        border: 1px solid transparent;
+        gap: var(--gq-space-lg);
+        padding: var(--gq-leaderboard-row-padding);
+        border-radius: var(--gq-leaderboard-row-radius);
+        background: var(--gq-leaderboard-row-bg);
+        border: var(--gq-border-width) solid var(--gq-leaderboard-row-border-color);
       }
       .row.me {
-        border-color: var(--accent);
-        background: #173b44;
+        border-color: var(--gq-leaderboard-row-border-color-me);
+        background: var(--gq-leaderboard-row-bg-me);
       }
       .rank {
-        width: 30px;
+        width: var(--gq-leaderboard-rank-width);
         text-align: center;
-        font-family: var(--mono);
-        font-weight: 700;
-        font-size: 16px;
-        color: var(--muted);
+        font-family: var(--gq-font-numeric);
+        font-weight: var(--gq-font-weight-bold);
+        font-size: var(--gq-leaderboard-rank-font-size);
+        color: var(--gq-color-text-muted);
       }
       .name {
         flex: 1;
-        font-weight: 600;
+        font-weight: var(--gq-font-weight-semibold);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
       .games {
-        color: var(--muted);
-        font-size: 12px;
+        color: var(--gq-color-text-muted);
+        font-size: var(--gq-font-size-small);
       }
       .score {
-        font-family: var(--mono);
-        font-weight: 700;
-        font-size: 18px;
-        color: var(--accent);
+        font-family: var(--gq-font-numeric);
+        font-weight: var(--gq-font-weight-bold);
+        font-size: var(--gq-leaderboard-score-font-size);
+        color: var(--gq-leaderboard-score-color);
         font-variant-numeric: tabular-nums;
       }
     `,

@@ -55,62 +55,81 @@ export class GqToasts extends LitElement {
     base,
     css`
       :host {
+        /* Level 3 — the stack's own corner of the screen, and one toast in it.
+           The inset is named once and the width leans on it, so moving the stack
+           in from the edge keeps it clear of the opposite one too. */
+        --gq-toast-inset: var(--gq-space-lg);
+        --gq-toast-max-width: 380px;
+        --gq-toast-gap: var(--gq-space-sm);
+        --gq-toast-padding: var(--gq-pad-control);
+        --gq-toast-radius: var(--gq-radius-3xl);
+        --gq-toast-bg: var(--gq-color-surface-raised);
+        --gq-toast-color: var(--gq-color-text);
+        --gq-toast-font-size: var(--gq-font-size-body-lg);
+        --gq-toast-border-width: var(--gq-border-width-emphasis);
+        --gq-toast-border-color: var(--gq-color-text-muted);
+        --gq-toast-border-color-error: var(--gq-color-danger);
+        --gq-toast-border-color-notice: var(--gq-color-success);
+        --gq-toast-shadow: var(--gq-shadow-md);
+        --gq-toast-close-color: var(--gq-color-text-muted);
+        --gq-toast-close-color-hover: var(--gq-color-text);
+
         position: fixed;
-        right: 12px;
-        bottom: 12px;
-        z-index: 100;
+        right: var(--gq-toast-inset);
+        bottom: var(--gq-toast-inset);
+        z-index: var(--gq-z-toast);
         /* The stack is a strip down the side of the screen: it must not swallow
            clicks meant for the map behind it, only for the toasts themselves. */
         pointer-events: none;
-        max-width: min(380px, calc(100vw - 24px));
+        max-width: min(var(--gq-toast-max-width), calc(100vw - 2 * var(--gq-toast-inset)));
       }
       .stack {
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: var(--gq-toast-gap);
       }
       .toast {
         pointer-events: auto;
         display: flex;
         align-items: flex-start;
-        gap: 10px;
-        padding: 12px 14px;
-        border-radius: 12px;
+        gap: var(--gq-space-md);
+        padding: var(--gq-toast-padding);
+        border-radius: var(--gq-toast-radius);
         /* The tone goes all the way round: a toast lands on whatever is behind it,
            and a frame is what separates it from that — a single coloured edge left
            the other three reading as part of the page. */
-        border: 2px solid var(--muted);
-        background: var(--panel-2);
-        color: var(--text);
-        font-size: 14px;
-        box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
-        animation: appear 0.18s ease-out;
+        border: var(--gq-toast-border-width) solid var(--gq-toast-border-color);
+        background: var(--gq-toast-bg);
+        color: var(--gq-toast-color);
+        font-size: var(--gq-toast-font-size);
+        box-shadow: var(--gq-toast-shadow);
+        animation: appear var(--gq-duration-enter) var(--gq-easing-out);
       }
       .toast.error {
-        border-color: var(--bad);
+        border-color: var(--gq-toast-border-color-error);
       }
       .toast.notice {
-        border-color: var(--good);
+        border-color: var(--gq-toast-border-color-notice);
       }
       .text {
         flex: 1;
       }
       .close {
         font: inherit;
-        line-height: 1;
+        line-height: var(--gq-line-height-flat);
         cursor: pointer;
         background: none;
         border: none;
         padding: 0;
-        color: var(--muted);
+        color: var(--gq-toast-close-color);
       }
       .close:hover {
-        color: var(--text);
+        color: var(--gq-toast-close-color-hover);
       }
       @keyframes appear {
         from {
           opacity: 0;
-          transform: translateY(8px);
+          transform: translateY(var(--gq-space-sm));
         }
       }
       @media (prefers-reduced-motion: reduce) {

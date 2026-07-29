@@ -20,10 +20,14 @@ export class GqModeFilter extends LitElement {
 
   static override styles = css`
     :host {
+      /* Level 3 — all this component adds to the combobox it draws. */
+      --gq-mode-filter-max-width: 24rem;
+      --gq-mode-filter-margin-bottom: var(--gq-space-2xl);
+
       display: block;
       /* A field, not a banner: it keeps to a field's width. */
-      max-width: 24rem;
-      margin-bottom: 16px;
+      max-width: var(--gq-mode-filter-max-width);
+      margin-bottom: var(--gq-mode-filter-margin-bottom);
     }
   `;
 

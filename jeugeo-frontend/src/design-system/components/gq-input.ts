@@ -51,9 +51,15 @@ export class GqInput extends LitElement {
     fieldLook,
     css`
       :host {
+        /* Level 3 — the label above the field; the field itself is dressed by
+           the --gq-field-* block fieldLook puts on this same host. */
+        --gq-input-gap: var(--gq-space-2xs);
+        --gq-input-label-font-size: var(--gq-font-size-body);
+        --gq-input-label-font-weight: var(--gq-font-weight-semibold);
+
         display: flex;
         flex-direction: column;
-        gap: 5px;
+        gap: var(--gq-input-gap);
         /* In a row (.new-profile, a rename) the field is what takes the space. */
         min-width: 0;
         /* The label and the message belong to the field, so they line up with what
@@ -61,14 +67,14 @@ export class GqInput extends LitElement {
         text-align: left;
       }
       label {
-        font-size: 13px;
-        font-weight: 600;
+        font-size: var(--gq-input-label-font-size);
+        font-weight: var(--gq-input-label-font-weight);
       }
       .field {
         width: 100%;
       }
       .field[aria-invalid="true"] {
-        border-color: var(--bad);
+        border-color: var(--gq-field-border-color-invalid);
       }
     `,
   ];

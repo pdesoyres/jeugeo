@@ -28,21 +28,33 @@ export class GqLoading extends LitElement {
     base,
     css`
       :host {
+        /* Level 3. --gq-loading-delay is the quarter second of the note above: it is
+           the one value here a theme has a reason to change, and changing it is
+           changing when a wait becomes worth mentioning. */
+        --gq-loading-gap: var(--gq-space-md);
+        /* Kept equal to --gq-message-empty-padding by hand: the two hosts are
+           siblings, so neither can read the other's level-3 block. */
+        --gq-loading-padding: var(--gq-space-6xl) var(--gq-space-none);
+        --gq-loading-color: var(--gq-color-text-muted);
+        --gq-loading-font-size: var(--gq-font-size-body-lg);
+        --gq-loading-spinner-size: var(--gq-font-size-title-xs);
+        --gq-loading-delay: 0.25s;
+
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 10px;
+        gap: var(--gq-loading-gap);
         /* The same room <gq-message kind="empty"> takes: whichever of the two a
            screen ends up drawing, the block below it does not jump. */
-        padding: 30px 0;
-        color: var(--muted);
-        font-size: 14px;
+        padding: var(--gq-loading-padding);
+        color: var(--gq-loading-color);
+        font-size: var(--gq-loading-font-size);
         /* Held back for a quarter of a second — see the note above. */
         opacity: 0;
-        animation: appear 0.15s ease-out 0.25s forwards;
+        animation: appear var(--gq-transition) var(--gq-easing-out) var(--gq-loading-delay) forwards;
       }
       gq-spinner {
-        font-size: 18px;
+        font-size: var(--gq-loading-spinner-size);
       }
       @keyframes appear {
         to {

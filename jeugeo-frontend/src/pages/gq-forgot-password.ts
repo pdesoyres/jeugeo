@@ -35,7 +35,7 @@ export class GqForgotPassword extends LitElement {
         display: flex;
         justify-content: center;
         flex-wrap: wrap;
-        gap: 14px;
+        gap: var(--gq-space-xl);
       }
     `,
   ];

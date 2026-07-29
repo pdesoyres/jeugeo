@@ -2,6 +2,11 @@
 // (double rule + drop shadow) used by both the live prompt (<gq-prompt>) and the
 // end-of-game recap (<gq-recap>). Each sits at the same spot on the game
 // surface; the page renders whichever of the two is the current card.
+//
+// Level 3 of the token system, declared on the host of whichever of the two
+// includes the fragment — and `--gq-cartouche-frame` is the whole reason it is
+// worth naming: the pulse in gq-prompt.ts has to restate that shadow to animate
+// it, so the resting frame has to exist under one name or the two drift apart.
 import { css } from "lit";
 
 export const cartouche = css`
@@ -9,22 +14,40 @@ export const cartouche = css`
     box-sizing: border-box;
   }
   :host {
+    --gq-cartouche-inset: var(--gq-space-2xl);
+    --gq-cartouche-min-width: 260px;
+    --gq-cartouche-max-width: 340px;
+    --gq-cartouche-padding: var(--gq-space-xl) var(--gq-space-5xl);
+    --gq-cartouche-bg: linear-gradient(
+      var(--gq-color-surface-cartouche-top),
+      var(--gq-color-surface-cartouche-bottom)
+    );
+    --gq-cartouche-blur: 6px;
+    --gq-cartouche-border-color: var(--gq-color-accent);
+    --gq-cartouche-radius: var(--gq-radius-md);
+    /* The double edge, as two rings at zero blur. The outer one is the inner one
+       plus a hairline, so widening the rule keeps both concentric. */
+    --gq-cartouche-rule: var(--gq-border-width-rule);
+    --gq-cartouche-rule-outer: calc(var(--gq-cartouche-rule) + var(--gq-border-width));
+    --gq-cartouche-rule-color: var(--gq-color-canvas-deep);
+    --gq-cartouche-rule-color-outer: var(--gq-color-accent-halo);
+    --gq-cartouche-frame:
+      0 0 0 var(--gq-cartouche-rule) var(--gq-cartouche-rule-color),
+      0 0 0 var(--gq-cartouche-rule-outer) var(--gq-cartouche-rule-color-outer), var(--gq-shadow-md);
+
     position: absolute;
-    top: 16px;
-    left: 16px;
+    top: var(--gq-cartouche-inset);
+    left: var(--gq-cartouche-inset);
     display: block;
     box-sizing: border-box;
-    min-width: 260px;
-    max-width: 340px;
-    padding: 14px 24px;
+    min-width: var(--gq-cartouche-min-width);
+    max-width: var(--gq-cartouche-max-width);
+    padding: var(--gq-cartouche-padding);
     text-align: center;
-    background: linear-gradient(rgba(16, 52, 61, 0.95), rgba(10, 33, 41, 0.95));
-    backdrop-filter: blur(6px);
-    border: 1px solid var(--accent);
-    border-radius: 5px;
-    box-shadow:
-      0 0 0 3px var(--sea-deep),
-      0 0 0 4px rgba(227, 162, 59, 0.45),
-      0 14px 34px rgba(0, 0, 0, 0.45);
+    background: var(--gq-cartouche-bg);
+    backdrop-filter: blur(var(--gq-cartouche-blur));
+    border: var(--gq-border-width) solid var(--gq-cartouche-border-color);
+    border-radius: var(--gq-cartouche-radius);
+    box-shadow: var(--gq-cartouche-frame);
   }
 `;

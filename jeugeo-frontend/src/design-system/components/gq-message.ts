@@ -28,21 +28,31 @@ export class GqMessage extends LitElement {
     base,
     css`
       :host {
+        /* Level 3 — one colour per tone, and the room the "nothing here" line
+           takes: it has to be the room <gq-loading> takes, so that whichever of
+           the two a screen draws, what follows does not jump. */
+        --gq-message-font-size: var(--gq-font-size-body);
+        --gq-message-font-weight: var(--gq-font-weight-semibold);
+        --gq-message-color-error: var(--gq-color-danger);
+        --gq-message-color-notice: var(--gq-color-success);
+        --gq-message-color-empty: var(--gq-color-text-muted);
+        --gq-message-empty-padding: var(--gq-space-6xl) var(--gq-space-none);
+
         display: block;
-        font-size: 13px;
-        font-weight: 600;
+        font-size: var(--gq-message-font-size);
+        font-weight: var(--gq-message-font-weight);
       }
       :host([kind="error"]) {
-        color: var(--bad);
+        color: var(--gq-message-color-error);
       }
       :host([kind="notice"]) {
-        color: var(--good);
+        color: var(--gq-message-color-notice);
       }
       :host([kind="empty"]) {
-        color: var(--muted);
-        font-weight: 400;
+        color: var(--gq-message-color-empty);
+        font-weight: var(--gq-font-weight-normal);
         text-align: center;
-        padding: 30px 0;
+        padding: var(--gq-message-empty-padding);
       }
     `,
   ];

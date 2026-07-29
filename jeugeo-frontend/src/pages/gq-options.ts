@@ -21,29 +21,36 @@ export class GqOptions extends LitElement {
   static override styles = [
     base,
     css`
+      /* Level 3 — one option per row, ruled off from the next. */
+      :host {
+        --gq-options-row-padding: var(--gq-space-xl) var(--gq-space-2xs);
+        --gq-options-row-gap: var(--gq-space-xl);
+        --gq-options-rule-color: var(--gq-color-border);
+        --gq-options-label-font-size: var(--gq-font-size-lead);
+      }
       .row {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 14px;
-        padding: 14px 4px;
-        border-bottom: 1px solid var(--line);
+        gap: var(--gq-options-row-gap);
+        padding: var(--gq-options-row-padding);
+        border-bottom: var(--gq-border-width) solid var(--gq-options-rule-color);
       }
       .row:last-of-type {
         border-bottom: none;
       }
       .label b {
         display: block;
-        font-size: 15px;
+        font-size: var(--gq-options-label-font-size);
       }
       .label small {
-        color: var(--muted);
-        font-size: 12px;
+        color: var(--gq-color-text-muted);
+        font-size: var(--gq-font-size-small);
       }
       /* Beside the control it belongs to, on the side the eye is already on. */
       .row gq-spinner {
-        color: var(--muted);
-        font-size: 15px;
+        color: var(--gq-color-text-muted);
+        font-size: var(--gq-options-label-font-size);
         margin-left: auto;
       }
     `,

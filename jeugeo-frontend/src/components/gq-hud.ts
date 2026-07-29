@@ -47,64 +47,111 @@ export class GqHud extends LitElement {
   @query("#stat-bestall") private bestAllEl!: HTMLElement | null;
 
   static override styles = css`
+    /* Level 3 — the header's own tokens: the bar, the title, the profile chip,
+       the menu it opens, the tab strip and the two readouts on the right. */
+    :host {
+      --gq-hud-bg: var(--gq-color-surface-header);
+      --gq-hud-border-color: var(--gq-color-border);
+      --gq-hud-padding: var(--gq-space-lg) var(--gq-space-4xl);
+      --gq-hud-gap: var(--gq-space-2xl);
+
+      --gq-hud-title-font: var(--gq-font-display);
+      --gq-hud-title-font-size: var(--gq-font-size-title-lg);
+      --gq-hud-title-accent: var(--gq-color-accent);
+      --gq-hud-title-accent-hover: var(--gq-color-accent-hover);
+      --gq-hud-logo-size: var(--gq-space-7xl);
+
+      --gq-hud-chip-bg: var(--gq-color-surface-raised);
+      --gq-hud-chip-bg-hover: var(--gq-color-border);
+      --gq-hud-chip-color: var(--gq-color-text);
+      --gq-hud-chip-border-color: var(--gq-color-border);
+      --gq-hud-chip-border-color-hover: var(--gq-color-accent);
+      --gq-hud-chip-radius: var(--gq-radius-full);
+      --gq-hud-chip-padding: var(--gq-space-sm) var(--gq-space-lg);
+      --gq-hud-chip-font-size: var(--gq-font-size-body);
+
+      --gq-hud-menu-bg: var(--gq-color-surface-raised);
+      --gq-hud-menu-border-color: var(--gq-color-border);
+      --gq-hud-menu-radius: var(--gq-radius-3xl);
+      --gq-hud-menu-padding: var(--gq-space-xs);
+      --gq-hud-menu-offset: var(--gq-space-xs);
+      --gq-hud-menu-min-width: 220px;
+      --gq-hud-menu-shadow: var(--gq-shadow-md);
+      --gq-hud-menu-item-radius: var(--gq-radius-xl);
+      --gq-hud-menu-item-padding: var(--gq-space-sm) var(--gq-space-md);
+      --gq-hud-menu-item-bg-hover: var(--gq-color-border);
+
+      --gq-hud-tab-color: var(--gq-color-text-muted);
+      --gq-hud-tab-color-current: var(--gq-color-text);
+      --gq-hud-tab-font-size: var(--gq-font-size-body-lg);
+      --gq-hud-tab-padding: var(--gq-space-sm) var(--gq-space-xs);
+      --gq-hud-tab-underline-color: var(--gq-color-accent);
+
+      --gq-hud-stat-font: var(--gq-font-numeric);
+      --gq-hud-stat-font-size: var(--gq-font-size-title-sm);
+      --gq-hud-stat-label-color: var(--gq-color-text-muted);
+      --gq-hud-stat-label-font-size: var(--gq-font-size-caption);
+      --gq-hud-record-color: var(--gq-color-accent);
+      --gq-hud-record-glow: 0 0 var(--gq-space-lg) var(--gq-color-accent);
+    }
     header {
       display: flex;
       align-items: center;
-      gap: 16px;
-      padding: 12px 20px;
-      background: rgba(8, 33, 40, 0.72);
-      border-bottom: 1px solid var(--line);
+      gap: var(--gq-hud-gap);
+      padding: var(--gq-hud-padding);
+      background: var(--gq-hud-bg);
+      border-bottom: var(--gq-border-width) solid var(--gq-hud-border-color);
       flex-wrap: wrap;
     }
     h1 {
-      font-family: var(--serif);
+      font-family: var(--gq-hud-title-font);
       font-style: italic;
-      font-weight: 600;
-      font-size: 23px;
+      font-weight: var(--gq-font-weight-semibold);
+      font-size: var(--gq-hud-title-font-size);
       margin: 0;
-      letter-spacing: 0.2px;
+      letter-spacing: var(--gq-letter-spacing-title);
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: var(--gq-space-md);
     }
     h1 .logo {
-      width: 34px;
-      height: 34px;
+      width: var(--gq-hud-logo-size);
+      height: var(--gq-hud-logo-size);
       display: block;
       flex: none;
     }
     h1 span {
-      color: var(--accent);
+      color: var(--gq-hud-title-accent);
     }
     /* The title is the way home. */
     .home::part(control) {
       display: block;
     }
     .home:hover h1 span {
-      color: var(--accent-soft);
+      color: var(--gq-hud-title-accent-hover);
     }
     .account {
       position: relative;
     }
     .account-menu {
       position: absolute;
-      top: calc(100% + 6px);
+      top: calc(100% + var(--gq-hud-menu-offset));
       right: 0;
-      z-index: 30;
-      min-width: 220px;
+      z-index: var(--gq-z-menu);
+      min-width: var(--gq-hud-menu-min-width);
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      padding: 6px;
-      background: var(--panel-2);
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+      gap: var(--gq-space-3xs);
+      padding: var(--gq-hud-menu-padding);
+      background: var(--gq-hud-menu-bg);
+      border: var(--gq-border-width) solid var(--gq-hud-menu-border-color);
+      border-radius: var(--gq-hud-menu-radius);
+      box-shadow: var(--gq-hud-menu-shadow);
     }
     .account-row {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: var(--gq-space-xs);
     }
     .account-pick {
       flex: 1;
@@ -113,89 +160,89 @@ export class GqHud extends LitElement {
     .account-action::part(control) {
       display: flex;
       justify-content: flex-start;
-      gap: 8px;
-      font-size: 13px;
+      gap: var(--gq-space-sm);
+      font-size: var(--gq-font-size-body);
       text-align: left;
-      color: var(--text);
-      border-radius: 8px;
-      padding: 8px 10px;
+      color: var(--gq-color-text);
+      border-radius: var(--gq-hud-menu-item-radius);
+      padding: var(--gq-hud-menu-item-padding);
     }
     .account-pick:hover::part(control),
     .account-action:hover::part(control) {
-      background: var(--line);
+      background: var(--gq-hud-menu-item-bg-hover);
     }
     .account-pick .tick {
       margin-left: auto;
-      color: var(--accent);
+      color: var(--gq-color-accent);
     }
     .account-sep {
       width: 100%;
       border: 0;
-      border-top: 1px solid var(--line);
-      margin: 4px 0;
+      border-top: var(--gq-border-width) solid var(--gq-hud-menu-border-color);
+      margin: var(--gq-space-2xs) 0;
     }
     .chip {
       font: inherit;
-      font-size: 13px;
-      font-weight: 600;
+      font-size: var(--gq-hud-chip-font-size);
+      font-weight: var(--gq-font-weight-semibold);
       cursor: pointer;
       display: flex;
       align-items: center;
-      gap: 7px;
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      padding: 7px 13px;
+      gap: var(--gq-space-xs);
+      background: var(--gq-hud-chip-bg);
+      color: var(--gq-hud-chip-color);
+      border: var(--gq-border-width) solid var(--gq-hud-chip-border-color);
+      border-radius: var(--gq-hud-chip-radius);
+      padding: var(--gq-hud-chip-padding);
       transition:
-        border-color 0.15s,
-        background 0.15s;
+        border-color var(--gq-transition),
+        background var(--gq-transition);
     }
     .chip:hover {
-      border-color: var(--accent);
-      background: var(--line);
+      border-color: var(--gq-hud-chip-border-color-hover);
+      background: var(--gq-hud-chip-bg-hover);
     }
     /* Primary navigation: Menu / Classement / Stats / Options. Four links, the
        open page's underlined in accent — a tab strip in looks only. */
     .nav-tabs {
       display: flex;
       align-items: stretch;
-      gap: 4px;
+      gap: var(--gq-space-2xs);
     }
     .tab::part(control) {
-      font-size: 14px;
-      font-weight: 600;
-      gap: 6px;
-      color: var(--muted);
-      padding: 8px 6px;
-      border-bottom: 2px solid transparent;
+      font-size: var(--gq-hud-tab-font-size);
+      font-weight: var(--gq-font-weight-semibold);
+      gap: var(--gq-space-xs);
+      color: var(--gq-hud-tab-color);
+      padding: var(--gq-hud-tab-padding);
+      border-bottom: var(--gq-border-width-emphasis) solid transparent;
       transition:
-        color 0.15s,
-        border-color 0.15s;
+        color var(--gq-transition),
+        border-color var(--gq-transition);
     }
     .tab:hover::part(control) {
-      color: var(--text);
+      color: var(--gq-hud-tab-color-current);
     }
     .tab[current]::part(control) {
-      color: var(--text);
-      border-bottom-color: var(--accent);
+      color: var(--gq-hud-tab-color-current);
+      border-bottom-color: var(--gq-hud-tab-underline-color);
     }
     .chip .avatar {
-      font-size: 14px;
+      font-size: var(--gq-font-size-body-lg);
     }
     .chip .caret {
-      color: var(--muted);
-      font-size: 11px;
+      color: var(--gq-color-text-muted);
+      font-size: var(--gq-font-size-caption);
     }
     /* The spinner takes the caret's place: the chip keeps its width, and what it
        replaces is the one thing there is no point clicking mid-switch. */
     .chip gq-spinner {
-      color: var(--accent);
-      font-size: 13px;
+      color: var(--gq-color-accent);
+      font-size: var(--gq-font-size-body);
     }
     .stats {
       display: flex;
-      gap: 18px;
+      gap: var(--gq-space-3xl);
       margin-left: auto;
       flex-wrap: wrap;
       align-items: center;
@@ -203,31 +250,31 @@ export class GqHud extends LitElement {
     .stat {
       display: flex;
       flex-direction: column;
-      line-height: 1.1;
+      line-height: var(--gq-line-height-tight);
     }
     .stat b {
-      font-family: var(--mono);
-      font-size: 19px;
-      font-weight: 600;
-      letter-spacing: -0.5px;
+      font-family: var(--gq-hud-stat-font);
+      font-size: var(--gq-hud-stat-font-size);
+      font-weight: var(--gq-font-weight-semibold);
+      letter-spacing: var(--gq-letter-spacing-tight);
     }
     .stat small {
-      color: var(--muted);
-      font-size: 11px;
+      color: var(--gq-hud-stat-label-color);
+      font-size: var(--gq-hud-stat-label-font-size);
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: var(--gq-letter-spacing-caption);
     }
     .record {
-      animation: recordPulse 1s ease 3;
+      animation: recordPulse 1s var(--gq-easing) 3;
     }
     @keyframes recordPulse {
       0%,
       100% {
-        color: var(--text);
+        color: var(--gq-color-text);
       }
       50% {
-        color: var(--accent);
-        text-shadow: 0 0 12px var(--accent);
+        color: var(--gq-hud-record-color);
+        text-shadow: var(--gq-hud-record-glow);
       }
     }
     @media (prefers-reduced-motion: reduce) {

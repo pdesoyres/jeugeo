@@ -611,6 +611,48 @@ because d3 owns that subtree — the shell slots it into its `<main>`, which is
 also what keeps `game/styles/map.css` able to reach it. Measure it with
 `mapBox()` rather than looking its container up by selector.
 
+### Where a value lives
+
+**No rule in this app holds a value.** Every colour, radius, space, font size,
+shadow, duration and z-index is a custom property, and they come in **three
+levels**, each of which may only ever name the one below it:
+
+| Level             | Where                                           | What it says                                                                                         |
+| ----------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 1 — **primitive** | `design-system/tokens/primitives.css`           | What a value _is_: `--gq-amber-500`, `--gq-space-4`, `--gq-radius-6`. Ramps and ladders, no meaning. |
+| 2 — **semantic**  | `design-system/tokens/semantic.css`             | What it is _for_: `--gq-color-accent`, `--gq-space-md`, `--gq-radius-2xl`, `--gq-shadow-lg`.         |
+| 3 — **component** | each component's `:host` (or `#map`, or `body`) | What _this_ component calls it: `--gq-button-primary-bg`, `--gq-card-padding`, `--gq-toggle-travel`. |
+
+So there are three ways to re-dress the app, from broadest to narrowest: change a
+ramp, change a role, change one component. **The direction is one-way** — a
+component naming `--gq-amber-500` is a component a theme cannot re-point, which is
+the whole reason the levels exist. Only levels 1 and 2 are global stylesheets;
+level 3 rides on the host, and custom properties inherit through a shadow boundary,
+which is what lets a component read the two files above without importing them.
+
+Three consequences worth knowing:
+
+- **A shared `css` fragment declares level 3 on `:host` too** — `fieldLook` puts
+  the `--gq-field-*` block on whichever component includes it, `cardText` the
+  `--gq-card-*-` text block on whichever screen does. The fragment is the only place
+  that knows what those names are worth.
+- **Interlocked geometry is derived, not restated.** `<gq-toggle>` computes its knob
+  from the track's height and padding and its travel from the width, so widening the
+  track keeps a round knob centred; `gq-tabs` pulls its underline up by
+  `calc(var(--gq-border-width) * -1)` rather than by `-1px`; the cartouche's outer
+  rule is its inner rule plus a hairline. A theme that changes one number must not
+  have to solve for three.
+- **A tone's washes are mixed from the tone.** `--gq-color-accent-wash` /
+  `-halo` / `-glow` / `-ring` are `color-mix(… var(--gq-color-accent) …)`, so a new
+  accent carries into every glow and tint by itself. Same for the shadows, which are
+  built from `--gq-shadow-rgb` at a per-depth opacity.
+
+Two things cannot be tokens, and both carry a comment saying so: the `theme-color`
+meta in `index.html` (the browser reads it before any stylesheet loads — keep it
+equal to `--gq-color-canvas`), and the celebration canvas, which paints particles
+from JS — `game/lib/fx.ts` therefore resolves the tokens off the document root at
+the moment a celebration starts, rather than holding a palette of its own.
+
 **Every component styles itself.** `src/design-system` holds what is low-level and
 knows nothing of this game: the tokens + reset (a global stylesheet — custom
 properties are what crosses a shadow boundary), `styles/base.ts` and

@@ -8,24 +8,34 @@ import "../../design-system/components/gq-button.ts";
 @customElement("gq-toolbar")
 export class GqToolbar extends LitElement {
   static override styles = css`
+    :host {
+      /* Level 3 — the bar's corner of the map, and the one control on it. */
+      --gq-toolbar-inset: var(--gq-space-xl);
+      --gq-toolbar-gap: var(--gq-space-sm);
+      --gq-toolbar-button-bg: var(--gq-color-surface-floating);
+      --gq-toolbar-button-border-color: var(--gq-color-border);
+      --gq-toolbar-button-border-color-hover: var(--gq-color-accent);
+      --gq-toolbar-button-radius: var(--gq-radius-xl);
+      --gq-toolbar-button-padding: var(--gq-space-sm) var(--gq-space-lg);
+    }
     .toolbar {
       position: absolute;
-      bottom: 14px;
-      left: 14px;
+      bottom: var(--gq-toolbar-inset);
+      left: var(--gq-toolbar-inset);
       display: flex;
-      gap: 8px;
-      z-index: 10;
+      gap: var(--gq-toolbar-gap);
+      z-index: var(--gq-z-overlay);
     }
     gq-button::part(control) {
-      font-size: 13px;
-      background: rgba(10, 33, 41, 0.9);
-      color: var(--text);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 8px 12px;
+      font-size: var(--gq-font-size-body);
+      background: var(--gq-toolbar-button-bg);
+      color: var(--gq-color-text);
+      border: var(--gq-border-width) solid var(--gq-toolbar-button-border-color);
+      border-radius: var(--gq-toolbar-button-radius);
+      padding: var(--gq-toolbar-button-padding);
     }
     gq-button:hover::part(control) {
-      border-color: var(--accent);
+      border-color: var(--gq-toolbar-button-border-color-hover);
     }
   `;
 

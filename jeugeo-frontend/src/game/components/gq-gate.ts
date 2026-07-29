@@ -16,46 +16,64 @@ export class GqGate extends LitElement {
 
   static override styles = css`
     :host {
+      /* Level 3 — the scrim, the one button on it, and the countdown that
+         replaces it. The halo widens on hover rather than changing colour, so
+         both widths are named. */
+      --gq-gate-bg: var(--gq-color-scrim);
+      --gq-gate-blur: 2px;
+      --gq-gate-button-font-size: var(--gq-font-size-title-xs);
+      --gq-gate-button-padding: var(--gq-space-2xl) var(--gq-space-8xl);
+      --gq-gate-button-radius: var(--gq-radius-xl);
+      --gq-gate-button-bg: var(--gq-color-accent);
+      --gq-gate-button-bg-hover: var(--gq-color-accent-hover);
+      --gq-gate-button-color: var(--gq-color-text-on-accent);
+      --gq-gate-halo: 0 0 0 var(--gq-space-2xs) var(--gq-color-accent-ring);
+      --gq-gate-halo-hover: 0 0 0 var(--gq-space-sm) var(--gq-color-accent-ring-hover);
+      --gq-gate-count-font: var(--gq-font-display);
+      --gq-gate-count-font-size: var(--gq-font-size-countdown);
+      --gq-gate-count-color: var(--gq-color-text);
+      --gq-gate-count-shadow: var(--gq-shadow-text);
+
       position: absolute;
       inset: 0;
-      z-index: 9;
+      z-index: var(--gq-z-gate);
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(7, 26, 32, 0.5);
-      backdrop-filter: blur(2px);
+      background: var(--gq-gate-bg);
+      backdrop-filter: blur(var(--gq-gate-blur));
     }
     .gate-btn::part(control) {
-      font-size: 17px;
-      font-weight: 700;
-      letter-spacing: 0.3px;
-      border-radius: 8px;
-      padding: 15px 40px;
-      background: var(--accent);
-      color: var(--on-accent);
-      box-shadow: 0 0 0 4px rgba(227, 162, 59, 0.16);
+      font-size: var(--gq-gate-button-font-size);
+      font-weight: var(--gq-font-weight-bold);
+      letter-spacing: var(--gq-letter-spacing-title);
+      border-radius: var(--gq-gate-button-radius);
+      padding: var(--gq-gate-button-padding);
+      background: var(--gq-gate-button-bg);
+      color: var(--gq-gate-button-color);
+      box-shadow: var(--gq-gate-halo);
       transition:
-        background 0.15s,
-        box-shadow 0.15s;
+        background var(--gq-transition),
+        box-shadow var(--gq-transition);
     }
     .gate-btn:hover::part(control) {
-      background: var(--accent-soft);
-      box-shadow: 0 0 0 7px rgba(227, 162, 59, 0.22);
+      background: var(--gq-gate-button-bg-hover);
+      box-shadow: var(--gq-gate-halo-hover);
     }
     .gate-btn:active::part(control) {
-      background: var(--accent);
+      background: var(--gq-gate-button-bg);
     }
     .gate-count {
       display: flex;
       align-items: center;
       justify-content: center;
-      font-family: var(--serif);
-      font-size: 140px;
-      font-weight: 600;
-      color: var(--text);
-      text-shadow: 0 6px 30px rgba(0, 0, 0, 0.6);
+      font-family: var(--gq-gate-count-font);
+      font-size: var(--gq-gate-count-font-size);
+      font-weight: var(--gq-font-weight-semibold);
+      color: var(--gq-gate-count-color);
+      text-shadow: var(--gq-gate-count-shadow);
       min-width: 1ch;
-      animation: countPop 0.8s ease;
+      animation: countPop 0.8s var(--gq-easing);
     }
     @keyframes countPop {
       0% {

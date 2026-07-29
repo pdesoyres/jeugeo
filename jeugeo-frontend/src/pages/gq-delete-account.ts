@@ -43,26 +43,33 @@ export class GqDeleteAccount extends LitElement {
     css`
       /* What is about to go, item by item: a paragraph would let the eye slide over
          it, and this is the one screen where it must not. */
+      /* Level 3 — the list of what disappears, each line crossed out by a mark
+         hanging in its own indent. */
+      :host {
+        --gq-delete-item-indent: var(--gq-space-5xl);
+        --gq-delete-mark-inset: var(--gq-space-2xs);
+        --gq-delete-mark-color: var(--gq-color-danger);
+      }
       ul {
-        margin: 0 0 20px;
+        margin: 0 0 var(--gq-space-4xl);
         padding: 0;
         list-style: none;
-        color: var(--muted);
-        font-size: 14px;
+        color: var(--gq-color-text-muted);
+        font-size: var(--gq-font-size-body-lg);
         text-align: left;
       }
       li {
-        padding: 4px 0 4px 22px;
+        padding: var(--gq-space-2xs) 0 var(--gq-space-2xs) var(--gq-delete-item-indent);
         position: relative;
       }
       li::before {
         content: "✕";
         position: absolute;
-        left: 4px;
-        color: var(--bad);
+        left: var(--gq-delete-mark-inset);
+        color: var(--gq-delete-mark-color);
       }
       gq-button {
-        margin-bottom: 12px;
+        margin-bottom: var(--gq-space-lg);
       }
     `,
   ];

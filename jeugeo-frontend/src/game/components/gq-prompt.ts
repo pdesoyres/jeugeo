@@ -29,96 +29,112 @@ export class GqPrompt extends LitElement {
   static override styles = [
     cartouche,
     css`
+      /* Level 3 — the card's contents, and the pulse its frame takes on an
+         answer. The pulse is written as the cartouche's own rule with the middle
+         ring recoloured, so it stays the same frame throughout. */
+      :host {
+        --gq-prompt-label-color: var(--gq-color-text-muted);
+        --gq-prompt-target-font: var(--gq-font-display);
+        --gq-prompt-target-font-size: var(--gq-font-size-title-2xl);
+        --gq-prompt-flag-width: 190px;
+        --gq-prompt-flag-radius: var(--gq-radius-sm);
+        --gq-prompt-flag-border-color: color-mix(
+          in srgb,
+          var(--gq-color-pin-halo) 50%,
+          transparent
+        );
+        --gq-prompt-life-size: var(--gq-space-md);
+        --gq-prompt-life-color: var(--gq-color-accent);
+        --gq-prompt-life-color-spent: var(--gq-color-life-spent);
+        --gq-prompt-life-glow: 0 0 var(--gq-space-sm) var(--gq-color-accent-glow);
+        --gq-prompt-feedback-min-height: var(--gq-space-3xl);
+        --gq-prompt-pulse-rule: calc(var(--gq-cartouche-rule) + var(--gq-border-width-emphasis));
+        --gq-prompt-pulse-spread: var(--gq-space-5xl);
+      }
       .label {
-        font-size: 11px;
-        color: var(--muted);
+        font-size: var(--gq-font-size-caption);
+        color: var(--gq-prompt-label-color);
         text-transform: uppercase;
-        letter-spacing: 2px;
+        letter-spacing: var(--gq-letter-spacing-caption-widest);
       }
       .country-name {
-        font-family: var(--serif);
-        font-weight: 600;
-        font-size: 26px;
-        line-height: 1.1;
-        margin-top: 3px;
+        font-family: var(--gq-prompt-target-font);
+        font-weight: var(--gq-font-weight-semibold);
+        font-size: var(--gq-prompt-target-font-size);
+        line-height: var(--gq-line-height-tight);
+        margin-top: var(--gq-space-3xs);
       }
       .flag {
-        width: 190px;
+        width: var(--gq-prompt-flag-width);
         max-width: 100%;
         height: auto;
-        margin: 8px auto 2px;
-        border-radius: 4px;
-        border: 1px solid rgba(255, 244, 214, 0.5);
-        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5);
+        margin: var(--gq-space-sm) auto var(--gq-space-3xs);
+        border-radius: var(--gq-prompt-flag-radius);
+        border: var(--gq-border-width) solid var(--gq-prompt-flag-border-color);
+        box-shadow: var(--gq-shadow-sm);
       }
       .lives {
-        margin-top: 9px;
+        margin-top: var(--gq-space-md);
         display: flex;
-        gap: 6px;
+        gap: var(--gq-space-xs);
         justify-content: center;
       }
       .life {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: var(--accent);
-        box-shadow: 0 0 8px rgba(227, 162, 59, 0.6);
+        width: var(--gq-prompt-life-size);
+        height: var(--gq-prompt-life-size);
+        border-radius: var(--gq-radius-round);
+        background: var(--gq-prompt-life-color);
+        box-shadow: var(--gq-prompt-life-glow);
       }
       .life.lost {
-        background: #2f4a47;
+        background: var(--gq-prompt-life-color-spent);
         box-shadow: none;
       }
       .feedback {
-        min-height: 18px;
-        margin-top: 7px;
-        font-size: 13px;
-        font-weight: 600;
+        min-height: var(--gq-prompt-feedback-min-height);
+        margin-top: var(--gq-space-sm);
+        font-size: var(--gq-font-size-body);
+        font-weight: var(--gq-font-weight-semibold);
       }
       .feedback.good {
-        color: var(--good);
+        color: var(--gq-color-success);
       }
       .feedback.bad {
-        color: var(--bad);
+        color: var(--gq-color-danger);
       }
       .feedback.warn {
-        color: var(--warn);
+        color: var(--gq-color-warning);
       }
       /* The card-border pulse on a correct (green) / wrong (red) answer. */
       :host(.flash-good) {
-        animation: promptGood 0.85s ease;
+        animation: promptGood var(--gq-duration-pulse) var(--gq-easing);
       }
       :host(.flash-bad) {
-        animation: promptBad 1.3s ease;
+        animation: promptBad var(--gq-duration-pulse-long) var(--gq-easing);
       }
       @keyframes promptGood {
         0%,
         100% {
-          box-shadow:
-            0 0 0 3px var(--sea-deep),
-            0 0 0 4px rgba(227, 162, 59, 0.45),
-            0 14px 34px rgba(0, 0, 0, 0.45);
+          box-shadow: var(--gq-cartouche-frame);
         }
         35% {
           box-shadow:
-            0 0 0 3px var(--sea-deep),
-            0 0 0 5px var(--good),
-            0 0 22px rgba(79, 168, 133, 0.6);
+            0 0 0 var(--gq-cartouche-rule) var(--gq-cartouche-rule-color),
+            0 0 0 var(--gq-prompt-pulse-rule) var(--gq-color-success),
+            0 0 var(--gq-prompt-pulse-spread) var(--gq-color-success-glow);
         }
       }
       @keyframes promptBad {
         0%,
         100% {
-          box-shadow:
-            0 0 0 3px var(--sea-deep),
-            0 0 0 4px rgba(227, 162, 59, 0.45),
-            0 14px 34px rgba(0, 0, 0, 0.45);
+          box-shadow: var(--gq-cartouche-frame);
         }
         20%,
         60% {
           box-shadow:
-            0 0 0 3px var(--sea-deep),
-            0 0 0 5px var(--bad),
-            0 0 22px rgba(204, 92, 68, 0.6);
+            0 0 0 var(--gq-cartouche-rule) var(--gq-cartouche-rule-color),
+            0 0 0 var(--gq-prompt-pulse-rule) var(--gq-color-danger),
+            0 0 var(--gq-prompt-pulse-spread) var(--gq-color-danger-glow);
         }
       }
     `,

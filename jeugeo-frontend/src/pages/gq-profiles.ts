@@ -51,40 +51,53 @@ export class GqProfiles extends LitElement {
     css`
       /* Sharing its line with the way out, the title gives up the space it takes
          when it stands alone (the card lays the row itself out). */
+      /* Level 3 — the tile one picks a profile with. */
+      :host {
+        --gq-profiles-tile-min-width: 120px;
+        --gq-profiles-tile-padding: var(--gq-space-2xl) var(--gq-space-md);
+        --gq-profiles-tile-radius: var(--gq-radius-3xl);
+        --gq-profiles-tile-bg: var(--gq-color-surface-raised);
+        --gq-profiles-tile-bg-hover: var(--gq-color-border);
+        --gq-profiles-tile-border-color: var(--gq-color-border);
+        --gq-profiles-tile-border-color-hover: var(--gq-color-accent);
+        --gq-profiles-tile-lift: -1px;
+        --gq-profiles-tile-disabled-opacity: 0.6;
+        --gq-profiles-avatar-font-size: var(--gq-font-size-title-2xl);
+      }
       h2[slot="head"] {
         margin: 0;
-        font-size: 22px;
+        font-size: var(--gq-font-size-title-lg);
       }
       .grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-        gap: 10px;
-        margin-bottom: 14px;
+        grid-template-columns: repeat(auto-fit, minmax(var(--gq-profiles-tile-min-width), 1fr));
+        gap: var(--gq-space-md);
+        margin-bottom: var(--gq-space-xl);
       }
       /* Picking a profile is an action, not a navigation (it switches who the
          session plays as), so these stay buttons — dressed here. */
       .profile::part(control) {
         display: flex;
         flex-direction: column;
-        gap: 6px;
-        padding: 16px 10px;
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        background: var(--panel-2);
-        color: var(--text);
-        font-weight: 600;
+        gap: var(--gq-space-xs);
+        padding: var(--gq-profiles-tile-padding);
+        border: var(--gq-border-width) solid var(--gq-profiles-tile-border-color);
+        border-radius: var(--gq-profiles-tile-radius);
+        background: var(--gq-profiles-tile-bg);
+        color: var(--gq-color-text);
+        font-weight: var(--gq-font-weight-semibold);
         transition:
-          transform 0.1s,
-          background 0.15s,
-          border-color 0.15s;
+          transform var(--gq-transition-lift),
+          background var(--gq-transition),
+          border-color var(--gq-transition);
       }
       .profile:not([disabled]):hover::part(control) {
-        background: var(--line);
-        border-color: var(--accent);
-        transform: translateY(-1px);
+        background: var(--gq-profiles-tile-bg-hover);
+        border-color: var(--gq-profiles-tile-border-color-hover);
+        transform: translateY(var(--gq-profiles-tile-lift));
       }
       .profile[disabled]::part(control) {
-        opacity: 0.6;
+        opacity: var(--gq-profiles-tile-disabled-opacity);
       }
       /* The tile being picked is the one thing on this screen still happening: it
          keeps its full colour while the others fade. */
@@ -92,8 +105,8 @@ export class GqProfiles extends LitElement {
         opacity: 1;
       }
       .avatar {
-        font-size: 26px;
-        line-height: 1;
+        font-size: var(--gq-profiles-avatar-font-size);
+        line-height: var(--gq-line-height-flat);
       }
       /* A tile is a column — avatar over name — so the spinner the control draws
          before its label would land above the avatar, three rows deep. It stands in
@@ -103,7 +116,7 @@ export class GqProfiles extends LitElement {
         display: none;
       }
       .profile[loading]::part(spinner) {
-        font-size: 24px;
+        font-size: var(--gq-font-size-title-lg);
       }
       .name {
         overflow-wrap: anywhere;

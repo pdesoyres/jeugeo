@@ -32,27 +32,35 @@ export class GqProviderButtons extends LitElement {
   static override styles = [
     base,
     css`
+      :host {
+        /* Level 3 — the "ou" rule, and the column of provider buttons under it. */
+        --gq-providers-gap: var(--gq-space-sm);
+        --gq-providers-sep-color: var(--gq-color-text-muted);
+        --gq-providers-sep-font-size: var(--gq-font-size-small);
+        --gq-providers-sep-rule-color: var(--gq-color-border);
+        --gq-providers-sep-margin: var(--gq-space-xl) 0 var(--gq-space-lg);
+      }
       .sep {
         display: flex;
         align-items: center;
-        gap: 10px;
-        color: var(--muted);
-        font-size: 12px;
+        gap: var(--gq-space-md);
+        color: var(--gq-providers-sep-color);
+        font-size: var(--gq-providers-sep-font-size);
         text-transform: uppercase;
-        letter-spacing: 1px;
-        margin: 14px 0 12px;
+        letter-spacing: var(--gq-letter-spacing-caption-wide);
+        margin: var(--gq-providers-sep-margin);
       }
       .sep::before,
       .sep::after {
         content: "";
         flex: 1;
-        height: 1px;
-        background: var(--line);
+        height: var(--gq-border-width);
+        background: var(--gq-providers-sep-rule-color);
       }
       .row {
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: var(--gq-providers-gap);
       }
     `,
   ];

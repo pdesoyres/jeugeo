@@ -65,87 +65,116 @@ export class GqCombobox extends LitElement {
     fieldLook,
     css`
       :host {
+        /* Level 3 — the label above, the caret inside the field, and the list
+           that hangs off it. The field itself is dressed by the --gq-field-*
+           block fieldLook puts on this same host. */
+        --gq-combobox-gap: var(--gq-space-2xs);
+        --gq-combobox-label-font-size: var(--gq-font-size-body);
+        --gq-combobox-caret-inset: var(--gq-space-lg);
+        --gq-combobox-caret-color: var(--gq-color-text-muted);
+        --gq-combobox-caret-font-size: var(--gq-font-size-caption);
+
+        --gq-combobox-list-offset: var(--gq-space-2xs);
+        --gq-combobox-list-padding: var(--gq-space-2xs);
+        --gq-combobox-list-max-height: 19rem;
+        --gq-combobox-list-bg: var(--gq-color-surface);
+        --gq-combobox-list-border-color: var(--gq-color-border);
+        --gq-combobox-list-radius: var(--gq-radius-2xl);
+        --gq-combobox-list-shadow: var(--gq-shadow-lg);
+
+        --gq-combobox-option-padding: var(--gq-space-sm) var(--gq-space-md);
+        --gq-combobox-option-radius: var(--gq-radius-lg);
+        --gq-combobox-option-font-size: var(--gq-font-size-body-lg);
+        --gq-combobox-option-bg-active: var(--gq-color-surface-raised);
+        --gq-combobox-option-color-selected: var(--gq-color-accent);
+        --gq-combobox-option-indent: var(--gq-space-4xl);
+        --gq-combobox-section-color: var(--gq-color-text-muted);
+        --gq-combobox-section-font-size: var(--gq-font-size-caption);
+
         display: flex;
         flex-direction: column;
-        gap: 5px;
+        gap: var(--gq-combobox-gap);
         position: relative; /* the list hangs off the field */
         text-align: left;
       }
       label {
-        font-size: 13px;
-        font-weight: 600;
+        font-size: var(--gq-combobox-label-font-size);
+        font-weight: var(--gq-font-weight-semibold);
       }
       .field {
         width: 100%;
-        padding-right: 32px; /* room for the caret */
+        /* Room for the caret: where it sits, plus its own width again. */
+        padding-right: calc(
+          var(--gq-combobox-caret-inset) + var(--gq-combobox-caret-font-size) + var(--gq-space-md)
+        );
         cursor: pointer;
       }
       .field::placeholder {
-        color: var(--text);
+        color: var(--gq-field-color);
         opacity: 1; /* while filtering, the placeholder *is* the current choice */
       }
       .caret {
         position: absolute;
-        right: 12px;
-        bottom: 13px;
-        color: var(--muted);
+        right: var(--gq-combobox-caret-inset);
+        bottom: var(--gq-space-lg);
+        color: var(--gq-combobox-caret-color);
         pointer-events: none;
-        font-size: 11px;
+        font-size: var(--gq-combobox-caret-font-size);
       }
       ul {
         position: absolute;
         top: 100%;
         left: 0;
         right: 0;
-        z-index: 20;
-        margin: 4px 0 0;
-        padding: 5px;
+        z-index: var(--gq-z-dropdown);
+        margin: var(--gq-combobox-list-offset) 0 0;
+        padding: var(--gq-combobox-list-padding);
         list-style: none;
-        max-height: 19rem;
+        max-height: var(--gq-combobox-list-max-height);
         overflow-y: auto;
-        background: var(--panel);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+        background: var(--gq-combobox-list-bg);
+        border: var(--gq-border-width) solid var(--gq-combobox-list-border-color);
+        border-radius: var(--gq-combobox-list-radius);
+        box-shadow: var(--gq-combobox-list-shadow);
       }
       li {
         display: flex;
         align-items: center;
-        gap: 8px;
-        padding: 7px 9px;
-        border-radius: 7px;
-        font-size: 14px;
+        gap: var(--gq-space-sm);
+        padding: var(--gq-combobox-option-padding);
+        border-radius: var(--gq-combobox-option-radius);
+        font-size: var(--gq-combobox-option-font-size);
         cursor: pointer;
       }
       /* A section reads as a heading, but it is an option like any other. */
       li.section {
-        font-size: 11px;
-        font-weight: 700;
+        font-size: var(--gq-combobox-section-font-size);
+        font-weight: var(--gq-font-weight-bold);
         text-transform: uppercase;
-        letter-spacing: 1px;
-        color: var(--muted);
-        margin-top: 4px;
+        letter-spacing: var(--gq-letter-spacing-caption-wide);
+        color: var(--gq-combobox-section-color);
+        margin-top: var(--gq-space-2xs);
       }
       li.section:first-child {
         margin-top: 0;
       }
       li.child {
-        padding-left: 20px;
+        padding-left: var(--gq-combobox-option-indent);
       }
       li.on {
-        background: var(--panel-2);
+        background: var(--gq-combobox-option-bg-active);
       }
       li[aria-selected="true"] {
-        color: var(--accent);
+        color: var(--gq-combobox-option-color-selected);
       }
       li .tick {
         margin-left: auto;
-        font-size: 12px;
+        font-size: var(--gq-font-size-small);
       }
       .empty {
-        padding: 10px;
-        color: var(--muted);
-        font-size: 13px;
+        padding: var(--gq-space-md);
+        color: var(--gq-color-text-muted);
+        font-size: var(--gq-font-size-body);
       }
     `,
   ];

@@ -21,27 +21,42 @@ export class GqSegmented extends LitElement {
     base,
     css`
       :host {
+        /* Level 3. The inner radius is derived rather than given: a segment sits
+           inside the track's padding, so the two corners only stay concentric if
+           one follows the other. */
+        --gq-segmented-bg: var(--gq-color-surface-sunken);
+        --gq-segmented-border-color: var(--gq-color-border);
+        --gq-segmented-radius: var(--gq-radius-2xl);
+        --gq-segmented-padding: var(--gq-space-2xs);
+        --gq-segmented-gap: var(--gq-space-2xs);
+        --gq-segmented-item-width: var(--gq-space-7xl);
+        --gq-segmented-item-height: var(--gq-space-6xl);
+        --gq-segmented-item-radius: calc(var(--gq-segmented-radius) - var(--gq-segmented-padding));
+        --gq-segmented-item-color: var(--gq-color-text);
+        --gq-segmented-item-bg-selected: var(--gq-color-accent);
+        --gq-segmented-item-color-selected: var(--gq-color-text-on-accent);
+
         display: flex;
-        gap: 4px;
-        background: var(--field);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 3px;
+        gap: var(--gq-segmented-gap);
+        background: var(--gq-segmented-bg);
+        border: var(--gq-border-width) solid var(--gq-segmented-border-color);
+        border-radius: var(--gq-segmented-radius);
+        padding: var(--gq-segmented-padding);
       }
       button {
         font: inherit;
         cursor: pointer;
         border: none;
         background: none;
-        color: var(--text);
-        width: 34px;
-        height: 30px;
-        border-radius: 7px;
-        font-weight: 600;
+        color: var(--gq-segmented-item-color);
+        width: var(--gq-segmented-item-width);
+        height: var(--gq-segmented-item-height);
+        border-radius: var(--gq-segmented-item-radius);
+        font-weight: var(--gq-font-weight-semibold);
       }
       button[aria-checked="true"] {
-        background: var(--accent);
-        color: var(--on-accent);
+        background: var(--gq-segmented-item-bg-selected);
+        color: var(--gq-segmented-item-color-selected);
       }
     `,
   ];

@@ -1,26 +1,185 @@
-/* Design tokens — extracted from the GéoQuizz palette (the :root block currently
-   inlined in index.html). This is the target home for the styles as the game is
-   split out of the single HTML file. Not wired in yet. */
-:root {
-  --sea: #0e2e38;
-  --sea-deep: #0a2129;
-  --panel: #0d2832;
-  --panel-2: #16363f;
-  --line: #1f4651;
-  --field: #0a2026;
-  --land: #dcc4a2;
-  --land-hover: #e8d6b6;
-  --land-mute: #5d716d;
-  --stroke: #5b4a36;
-  --accent: #e3a23b;
-  --accent-soft: #f3bf63;
-  --good: #4fa885;
-  --bad: #cc5c44;
-  --warn: #d98a3a;
-  --text: #f3e9d6;
-  --muted: #a2b2ad;
-  --on-accent: #13231f;
+/* ---------------------------------------------------------------------------
+   Level 1 — primitives.
 
-  --serif: "Fraunces", Georgia, serif;
-  --mono: "Spline Sans Mono", ui-monospace, monospace;
+   The raw material, and nothing else: colour ramps, a spacing ladder, a type
+   scale, radii, shadows, durations. A primitive says *what a value is*, never
+   what it is for — `--gq-amber-500` is a colour, not "the accent"; `--gq-space-4`
+   is eight pixels, not "the gap between two rows".
+
+   Nothing outside tokens/semantic.css may name one of these. A component that
+   reaches past level 2 to a ramp entry is a component a theme cannot re-dress,
+   which is the whole point of there being three levels:
+
+     primitives (here)  →  semantic (tokens/semantic.css)  →  component (:host)
+
+   A theme is therefore either a new palette wired into level 2, or — for a mere
+   change of shade — an override of the ramps below.
+   --------------------------------------------------------------------------- */
+:root {
+  /* ---- colour: the charted sea ---------------------------------------- */
+  /* The deep blues everything sits on, darkest first. */
+  --gq-blue-975: #0a2026;
+  --gq-blue-950: #0a2129;
+  --gq-blue-900: #0d2832;
+  --gq-blue-870: #10343d;
+  --gq-blue-850: #0e2e38;
+  --gq-blue-800: #16363f;
+  --gq-blue-780: #1d3f4d;
+  --gq-blue-750: #173b44;
+  --gq-blue-700: #15414c;
+  --gq-blue-650: #1f4651;
+  --gq-blue-600: #2f6f86;
+  --gq-blue-500: #3d8fb0;
+  --gq-blue-300: #7fc7dd;
+
+  /* Blues pulled towards grey: what sits back without reading as another kind
+     of thing (water out of play, rivers out of play, a spent life). */
+  --gq-slate-800: #2f4a47;
+  --gq-slate-700: #274038;
+  --gq-slate-600: #4a626c;
+  --gq-slate-500: #567a86;
+  --gq-slate-450: #5d716d;
+  --gq-slate-400: #6d8794;
+  --gq-slate-300: #a2b2ad;
+
+  /* ---- colour: parchment ---------------------------------------------- */
+  --gq-sand-800: #2a2013;
+  --gq-sand-700: #4a3826;
+  --gq-sand-600: #5b4a36;
+  --gq-sand-500: #b89b73;
+  --gq-sand-300: #dcc4a2;
+  --gq-sand-100: #f3e9d6;
+  --gq-sand-50: #fff4d6;
+
+  /* ---- colour: the four tones ----------------------------------------- */
+  --gq-amber-700: #6b3d0d;
+  --gq-amber-600: #d98a3a;
+  --gq-amber-500: #e3a23b;
+  --gq-amber-400: #f3bf63;
+
+  --gq-green-950: #13231f;
+  --gq-green-800: #275a45;
+  --gq-green-700: #3c7a64;
+  --gq-green-500: #4fa885;
+  --gq-green-300: #9bdcc4;
+
+  --gq-red-800: #7d2f1f;
+  --gq-red-700: #a85540;
+  --gq-red-500: #cc5c44;
+
+  --gq-white: #fff;
+
+  /* What a shadow, a scrim or a graticule is made of. Kept as bare channels so
+     level 2 can pick its own opacity per shadow — `rgb(var(--gq-shadow-rgb) /
+     0.45)` — instead of every depth carrying a colour of its own. */
+  --gq-shadow-rgb: 0 0 0;
+  --gq-scrim-rgb: 7 26 32;
+  --gq-graticule-rgb: 120 170 175;
+
+  /* ---- type ------------------------------------------------------------ */
+  --gq-family-sans: "Spline Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --gq-family-serif: "Fraunces", Georgia, serif;
+  --gq-family-mono: "Spline Sans Mono", ui-monospace, monospace;
+
+  --gq-font-size-1: 11px;
+  --gq-font-size-2: 12px;
+  --gq-font-size-3: 13px;
+  --gq-font-size-4: 14px;
+  --gq-font-size-5: 15px;
+  --gq-font-size-6: 16px;
+  --gq-font-size-7: 18px;
+  --gq-font-size-8: 19px;
+  --gq-font-size-9: 21px;
+  --gq-font-size-10: 23px;
+  --gq-font-size-11: 25px;
+  --gq-font-size-12: 26px;
+  --gq-font-size-13: 36px;
+  --gq-font-size-14: 140px;
+
+  --gq-font-weight-1: 400;
+  --gq-font-weight-2: 600;
+  --gq-font-weight-3: 700;
+  --gq-font-weight-4: 800;
+
+  --gq-line-height-1: 1;
+  --gq-line-height-2: 1.1;
+
+  --gq-letter-spacing-0: -0.5px;
+  --gq-letter-spacing-1: 0.2px;
+  --gq-letter-spacing-2: 0.5px;
+  --gq-letter-spacing-3: 1px;
+  --gq-letter-spacing-4: 1.5px;
+  --gq-letter-spacing-5: 2px;
+
+  /* ---- space ----------------------------------------------------------- */
+  /* One ladder, doubling roughly every four rungs. Every gap, padding and
+     margin in the app lands on one of these. */
+  --gq-space-0: 0;
+  --gq-space-1: 2px;
+  --gq-space-2: 4px;
+  --gq-space-3: 6px;
+  --gq-space-4: 8px;
+  --gq-space-5: 10px;
+  --gq-space-6: 12px;
+  --gq-space-7: 14px;
+  --gq-space-8: 16px;
+  --gq-space-9: 18px;
+  --gq-space-10: 20px;
+  --gq-space-11: 24px;
+  --gq-space-12: 30px;
+  --gq-space-13: 34px;
+  --gq-space-14: 40px;
+  --gq-space-15: 48px;
+
+  /* ---- line & corner --------------------------------------------------- */
+  --gq-border-width-1: 1px;
+  --gq-border-width-2: 2px;
+  --gq-border-width-3: 3px;
+
+  --gq-radius-1: 3px;
+  --gq-radius-2: 4px;
+  --gq-radius-3: 5px;
+  --gq-radius-4: 7px;
+  --gq-radius-5: 8px;
+  --gq-radius-6: 10px;
+  --gq-radius-7: 12px;
+  --gq-radius-8: 14px;
+  /* Bigger than anything it is applied to: a stadium, whatever the height. */
+  --gq-radius-pill: 999px;
+  --gq-radius-circle: 50%;
+
+  /* ---- depth ----------------------------------------------------------- */
+  --gq-shadow-1: 0 3px 12px rgb(var(--gq-shadow-rgb) / 0.5);
+  --gq-shadow-2: 0 12px 34px rgb(var(--gq-shadow-rgb) / 0.45);
+  --gq-shadow-3: 0 18px 40px rgb(var(--gq-shadow-rgb) / 0.5);
+  --gq-shadow-4: 0 24px 60px rgb(var(--gq-shadow-rgb) / 0.55);
+  --gq-shadow-text-1: 0 6px 30px rgb(var(--gq-shadow-rgb) / 0.6);
+
+  /* ---- time ------------------------------------------------------------ */
+  --gq-duration-1: 0.1s;
+  --gq-duration-2: 0.12s;
+  --gq-duration-3: 0.15s;
+  --gq-duration-4: 0.18s;
+  --gq-duration-5: 0.4s;
+  --gq-duration-6: 0.5s;
+  --gq-duration-7: 0.65s;
+  --gq-duration-8: 0.85s;
+  --gq-duration-9: 1.1s;
+  --gq-duration-10: 1.3s;
+  --gq-duration-11: 1.6s;
+
+  --gq-easing-1: ease;
+  --gq-easing-2: ease-out;
+  --gq-easing-3: linear;
+
+  /* ---- stacking -------------------------------------------------------- */
+  /* The whole app's z-order in one place: read top to bottom, that is what sits
+     over what. */
+  --gq-layer-1: 5;
+  --gq-layer-2: 9;
+  --gq-layer-3: 10;
+  --gq-layer-4: 20;
+  --gq-layer-5: 30;
+  --gq-layer-6: 60;
+  --gq-layer-7: 100;
 }

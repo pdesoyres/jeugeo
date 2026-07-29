@@ -29,28 +29,43 @@ export class GqTabs extends LitElement {
     base,
     css`
       :host {
+        /* Level 3 — the strip, and the underline that marks the open tab. */
+        --gq-tabs-gap: var(--gq-space-3xs);
+        --gq-tabs-rule-color: var(--gq-color-border);
+        --gq-tabs-margin-bottom: var(--gq-space-3xl);
+        --gq-tabs-tab-padding: var(--gq-space-md) var(--gq-space-lg);
+        --gq-tabs-tab-font-size: var(--gq-font-size-body-lg);
+        --gq-tabs-tab-color: var(--gq-color-text-muted);
+        --gq-tabs-tab-color-hover: var(--gq-color-text);
+        --gq-tabs-tab-color-current: var(--gq-color-text);
+        --gq-tabs-underline-width: var(--gq-border-width-emphasis);
+        --gq-tabs-underline-color: var(--gq-color-accent);
+
         display: flex;
-        gap: 2px;
-        border-bottom: 1px solid var(--line);
-        margin: 0 0 18px;
+        gap: var(--gq-tabs-gap);
+        border-bottom: var(--gq-border-width) solid var(--gq-tabs-rule-color);
+        margin: 0 0 var(--gq-tabs-margin-bottom);
       }
       gq-button::part(control) {
-        font-size: 14px;
-        font-weight: 600;
-        color: var(--muted);
-        padding: 9px 12px;
-        margin-bottom: -1px; /* the underline sits on the strip's own border */
-        border-bottom: 2px solid transparent;
+        font-size: var(--gq-tabs-tab-font-size);
+        font-weight: var(--gq-font-weight-semibold);
+        color: var(--gq-tabs-tab-color);
+        padding: var(--gq-tabs-tab-padding);
+        /* The underline sits *on* the strip's own border, so the tab has to be
+           pulled up by exactly that border's width — hence the calc rather than
+           a -1px that a thicker rule would silently leave behind. */
+        margin-bottom: calc(var(--gq-border-width) * -1);
+        border-bottom: var(--gq-tabs-underline-width) solid transparent;
         transition:
-          color 0.15s,
-          border-color 0.15s;
+          color var(--gq-transition),
+          border-color var(--gq-transition);
       }
       gq-button:hover::part(control) {
-        color: var(--text);
+        color: var(--gq-tabs-tab-color-hover);
       }
       gq-button[current]::part(control) {
-        color: var(--text);
-        border-bottom-color: var(--accent);
+        color: var(--gq-tabs-tab-color-current);
+        border-bottom-color: var(--gq-tabs-underline-color);
       }
     `,
   ];

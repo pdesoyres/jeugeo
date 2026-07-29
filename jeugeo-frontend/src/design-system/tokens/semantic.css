@@ -1,0 +1,252 @@
+/* ---------------------------------------------------------------------------
+   Level 2 — semantic tokens.
+
+   What the primitives are *for*. Every one of these names a role the app plays
+   — a surface, a border, the accent, the space between two rows — and resolves
+   to a level-1 primitive and never to a literal value. This is the layer a
+   theme is written against: re-point the forty-odd colours below at another
+   palette and the whole app follows, components included, because no component
+   names a ramp entry directly.
+
+     primitives (tokens/primitives.css)  →  semantic (here)  →  component (:host)
+
+   Level 3 lives on each component's `:host`, where it restates the handful of
+   tokens that component wants nameable from outside (`--gq-button-primary-bg`,
+   `--gq-card-padding`, …), defaulted from this file. So there are three ways to
+   re-dress the app, from broadest to narrowest: change a ramp, change a role,
+   change one component.
+
+   Custom properties inherit through a shadow boundary, which is what lets both
+   files stay plain global stylesheets while every component reads them.
+   --------------------------------------------------------------------------- */
+:root {
+  /* ---- surfaces -------------------------------------------------------- */
+  /* The backdrop the whole app floats on, and the glow lighting its corner. */
+  --gq-color-canvas: var(--gq-blue-850);
+  --gq-color-canvas-glow: var(--gq-blue-700);
+  /* Deeper than the canvas: what an inset panel or a tooltip is cut out of. */
+  --gq-color-canvas-deep: var(--gq-blue-950);
+  /* A page or a card: the box a screen is drawn in. */
+  --gq-color-surface: var(--gq-blue-900);
+  /* Raised off it: a row, a chip, a tile, the header menu. */
+  --gq-color-surface-raised: var(--gq-blue-800);
+  /* Sunken into it: what one types in. */
+  --gq-color-surface-sunken: var(--gq-blue-975);
+  /* The header, and the toolbar over the map: translucent, so the sea shows. */
+  --gq-color-surface-header: rgb(var(--gq-scrim-rgb) / 0.72);
+  --gq-color-surface-floating: rgb(var(--gq-scrim-rgb) / 0.9);
+  /* Selected, in a list of rows one of which is the reader's own. */
+  --gq-color-surface-selected: var(--gq-blue-750);
+  /* The card drawn over the map, lit from the top: two stops, both let the sea
+     through a little. */
+  --gq-color-surface-cartouche-top: color-mix(in srgb, var(--gq-blue-870) 95%, transparent);
+  --gq-color-surface-cartouche-bottom: color-mix(in srgb, var(--gq-blue-950) 95%, transparent);
+
+  /* What is dimmed behind a screen, and behind the start gate. */
+  --gq-color-overlay: rgb(var(--gq-scrim-rgb) / 0.84);
+  --gq-color-scrim: rgb(var(--gq-scrim-rgb) / 0.5);
+  /* The lat/long graticule ruled over the canvas. */
+  --gq-color-graticule: rgb(var(--gq-graticule-rgb) / 0.05);
+
+  /* ---- lines ----------------------------------------------------------- */
+  --gq-color-border: var(--gq-blue-650);
+  --gq-color-border-subtle: transparent;
+
+  /* ---- text ------------------------------------------------------------ */
+  --gq-color-text: var(--gq-sand-100);
+  --gq-color-text-muted: var(--gq-slate-300);
+  /* On top of the accent — the one place the text goes dark. */
+  --gq-color-text-on-accent: var(--gq-green-950);
+
+  /* ---- tones ----------------------------------------------------------- */
+  --gq-color-accent: var(--gq-amber-500);
+  --gq-color-accent-hover: var(--gq-amber-400);
+  --gq-color-success: var(--gq-green-500);
+  --gq-color-danger: var(--gq-red-500);
+  --gq-color-warning: var(--gq-amber-600);
+
+  /* A tone laid over what is behind it rather than replacing it: the wash on a
+     hovered destructive action, the tint on the reader's own leaderboard row.
+     Mixed from the tone itself, so a change of palette carries. */
+  --gq-color-accent-wash: color-mix(in srgb, var(--gq-color-accent) 20%, transparent);
+  --gq-color-accent-halo: color-mix(in srgb, var(--gq-color-accent) 45%, transparent);
+  --gq-color-accent-edge: color-mix(in srgb, var(--gq-color-accent) 25%, transparent);
+  --gq-color-danger-wash: color-mix(in srgb, var(--gq-color-danger) 18%, transparent);
+  /* What a tone throws around itself when it flashes — the card border pulsing
+     green or red at the end of a turn. */
+  --gq-color-success-glow: color-mix(in srgb, var(--gq-color-success) 60%, transparent);
+  --gq-color-danger-glow: color-mix(in srgb, var(--gq-color-danger) 60%, transparent);
+  --gq-color-accent-glow: color-mix(in srgb, var(--gq-color-accent) 60%, transparent);
+  --gq-color-accent-ring: color-mix(in srgb, var(--gq-color-accent) 16%, transparent);
+  --gq-color-accent-ring-hover: color-mix(in srgb, var(--gq-color-accent) 22%, transparent);
+  --gq-color-accent-locator: color-mix(in srgb, var(--gq-color-accent) 12%, transparent);
+
+  /* ---- the map --------------------------------------------------------- */
+  /* Land: what is played on in most modes, and what is navigated by in the
+     others. */
+  --gq-color-land: var(--gq-sand-300);
+  --gq-color-land-muted: var(--gq-slate-450);
+  --gq-color-land-stroke: var(--gq-sand-600);
+  --gq-color-land-stroke-light: var(--gq-sand-500);
+  --gq-color-land-stroke-mute: var(--gq-slate-700);
+  --gq-color-region-border: var(--gq-sand-700);
+
+  /* Water, in the modes where the water is the answer. */
+  --gq-color-water-play: var(--gq-blue-600);
+  --gq-color-water-idle: var(--gq-slate-600);
+  --gq-color-water-rim: var(--gq-blue-300);
+  --gq-color-water-rim-idle: var(--gq-slate-500);
+  --gq-color-water-hatch: var(--gq-blue-780);
+
+  /* Rivers, in the modes where a line is the answer. */
+  --gq-color-river-play: var(--gq-blue-500);
+  --gq-color-river-idle: var(--gq-slate-400);
+
+  /* What a zone has become: kept from an earlier turn, or flashing right now. */
+  --gq-color-zone-solved: var(--gq-green-700);
+  --gq-color-zone-missed: var(--gq-red-700);
+  --gq-color-zone-correct-flash: var(--gq-green-300);
+  --gq-color-zone-reveal-flash: var(--gq-sand-50);
+
+  /* A try already spent, in the row of lives on the question card. */
+  --gq-color-life-spent: var(--gq-slate-800);
+
+  /* Names drawn on the map: dark ink with a parchment halo behind it. */
+  --gq-color-label-ink: var(--gq-sand-800);
+  --gq-color-label-ink-good: var(--gq-green-800);
+  --gq-color-label-ink-bad: var(--gq-red-800);
+  --gq-color-label-ink-capital: var(--gq-amber-700);
+  --gq-color-label-halo: var(--gq-sand-100);
+  --gq-color-pin-halo: var(--gq-sand-50);
+
+  /* ---- type ------------------------------------------------------------ */
+  /* The body face, the one that carries titles, and the one that carries
+     figures — a score has to line up column-wise. */
+  --gq-font-body: var(--gq-family-sans);
+  --gq-font-display: var(--gq-family-serif);
+  --gq-font-numeric: var(--gq-family-mono);
+
+  /* Sizes by the part they play, from the smallest caption to the countdown. */
+  --gq-font-size-caption: var(--gq-font-size-1);
+  --gq-font-size-small: var(--gq-font-size-2);
+  --gq-font-size-body: var(--gq-font-size-3);
+  --gq-font-size-body-lg: var(--gq-font-size-4);
+  --gq-font-size-lead: var(--gq-font-size-5);
+  --gq-font-size-control: var(--gq-font-size-6);
+  --gq-font-size-title-xs: var(--gq-font-size-7);
+  --gq-font-size-title-sm: var(--gq-font-size-8);
+  --gq-font-size-title-md: var(--gq-font-size-9);
+  --gq-font-size-title-lg: var(--gq-font-size-10);
+  --gq-font-size-title-xl: var(--gq-font-size-11);
+  --gq-font-size-title-2xl: var(--gq-font-size-12);
+  --gq-font-size-display: var(--gq-font-size-13);
+  --gq-font-size-countdown: var(--gq-font-size-14);
+
+  --gq-font-weight-normal: var(--gq-font-weight-1);
+  --gq-font-weight-semibold: var(--gq-font-weight-2);
+  --gq-font-weight-bold: var(--gq-font-weight-3);
+  --gq-font-weight-extrabold: var(--gq-font-weight-4);
+
+  --gq-line-height-flat: var(--gq-line-height-1);
+  --gq-line-height-tight: var(--gq-line-height-2);
+
+  /* Uppercase captions need letters spaced apart to stay readable; a large
+     serif title needs them pulled together. */
+  --gq-letter-spacing-tight: var(--gq-letter-spacing-0);
+  --gq-letter-spacing-title: var(--gq-letter-spacing-1);
+  --gq-letter-spacing-caption: var(--gq-letter-spacing-2);
+  --gq-letter-spacing-caption-wide: var(--gq-letter-spacing-3);
+  --gq-letter-spacing-caption-wider: var(--gq-letter-spacing-4);
+  --gq-letter-spacing-caption-widest: var(--gq-letter-spacing-5);
+
+  /* ---- space ----------------------------------------------------------- */
+  /* The app's rhythm, as a scale rather than a ladder: this is what a "roomier"
+     theme widens, and every gap and padding below is drawn from it. */
+  --gq-space-none: var(--gq-space-0);
+  --gq-space-3xs: var(--gq-space-1);
+  --gq-space-2xs: var(--gq-space-2);
+  --gq-space-xs: var(--gq-space-3);
+  --gq-space-sm: var(--gq-space-4);
+  --gq-space-md: var(--gq-space-5);
+  --gq-space-lg: var(--gq-space-6);
+  --gq-space-xl: var(--gq-space-7);
+  --gq-space-2xl: var(--gq-space-8);
+  --gq-space-3xl: var(--gq-space-9);
+  --gq-space-4xl: var(--gq-space-10);
+  --gq-space-5xl: var(--gq-space-11);
+  --gq-space-6xl: var(--gq-space-12);
+  --gq-space-7xl: var(--gq-space-13);
+  --gq-space-8xl: var(--gq-space-14);
+  --gq-space-9xl: var(--gq-space-15);
+
+  /* The four insides that recur, named so that widening a control does not mean
+     hunting for `12px 14px` in nine files. */
+  --gq-pad-control: var(--gq-space-lg) var(--gq-space-xl);
+  --gq-pad-field: var(--gq-space-lg) var(--gq-space-lg);
+  --gq-pad-row: var(--gq-space-lg) var(--gq-space-xl);
+  --gq-pad-card: var(--gq-space-6xl) var(--gq-space-7xl);
+
+  /* ---- lines & corners ------------------------------------------------- */
+  --gq-border-width: var(--gq-border-width-1);
+  --gq-border-width-emphasis: var(--gq-border-width-2);
+  /* A rule drawn as a shadow ring rather than a border — the cartouche's double
+     edge, which has to sit outside the box without taking room. */
+  --gq-border-width-rule: var(--gq-border-width-3);
+
+  --gq-radius-xs: var(--gq-radius-1);
+  --gq-radius-sm: var(--gq-radius-2);
+  --gq-radius-md: var(--gq-radius-3);
+  --gq-radius-lg: var(--gq-radius-4);
+  --gq-radius-xl: var(--gq-radius-5);
+  --gq-radius-2xl: var(--gq-radius-6);
+  --gq-radius-3xl: var(--gq-radius-7);
+  --gq-radius-4xl: var(--gq-radius-8);
+  --gq-radius-full: var(--gq-radius-pill);
+  --gq-radius-round: var(--gq-radius-circle);
+
+  /* ---- depth ----------------------------------------------------------- */
+  /* How far off the page a thing sits: an inline image, a toast, a dropdown, a
+     card. */
+  --gq-shadow-sm: var(--gq-shadow-1);
+  --gq-shadow-md: var(--gq-shadow-2);
+  --gq-shadow-lg: var(--gq-shadow-3);
+  --gq-shadow-xl: var(--gq-shadow-4);
+  --gq-shadow-text: var(--gq-shadow-text-1);
+
+  /* ---- motion ---------------------------------------------------------- */
+  --gq-transition-fast: var(--gq-duration-2);
+  --gq-transition: var(--gq-duration-3);
+  --gq-transition-lift: var(--gq-duration-1);
+  --gq-easing: var(--gq-easing-1);
+  --gq-easing-out: var(--gq-easing-2);
+  --gq-easing-linear: var(--gq-easing-3);
+
+  /* A transition is a value catching up; an animation is something being said.
+     These name the second kind — each one is a gesture the app makes, which is
+     why they are roles and not a "long / longer / longest" ladder. */
+  --gq-duration-enter: var(--gq-duration-4);
+  --gq-duration-shake: var(--gq-duration-5);
+  --gq-duration-pop: var(--gq-duration-6);
+  --gq-duration-spin: var(--gq-duration-7);
+  --gq-duration-spin-stepped: var(--gq-duration-11);
+  --gq-duration-pulse: var(--gq-duration-8);
+  --gq-duration-pulse-long: var(--gq-duration-10);
+  --gq-duration-reveal: var(--gq-duration-9);
+
+  /* ---- focus ----------------------------------------------------------- */
+  /* Stated once here because both the global reset and every shadow root have
+     to draw the same ring — see design-system/styles/base.ts. */
+  --gq-focus-ring-width: var(--gq-border-width-2);
+  --gq-focus-ring-offset: var(--gq-border-width-2);
+  --gq-focus-ring-color: var(--gq-color-accent);
+  --gq-focus-ring-radius: var(--gq-radius-xs);
+
+  /* ---- stacking -------------------------------------------------------- */
+  --gq-z-tooltip: var(--gq-layer-1);
+  --gq-z-gate: var(--gq-layer-2);
+  --gq-z-overlay: var(--gq-layer-3);
+  --gq-z-dropdown: var(--gq-layer-4);
+  --gq-z-menu: var(--gq-layer-5);
+  --gq-z-celebration: var(--gq-layer-6);
+  --gq-z-toast: var(--gq-layer-7);
+}

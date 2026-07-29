@@ -30,55 +30,68 @@ export class GqMenu extends LitElement {
          sequence, and a sequence is read down a column. It is the modes *inside* a
          card that spread sideways (see .modes) — stacking those too would turn the
          menu into a ribbon of 33 tiles. */
+      /* Level 3 — one card per group of modes. The tiles inside are
+         <gq-button variant="tile">, dressed by the design system. */
+      :host {
+        --gq-menu-group-gap: var(--gq-space-xl);
+        --gq-menu-group-padding: var(--gq-space-2xl) var(--gq-space-3xl) var(--gq-space-3xl);
+        --gq-menu-group-bg: var(--gq-color-surface-raised);
+        --gq-menu-group-border-color: var(--gq-color-border);
+        --gq-menu-group-radius: var(--gq-radius-4xl);
+        --gq-menu-group-title-font: var(--gq-font-display);
+        --gq-menu-group-title-font-size: var(--gq-font-size-title-sm);
+        --gq-menu-mode-min-width: 9.5rem;
+        --gq-menu-mode-gap: var(--gq-space-sm);
+      }
       .groups {
         display: grid;
-        gap: 14px;
+        gap: var(--gq-menu-group-gap);
       }
       .grp {
         margin: 0;
-        padding: 16px 18px 18px;
-        background: var(--panel-2);
-        border: 1px solid var(--line);
-        border-radius: 14px;
+        padding: var(--gq-menu-group-padding);
+        background: var(--gq-menu-group-bg);
+        border: var(--gq-border-width) solid var(--gq-menu-group-border-color);
+        border-radius: var(--gq-menu-group-radius);
       }
       .grp h3 {
         display: flex;
         align-items: baseline;
-        gap: 8px;
-        font-family: var(--serif);
-        font-size: 19px;
-        font-weight: 600;
+        gap: var(--gq-space-sm);
+        font-family: var(--gq-menu-group-title-font);
+        font-size: var(--gq-menu-group-title-font-size);
+        font-weight: var(--gq-font-weight-semibold);
         margin: 0;
       }
       .grp .ico {
-        font-size: 17px;
+        font-size: var(--gq-font-size-title-xs);
       }
       /* The heading is the way into the group's own page; it still has to read as
          a heading, so it takes the look rather than <gq-link>'s. */
       .grp h3 gq-link::part(control) {
         font: inherit;
-        color: var(--text);
+        color: var(--gq-color-text);
         padding: 0;
       }
       .grp h3 gq-link:hover::part(control) {
-        color: var(--accent);
+        color: var(--gq-color-accent);
       }
       .hint {
-        color: var(--muted);
-        font-size: 12px;
-        margin: 4px 0 12px;
+        color: var(--gq-color-text-muted);
+        font-size: var(--gq-font-size-small);
+        margin: var(--gq-space-2xs) 0 var(--gq-space-lg);
       }
       /* Fit as many ~9.5rem columns as the card allows, wrapping down on a narrow
          one. Within a card the modes are siblings, not a sequence, so filling the
          width costs nothing. */
       .modes {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-        gap: 8px;
+        grid-template-columns: repeat(auto-fit, minmax(var(--gq-menu-mode-min-width), 1fr));
+        gap: var(--gq-menu-mode-gap);
       }
       /* Back out of a single group, above its card. */
       .back {
-        margin-bottom: 12px;
+        margin-bottom: var(--gq-space-lg);
       }
     `,
   ];

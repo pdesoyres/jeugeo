@@ -72,6 +72,11 @@ export class GqApp extends LitElement {
     css`
       /* The app is the page: a full-height column, header then map. */
       :host {
+        /* Level 3 — what dims the map while a screen is open. */
+        --gq-app-overlay-bg: var(--gq-color-overlay);
+        --gq-app-overlay-blur: 4px;
+        --gq-app-placeholder-color: var(--gq-color-text-muted);
+
         display: flex;
         flex-direction: column;
         flex: 1;
@@ -91,9 +96,9 @@ export class GqApp extends LitElement {
         /* Left over from when these screens opened on top of the map: the map is
            now hidden while one shows, so this only deepens the page's own
            backdrop. */
-        background: rgba(7, 26, 32, 0.84);
-        backdrop-filter: blur(4px);
-        z-index: 10;
+        background: var(--gq-app-overlay-bg);
+        backdrop-filter: blur(var(--gq-app-overlay-blur));
+        z-index: var(--gq-z-overlay);
         /* Scroll when a page (e.g. the full mode menu) is taller than the space
            available. The HUD top bar lives outside <main>, so it stays fixed.
            (No padding: the full-page screens position with inset:0 against this
@@ -115,7 +120,7 @@ export class GqApp extends LitElement {
         display: flex;
         align-items: center;
         justify-content: center;
-        color: var(--muted);
+        color: var(--gq-app-placeholder-color);
       }
     `,
   ];

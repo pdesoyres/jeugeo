@@ -22,27 +22,37 @@ export class GqPage extends LitElement {
     base,
     css`
       :host {
+        /* Level 3 — the long screens' own column and heading. */
+        --gq-page-bg: var(--gq-color-surface);
+        --gq-page-width: min(860px, 94vw);
+        --gq-page-padding: var(--gq-space-5xl) var(--gq-space-5xl) var(--gq-space-9xl);
+        --gq-page-title-font: var(--gq-font-display);
+        --gq-page-title-font-size: var(--gq-font-size-title-2xl);
+        --gq-page-sub-color: var(--gq-color-text-muted);
+        --gq-page-sub-font-size: var(--gq-font-size-body);
+        --gq-page-sub-margin-bottom: var(--gq-space-2xl);
+
         position: absolute;
         inset: 0;
-        background: var(--panel);
+        background: var(--gq-page-bg);
         overflow-y: auto;
         text-align: left;
       }
       .inner {
-        width: min(860px, 94vw);
+        width: var(--gq-page-width);
         margin: 0 auto;
-        padding: 24px 24px 48px;
+        padding: var(--gq-page-padding);
       }
       h2 {
-        font-family: var(--serif);
-        font-weight: 600;
-        font-size: 26px;
-        margin: 0 0 4px;
+        font-family: var(--gq-page-title-font);
+        font-weight: var(--gq-font-weight-semibold);
+        font-size: var(--gq-page-title-font-size);
+        margin: 0 0 var(--gq-space-2xs);
       }
       .sub {
-        color: var(--muted);
-        font-size: 13px;
-        margin: 0 0 16px;
+        color: var(--gq-page-sub-color);
+        font-size: var(--gq-page-sub-font-size);
+        margin: 0 0 var(--gq-page-sub-margin-bottom);
       }
     `,
   ];
