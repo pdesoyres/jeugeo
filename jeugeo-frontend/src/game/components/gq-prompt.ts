@@ -44,11 +44,19 @@ export class GqPrompt extends GqElement {
           var(--gq-color-pin-halo) 50%,
           transparent
         );
-        --gq-prompt-life-size: var(--gq-mark-size);
+        /* How many tries are left is consulted mid-round, under a clock, so the
+           lives are counted rather than merely noticed: full-size marks, and the
+           two states told apart by depth as well as by colour — a try still in
+           hand is a disc of paper standing off the card, a spent one is the hole
+           it was punched out of. Colour alone would leave the row unreadable to
+           anyone who can't separate saffron from grey. */
+        --gq-prompt-lives-gap: var(--gq-space-sm);
+        --gq-prompt-life-size: var(--gq-mark-size-lg);
         --gq-prompt-life-radius: var(--gq-radius-round);
         --gq-prompt-life-color: var(--gq-color-accent);
+        --gq-prompt-life-shadow: var(--gq-shadow-bevel);
         --gq-prompt-life-color-spent: var(--gq-color-life-spent);
-        --gq-prompt-life-glow: 0 0 var(--gq-space-sm) var(--gq-color-accent-glow);
+        --gq-prompt-life-shadow-spent: var(--gq-shadow-well);
         --gq-prompt-feedback-min-height: var(--gq-space-3xl);
         --gq-prompt-pulse-rule: calc(var(--gq-cartouche-rule) + var(--gq-border-width-emphasis));
         --gq-prompt-pulse-spread: var(--gq-space-5xl);
@@ -78,7 +86,7 @@ export class GqPrompt extends GqElement {
       .lives {
         margin-top: var(--gq-space-md);
         display: flex;
-        gap: var(--gq-space-xs);
+        gap: var(--gq-prompt-lives-gap);
         justify-content: center;
       }
       .life {
@@ -86,11 +94,11 @@ export class GqPrompt extends GqElement {
         height: var(--gq-prompt-life-size);
         border-radius: var(--gq-prompt-life-radius);
         background: var(--gq-prompt-life-color);
-        box-shadow: var(--gq-prompt-life-glow);
+        box-shadow: var(--gq-prompt-life-shadow);
       }
       .life.lost {
         background: var(--gq-prompt-life-color-spent);
-        box-shadow: none;
+        box-shadow: var(--gq-prompt-life-shadow-spent);
       }
       .feedback {
         min-height: var(--gq-prompt-feedback-min-height);
@@ -158,7 +166,11 @@ export class GqPrompt extends GqElement {
         ? html`<img class="flag" src=${this.flagUrl} alt="Drapeau à trouver" />`
         : html`<div class="country-name">${this.target}</div>`}
       ${this.maxLives > 0
-        ? html`<div class="lives">
+        ? html`<div
+            class="lives"
+            role="img"
+            aria-label="${this.lives} essai${this.lives > 1 ? "s" : ""} sur ${this.maxLives}"
+          >
             ${Array.from(
               { length: this.maxLives },
               (_v, i) => html`<div class="life ${i < this.lives ? "" : "lost"}"></div>`,

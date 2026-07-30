@@ -381,9 +381,12 @@
   --gq-measure-page: var(--gq-measure-4);
   --gq-tap-target: var(--gq-touch-1);
   /* The diameter of a mark the eye *counts* — one of the three lives on the
-     question card. It happens to be the same ten pixels as a gap, and it is not
-     a gap: widening the app's gutters must not fatten the lives. */
-  --gq-mark-size: var(--gq-space-5);
+     question card. Two sizes, because how many tries are left is read at a
+     glance in the middle of a timed round: `-lg` is what the question card uses,
+     and the smaller one is there for a mark that is merely present rather than
+     being consulted. */
+  --gq-mark-size: var(--gq-mark-1);
+  --gq-mark-size-lg: var(--gq-mark-3);
 
   /* ---- where the layout turns -------------------------------------------
      Declarative, and *not operative*: `@media (max-width: var(--gq-breakpoint-

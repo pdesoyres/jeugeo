@@ -171,6 +171,15 @@
   --gq-icon-scale-2: 1.15em;
   --gq-icon-scale-3: 1.35em;
   --gq-icon-scale-4: 1.8em;
+  /* The diameter of a mark the eye *counts* — a life on the question card. A
+     ladder of its own rather than a rung of the spacing one: a mark is an object,
+     a gap is the air around one. They land on the same ten pixels today by
+     coincidence, and a theme that widens its gutters must not fatten what the
+     player is counting. */
+  --gq-mark-1: 10px;
+  --gq-mark-2: 14px;
+  --gq-mark-3: 18px;
+
   /* How far a glyph-sized box has to drop to sit on the baseline of round text. */
   --gq-baseline-nudge-1: -0.16em;
   /* And how much air goes between such a box and the words next to it. Ratios
