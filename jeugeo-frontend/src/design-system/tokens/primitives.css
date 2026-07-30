@@ -100,36 +100,69 @@
   --gq-family-sans: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --gq-family-mono: Sono, ui-monospace, monospace;
 
+  /* Two faces, two ladders. What *reads* — Nunito, the body — is measured here;
+     what *speaks* — Fredoka, the display — is measured just below. They fall on
+     the same rungs today because these two faces happen to measure alike, and
+     they are named apart anyway: a display face that draws half again as wide
+     per em has to be rescaled without dragging the paragraph text with it, and
+     one shared ladder is precisely what makes that impossible. */
   --gq-font-size-1: 12px;
   --gq-font-size-2: 13px;
   --gq-font-size-3: 14px;
   --gq-font-size-4: 15px;
   --gq-font-size-5: 16px;
   --gq-font-size-6: 17px;
-  --gq-font-size-7: 19px;
-  --gq-font-size-8: 21px;
-  --gq-font-size-9: 23px;
-  --gq-font-size-10: 26px;
-  --gq-font-size-11: 29px;
-  --gq-font-size-12: 33px;
-  --gq-font-size-13: 46px;
-  --gq-font-size-14: 150px;
 
+  --gq-font-size-display-1: 19px;
+  --gq-font-size-display-2: 21px;
+  --gq-font-size-display-3: 23px;
+  --gq-font-size-display-4: 26px;
+  --gq-font-size-display-5: 29px;
+  --gq-font-size-display-6: 33px;
+  --gq-font-size-display-7: 46px;
+  --gq-font-size-display-8: 150px;
+
+  /* Nothing under 400 was expressible, which rules out every direction whose
+     body copy is set light. */
+  --gq-font-weight-0: 300;
   --gq-font-weight-1: 400;
   --gq-font-weight-2: 600;
   --gq-font-weight-3: 700;
   --gq-font-weight-4: 800;
 
+  /* A variable face has axes beside its weight, and there was no case for them:
+     an optical size, a width. Written as whole `font-variation-settings` values
+     so a face with axes of its own can be named here and nowhere else. */
+  --gq-font-variation-0: normal;
+  --gq-font-variation-1: "opsz" 14;
+  --gq-font-variation-2: "opsz" 48;
+  --gq-font-variation-3: "opsz" 96;
+  --gq-font-stretch-1: 87.5%;
+  --gq-font-stretch-2: 100%;
+  --gq-font-stretch-3: 112.5%;
+
   --gq-line-height-1: 1;
   --gq-line-height-2: 1.15;
   --gq-line-height-3: 1.5;
 
+  /* -1.2px is what a 150px figure needs and -0.4px never gave it: tracking is
+     an optical correction, so its ladder has to reach as far as the size one. */
+  --gq-letter-spacing-00: -1.2px;
   --gq-letter-spacing-0: -0.4px;
   --gq-letter-spacing-1: 0;
   --gq-letter-spacing-2: 0.4px;
   --gq-letter-spacing-3: 0.8px;
   --gq-letter-spacing-4: 1.2px;
   --gq-letter-spacing-5: 1.8px;
+
+  /* Case is a design decision, and it was written into six components as a
+     literal `text-transform`. A direction set in lower case has no other way of
+     saying so — and no way of saying it for headings without also writing
+     "amérique du nord" on the map. */
+  --gq-case-1: none;
+  --gq-case-2: uppercase;
+  --gq-case-3: lowercase;
+  --gq-case-4: capitalize;
 
   /* Sizes an icon takes relative to the line it sits on. They are ratios, not
      lengths, which is exactly what makes them primitives: an icon follows the

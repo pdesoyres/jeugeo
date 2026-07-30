@@ -219,40 +219,70 @@
   --gq-font-body: var(--gq-family-sans);
   --gq-font-display: var(--gq-family-display);
   --gq-font-numeric: var(--gq-family-mono);
+  /* The fourth job a face is asked for, which `--gq-font-numeric` was standing
+     in for: a spaced small capital over a readout, "SCORE" under the figure. A
+     tabular column and a caption are not the same request, and a direction that
+     answers them with two different faces had nowhere to say so. */
+  --gq-font-label: var(--gq-family-sans);
 
-  /* Sizes by the part they play, from the smallest caption to the countdown. */
+  /* Sizes by the part they play, from the smallest caption to the countdown.
+     Everything from `-title-xs` up is drawn in the display face and is measured
+     on the display ladder; everything below it reads, and is measured on the
+     reading one. `-control` is the seam: it is a button's label, set in the
+     display face at a size the body ladder decides. */
   --gq-font-size-caption: var(--gq-font-size-1);
   --gq-font-size-small: var(--gq-font-size-2);
   --gq-font-size-body: var(--gq-font-size-3);
   --gq-font-size-body-lg: var(--gq-font-size-4);
   --gq-font-size-lead: var(--gq-font-size-5);
   --gq-font-size-control: var(--gq-font-size-6);
-  --gq-font-size-title-xs: var(--gq-font-size-7);
-  --gq-font-size-title-sm: var(--gq-font-size-8);
-  --gq-font-size-title-md: var(--gq-font-size-9);
-  --gq-font-size-title-lg: var(--gq-font-size-10);
-  --gq-font-size-title-xl: var(--gq-font-size-11);
-  --gq-font-size-title-2xl: var(--gq-font-size-12);
-  --gq-font-size-display: var(--gq-font-size-13);
-  --gq-font-size-countdown: var(--gq-font-size-14);
+  --gq-font-size-title-xs: var(--gq-font-size-display-1);
+  --gq-font-size-title-sm: var(--gq-font-size-display-2);
+  --gq-font-size-title-md: var(--gq-font-size-display-3);
+  --gq-font-size-title-lg: var(--gq-font-size-display-4);
+  --gq-font-size-title-xl: var(--gq-font-size-display-5);
+  --gq-font-size-title-2xl: var(--gq-font-size-display-6);
+  --gq-font-size-display: var(--gq-font-size-display-7);
+  --gq-font-size-countdown: var(--gq-font-size-display-8);
 
+  --gq-font-weight-light: var(--gq-font-weight-0);
   --gq-font-weight-normal: var(--gq-font-weight-1);
   --gq-font-weight-semibold: var(--gq-font-weight-2);
   --gq-font-weight-bold: var(--gq-font-weight-3);
   --gq-font-weight-extrabold: var(--gq-font-weight-4);
+
+  /* Neither face here has an axis, so both roles sit at `normal`: the names
+     exist because a face that does have one is a face this level has to be able
+     to describe without a component writing `"opsz" 96` into a rule. */
+  --gq-font-variation-text: var(--gq-font-variation-0);
+  --gq-font-variation-display: var(--gq-font-variation-0);
+  --gq-font-stretch-normal: var(--gq-font-stretch-2);
+  --gq-font-stretch-condensed: var(--gq-font-stretch-1);
+  --gq-font-stretch-extended: var(--gq-font-stretch-3);
 
   --gq-line-height-flat: var(--gq-line-height-1);
   --gq-line-height-tight: var(--gq-line-height-2);
   --gq-line-height-body: var(--gq-line-height-3);
 
   /* Uppercase captions need letters spaced apart to stay readable; a large
-     round display face needs them left alone. */
+     round display face needs them left alone. A column of figures needs them
+     left alone *and* named apart, because tracking a tabular column is how a
+     column stops being one. */
+  --gq-letter-spacing-display: var(--gq-letter-spacing-00);
   --gq-letter-spacing-tight: var(--gq-letter-spacing-0);
   --gq-letter-spacing-title: var(--gq-letter-spacing-1);
+  --gq-letter-spacing-numeric: var(--gq-letter-spacing-0);
   --gq-letter-spacing-caption: var(--gq-letter-spacing-2);
   --gq-letter-spacing-caption-wide: var(--gq-letter-spacing-3);
   --gq-letter-spacing-caption-wider: var(--gq-letter-spacing-4);
   --gq-letter-spacing-caption-widest: var(--gq-letter-spacing-5);
+
+  /* Case, by what is being cased. A heading and a label are set apart on
+     purpose: a direction that lower-cases its headings must not thereby write
+     "amérique du nord" where the app names a place. */
+  --gq-case-heading: var(--gq-case-1);
+  --gq-case-label: var(--gq-case-2);
+  --gq-case-data: var(--gq-case-1);
 
   /* ---- icons ------------------------------------------------------------
      One bank (Phosphor, `fill` weight throughout) drawn at the size of the text
