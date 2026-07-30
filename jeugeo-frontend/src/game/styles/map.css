@@ -46,7 +46,6 @@
     --gq-map-water-idle: var(--gq-color-water-idle);
     --gq-map-water-rim: var(--gq-color-water-rim);
     --gq-map-water-rim-idle: var(--gq-color-water-rim-idle);
-    --gq-map-water-hatch: var(--gq-color-water-hatch);
     --gq-map-river-play: var(--gq-color-river-play);
     --gq-map-river-idle: var(--gq-color-river-idle);
     /* What a zone has just become, and what it stays. All four are the *map's*
@@ -93,10 +92,12 @@
     --gq-map-stroke-width-frame: 1.5;
     --gq-map-stroke-width-leader: 1;
     --gq-map-stroke-width-pin-halo: 1.4;
-    /* The hatching over what lies outside the map's own extent: how wide a band
-       is, and how far apart two of them start. */
-    --gq-map-hatch-band: 5px;
-    --gq-map-hatch-step: 10px;
+    /* The hatching over what lies outside the map's own extent. One name for the
+       whole ruling rather than a band and a step given side by side: a custom
+       property can hold an entire background layer list, which is what makes a
+       pattern as themeable as a fill, and what stops a band and a step from
+       drifting apart. The axes are at level 2, --gq-hatch-{angle,band,step}. */
+    --gq-map-hatch: var(--gq-hatch);
 
     /* ---- inset panels ---- */
     --gq-map-inset-bg: var(--gq-color-canvas-deep);
@@ -158,11 +159,7 @@
     /* Beyond the map's own extent — the letterbox bands a full-world view leaves
        above and below — nothing is clickable, so it is hatched rather than painted
        as water. The map itself is covered by the `.sea-bg` rect below. */
-    background: repeating-linear-gradient(
-      45deg,
-      var(--gq-color-canvas-deep) 0 var(--gq-map-hatch-band),
-      var(--gq-map-water-hatch) var(--gq-map-hatch-band) var(--gq-map-hatch-step)
-    );
+    background: var(--gq-map-hatch);
   }
   /* The map's own rectangle, in the same tone as the playable water: the 1:50m
      marine shapes stop short of the coastline, so a darker backdrop would show

@@ -18,10 +18,19 @@ body {
   --gq-shell-glow-at: 74% -14%;
   /* The fibre of the paper: how wide a thread is, and how far apart two of
      them run. Two rulings at opposite angles read as a weave rather than as a
-     grid, which is what tells a sheet of paper from a sheet of graph paper. */
-  --gq-shell-grain-color: var(--gq-color-grain);
-  --gq-shell-grain-thread: 1px;
-  --gq-shell-grain-gap: 7px;
+     grid, which is what tells a sheet of paper from a sheet of graph paper.
+
+     The gap is *derived* and not given. What the eye reads is the pitch — how
+     far apart two threads start — and the gap is only what the pitch has left
+     over once a thread is laid in it. Given independently, thickening the
+     thread would push the pitch out by a pixel per cell and nothing would say
+     why the weave had drifted. */
+  --gq-shell-grain-color: var(--gq-weave-ink);
+  --gq-shell-grain-thread: var(--gq-weave-thread);
+  --gq-shell-grain-pitch: var(--gq-weave-pitch);
+  --gq-shell-grain-gap: calc(var(--gq-shell-grain-pitch) - var(--gq-shell-grain-thread));
+  --gq-shell-grain-angle-a: var(--gq-weave-angle-a);
+  --gq-shell-grain-angle-b: var(--gq-weave-angle-b);
 
   font-family: var(--gq-shell-font);
   font-weight: var(--gq-font-weight-normal);
@@ -33,13 +42,13 @@ body {
   overflow: hidden;
   background:
     repeating-linear-gradient(
-      68deg,
+      var(--gq-shell-grain-angle-a),
       transparent 0 var(--gq-shell-grain-gap),
       var(--gq-shell-grain-color) var(--gq-shell-grain-gap)
         calc(var(--gq-shell-grain-gap) + var(--gq-shell-grain-thread))
     ),
     repeating-linear-gradient(
-      -68deg,
+      var(--gq-shell-grain-angle-b),
       transparent 0 var(--gq-shell-grain-gap),
       var(--gq-shell-grain-color) var(--gq-shell-grain-gap)
         calc(var(--gq-shell-grain-gap) + var(--gq-shell-grain-thread))
