@@ -61,29 +61,77 @@
   /* The fibre of the table, ruled across it at two angles. */
   --gq-color-grain: rgb(var(--gq-grain-rgb) / 0.07);
 
+  /* ---- what is written on each of them ---------------------------------
+     Every surface above has an ink of the same name, and a surface poses the
+     two together (see rule (d)). With one material this was a luxury: one
+     `--gq-color-text` did for everything, because everything sat on the same
+     dark table. With two — a blue table and cream sheets laid on it — a surface
+     that lets its ink be inherited from the shell gets cream on cream, which is
+     exactly the shape the bug took twice before this existed. */
+  --gq-color-on-canvas: var(--gq-color-text-on-canvas);
+  --gq-color-on-canvas-muted: var(--gq-color-text-on-canvas-muted);
+  --gq-color-on-surface: var(--gq-color-text);
+  --gq-color-on-surface-raised: var(--gq-color-text);
+  --gq-color-on-surface-sunken: var(--gq-color-text);
+  --gq-color-on-surface-header: var(--gq-color-text);
+  --gq-color-on-surface-floating: var(--gq-color-text);
+  /* The overlay is the table seen through a veil, so what is written on it is
+     what is written on the table. */
+  --gq-color-on-overlay: var(--gq-color-text-on-canvas);
+
   /* ---- lines ----------------------------------------------------------- */
   /* A cut edge, not a hairline rule: it is the shade at the paper's own bevel. */
   --gq-color-border: var(--gq-creme-400);
   --gq-color-border-strong: var(--gq-creme-500);
   --gq-color-border-subtle: transparent;
 
+  /* ---- a surface answering the pointer ----------------------------------
+     Not a line used as a fill: hovering lifts a sheet, it does not paint the
+     shape of its own edge across it. In a theme where the border is ink, that
+     difference is text-of-ink on a block-of-ink. */
+  --gq-color-surface-hover: var(--gq-creme-300);
+  --gq-color-surface-active: var(--gq-creme-400);
+
   /* ---- text ------------------------------------------------------------ */
   --gq-color-text: var(--gq-encre-900);
   --gq-color-text-muted: var(--gq-encre-600);
+  /* A third step down, for what is there without being read — a timestamp, a
+     count beside a name. Under `-muted`, which had nothing under it. */
+  --gq-color-text-faint: var(--gq-encre-400);
   /* On the accent, and on the table: the two places the ink turns over. */
   --gq-color-text-on-accent: var(--gq-encre-900);
   --gq-color-text-on-canvas: var(--gq-creme-100);
   --gq-color-text-on-canvas-muted: var(--gq-bleu-200);
+  /* Ink on a filled tone. `-on-accent` above is the one this app draws today;
+     the three others exist because a tone used as a fill has to say what may be
+     written on it, and only the tone's own file can know. */
+  --gq-color-text-on-success: var(--gq-creme-50);
+  --gq-color-text-on-danger: var(--gq-creme-50);
+  --gq-color-text-on-warning: var(--gq-creme-50);
 
   /* ---- tones ----------------------------------------------------------- */
   /* Every tone here is picked to be read *on cream*: that is where the words
      are. The lighter cuts of the same paper are the map's, further down. */
   --gq-color-accent: var(--gq-safran-500);
   --gq-color-accent-hover: var(--gq-safran-400);
-  --gq-color-accent-ink: var(--gq-safran-800);
+  --gq-color-accent-active: var(--gq-safran-500);
   --gq-color-success: var(--gq-vert-700);
   --gq-color-danger: var(--gq-corail-700);
   --gq-color-warning: var(--gq-safran-700);
+
+  /* The same four tones again, as *ink*. A tone is asked for two opposite jobs —
+     a fill wide enough to be seen from across the room, and thirteen pixels of
+     text that has to be read — and on a pale sheet the two cannot be the same
+     cut of paper. So: `-ink` on `color`, the bare tone on `background` / `fill`
+     (see rule (c) at the top of this file).
+
+     Three of the four are their own ink here, because the tones above were
+     already picked to be read on cream; the accent is not, and never could be —
+     safran is what a button is made of. */
+  --gq-color-accent-ink: var(--gq-safran-800);
+  --gq-color-success-ink: var(--gq-color-success);
+  --gq-color-danger-ink: var(--gq-color-danger);
+  --gq-color-warning-ink: var(--gq-color-warning);
   /* The fourth paper, which only ever labels: it tells one mode group from the
      next without ever meaning "right" or "wrong". */
   --gq-color-info: var(--gq-prune-700);
