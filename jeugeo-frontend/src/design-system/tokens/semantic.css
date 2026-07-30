@@ -20,6 +20,42 @@
    files stay plain global stylesheets while every component reads them.
 
    ---------------------------------------------------------------------------
+   FOUR RULES THIS FILE ASSUMES AND NEVER USED TO STATE.
+
+   (a) **A derived value does not follow its ingredients when they are
+       re-pointed lower down.** A `var()` inside a custom-property declaration is
+       substituted at the computed-value time of the element the declaration sits
+       on — here, `:root`. So `--gq-color-accent-wash` is *the mix of the accent
+       as `:root` knows it*, once and for all. Re-point `--gq-color-accent` on
+       some host in the middle of the tree and that subtree gets a red accent
+       with a gold wash, and a focus ring that has quietly gone invisible. The
+       promise a few lines above — "re-point the colours below and the whole app
+       follows" — is true of `:root` and false of anywhere else.
+
+   (b) **There is therefore no such thing here as a parameterised composite.**
+       `--gq-color-accent-wash`, `--gq-hatch`, `--gq-shadow-*`, `--gq-cut-*` are
+       finite values that happen to be spelled with `var()`. A theme re-points
+       them; it does not re-point what they are made of and expect them to
+       recompute. Anything that has to follow a re-pointed ingredient has to be
+       re-stated, not derived — which is the one thing this level cannot make
+       cheap, and the reason a second material is a genuinely open question
+       rather than a matter of adding tokens.
+
+   (c) **`-ink` on `color`, the bare tone on `background` and `fill`.** A tone is
+       asked for two jobs with opposite lightness requirements — a fill seen from
+       across the room, and thirteen pixels that have to be read — and on a pale
+       ground they cannot be the same value. Nothing enforces this but the eye
+       and this sentence; it would take a CSS lint to hold it.
+
+   (d) **Every background token has a foreground token of the same name, and a
+       surface poses the two together.** `color` inherits through a shadow
+       boundary from whatever set it last — the page shell, in practice — so a
+       component that paints a background and leaves its ink to be inherited is
+       one material away from cream on cream. `--gq-color-on-*` is that
+       foreground; `<gq-card>`, `<gq-page>`, `<gq-hud>` and the cartouche each
+       set `color` explicitly from it.
+
+   ---------------------------------------------------------------------------
    THE ROLES, IN THIS DIRECTION.
 
    Two materials and nothing else. The **table** is deep blue paper: it is the
