@@ -244,6 +244,14 @@
   /* A try already spent, in the row of lives on the question card. */
   --gq-color-life-spent: var(--gq-creme-300);
 
+  /* The brightest thing on the celebration canvas — a confetti scrap catching
+     the light. It is read from JavaScript (game/lib/fx.ts), which is the one
+     surface CSS cannot paint: a particle carries a colour *string*, not a rule a
+     variable could be substituted into. That makes it the only place in the app
+     where the one-way rule can be broken silently, and it was: fx.ts read
+     `--gq-white`, a level-1 ramp entry, straight from a script. */
+  --gq-color-spark: var(--gq-white);
+
   /* Names drawn on the map: ink with a paper halo behind it. */
   --gq-color-label-ink: var(--gq-encre-900);
   --gq-color-label-ink-good: var(--gq-vert-800);

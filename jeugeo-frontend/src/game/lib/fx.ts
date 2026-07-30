@@ -29,6 +29,12 @@ let fxRAF: number | null = null;
  * tokens are read off the document root at the moment a celebration starts —
  * which is what keeps the confetti part of the theme instead of a palette
  * hard-coded here and drifting from the rest.
+ *
+ * Every name asked for below is level 2, and has to be: this function is the one
+ * place in the app where reaching past it into a level-1 ramp compiles, runs and
+ * looks fine, so nothing but the discipline stops it. The fallbacks are hex
+ * literals because there is nothing left to fall back *to* — they only ever
+ * apply if the stylesheet itself failed to load.
  */
 function token(name: string, fallback: string): string {
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -96,7 +102,7 @@ function P(o: Partial<Particle>): Particle {
       rot: 0,
       vrot: 0,
       size: 6,
-      color: token("--gq-white", "#fff"),
+      color: token("--gq-color-spark", "#fff"),
       life: 1,
       decay: 0.01,
       shape: "rect" as const,

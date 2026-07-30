@@ -1,16 +1,15 @@
 // The form fields, shared by every screen that draws one.
 //
 // Text fields are <gq-input>, which draws this same look on the native <input> it
-// owns; what stays here is the shape of the form around them, and the plain
-// <select>, which no component wraps yet.
+// owns; what stays here is the shape of the form around them.
 //
 // The buttons are components too: <gq-button> and <gq-link>, form-associated and
 // submitting through `type="submit"` (see components/control.ts).
 //
 // The `--gq-field-*` block is level 3 of the token system, and it is declared on
 // `:host` from inside a shared fragment on purpose: whichever component includes
-// `fieldLook` — <gq-input>, <gq-combobox>, or a page drawing a plain <select> —
-// gets the same handful of overridable names on its own host.
+// `fieldLook` — <gq-input> or <gq-combobox> — gets the same handful of
+// overridable names on its own host.
 //
 // A field here is a window cut *into* the sheet rather than a box drawn on it:
 // paler paper, a cut edge all round, and a shadow falling inwards from the top
@@ -65,7 +64,4 @@ export const fields = css`
     margin-bottom: var(--gq-space-lg);
   }
   ${fieldLook}
-  select.field {
-    padding: var(--gq-field-padding-compact);
-  }
 `;
