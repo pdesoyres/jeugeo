@@ -522,7 +522,13 @@ modules are layered:
   outside the shell). Nothing else in the app names a module deeper than this
   one, bar the game surface `<gq-play>` draws and the data the menu reads.
 - `core/` — the game's own runtime: its types, the tunables and data-source URLs,
-  and the mutable game `context`.
+  the mutable game `context`, and `copy.ts` — everything the game _says_ while it
+  is being played, which is to `engine/` what `core/errors.ts` is to a failed
+  round-trip. The engine decides what happened; that module decides how it is
+  said, so a wording is changed in one place and the app's voice can be read
+  without grepping three files. Numbers go in as arguments rather than being
+  interpolated by the caller, because agreement is part of the wording ("1 essai"
+  against "2 essais" is a French rule, not an engine one).
 - `data/` — what content exists: the world data, continents, modes, and the
   capitals / cities / flags datasets (lazy-loaded and cached). `modes.ts` is the
   catalogue, and its keys are the app's spine — see **Naming a mode** below. The rivers are the
@@ -652,6 +658,20 @@ meta in `index.html` (the browser reads it before any stylesheet loads — keep 
 equal to `--gq-color-canvas`), and the celebration canvas, which paints particles
 from JS — `game/lib/fx.ts` therefore resolves the tokens off the document root at
 the moment a celebration starts, rather than holding a palette of its own.
+
+**A theme dresses the app; it never rewrites what the app says.** The three levels
+above are the whole of what a change of look may touch, plus the markup a look
+genuinely needs — an icon beside a sentence, a row become a column. The sentence
+itself is not the theme's to make: re-dressing the app must never be a reason for
+a word of French to move, and two screens under two themes have to read the same
+out loud. Which is why the copy has homes rather than being written where it
+happens to be needed — `core/errors.ts` for everything the backend can refuse,
+`game/core/copy.ts` for everything the game says while it is played — and why a
+glyph inside a sentence is a bug rather than a shortcut. An emoji is a typeface
+decision smuggled into a string: it is dressing, it belongs to the icon set, and
+it is how 🎯 🎉 👏 came to be hard-coded in the turn loop. What a theme may decide
+is whether a mark stands next to the words, which is markup and lives in the
+component.
 
 **Every component styles itself.** `src/design-system` holds what is low-level and
 knows nothing of this game: the tokens + reset (a global stylesheet — custom

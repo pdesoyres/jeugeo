@@ -4,6 +4,7 @@ import { geoMercator, geoPath, pointer } from "d3";
 import { apiRecords } from "../../core/api.ts";
 import { FR_BBOX, PAD, PAD_TOP } from "../core/constants.ts";
 import type { FeedbackKind } from "../core/types.ts";
+import { placed } from "../core/copy.ts";
 import { ctx, mapBox, svg } from "../core/context.ts";
 import { bboxPoints, computePlaceScore, fmtDist, haversine, shuffle } from "../lib/geo.ts";
 import {
@@ -168,16 +169,16 @@ function handlePlaceClick(e: Event): void {
   drawPlaceResult([mx, my], city, dist);
   let msg: string, kind: FeedbackKind;
   if (dist <= 15) {
-    msg = `Dans le mille ! +${pts} pts`;
+    msg = placed.bullseye(pts);
     kind = "good";
   } else if (dist <= 50) {
-    msg = `Excellent — ${fmtDist(dist)} · +${pts} pts`;
+    msg = placed.close(fmtDist(dist), pts);
     kind = "good";
   } else if (dist <= 150) {
-    msg = `Pas mal — ${fmtDist(dist)} · +${pts} pts`;
+    msg = placed.near(fmtDist(dist), pts);
     kind = "warn";
   } else {
-    msg = `${fmtDist(dist)} · +${pts} pts`;
+    msg = placed.far(fmtDist(dist), pts);
     kind = "bad";
   }
   setFeedback(msg, kind);

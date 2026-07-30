@@ -31,6 +31,14 @@ import { getModeFeatures, MODES, modeCache, nameFnFor } from "../data/modes.ts";
 import { nextPlace, setupPlaceGame } from "./place.ts";
 import { showEndScreen } from "./end.ts";
 import { getOptions } from "../../core/session.ts";
+import {
+  countdown,
+  progressLabels,
+  promptLabels,
+  revealed,
+  scored,
+  triesLeft,
+} from "../core/copy.ts";
 import type { Zone } from "../core/types.ts";
 
 /**
@@ -113,7 +121,7 @@ export function startGame(modeKey: string): void {
 
 export function runCountdown(): void {
   const my = ctx.runToken; // cancels if the player leaves/restarts
-  const seq = ["3", "2", "1", "Partez !"];
+  const seq = countdown;
   let i = 0;
   const tick = (): void => {
     if (my !== ctx.runToken) return;
@@ -137,28 +145,28 @@ function beginPlay(): void {
   showPromptCard();
   s.gameStartedAt = performance.now(); // measure duration from the actual start
   if (s.kind === "place") {
-    setPromptLabel("Placez sur la carte");
-    setProgressLabel("Villes");
+    setPromptLabel(promptLabels.place);
+    setProgressLabel(progressLabels.place);
     nextPlace();
   } else if (s.kind === "capital") {
-    setPromptLabel("Quel pays a pour capitale");
-    setProgressLabel("Capitales");
+    setPromptLabel(promptLabels.capital);
+    setProgressLabel(progressLabels.capital);
     nextCountry(); // sets first capital and starts the clock
   } else if (s.kind === "flag") {
-    setPromptLabel("Cliquez sur le pays de ce drapeau");
-    setProgressLabel("Drapeaux");
+    setPromptLabel(promptLabels.flag);
+    setProgressLabel(progressLabels.flag);
     nextCountry(); // sets first flag and starts the clock
   } else if (MODES[s.continent]?.kind === "sea") {
-    setPromptLabel("Cliquez sur");
-    setProgressLabel("Mers");
+    setPromptLabel(promptLabels.find);
+    setProgressLabel(progressLabels.sea);
     nextCountry(); // sets first sea and starts the clock
   } else if (MODES[s.continent]?.kind === "river") {
-    setPromptLabel("Cliquez sur");
-    setProgressLabel("Cours d'eau");
+    setPromptLabel(promptLabels.find);
+    setProgressLabel(progressLabels.river);
     nextCountry(); // sets first river and starts the clock
   } else {
-    setPromptLabel("Cliquez sur");
-    setProgressLabel("Pays");
+    setPromptLabel(promptLabels.find);
+    setProgressLabel(progressLabels.country);
     nextCountry(); // sets first country and starts the clock
   }
 }
@@ -234,7 +242,7 @@ export function handleClick(clickedFeatIndex: number): void {
     recordRound(targetFeatIndex, true, Math.round(elapsed), pts);
     marks(clickedFeatIndex).classed("correct", true).classed("locked", true);
     dropCapital(targetFeatIndex);
-    setFeedback(`Bravo ! +${pts} points`, "good");
+    setFeedback(scored(pts), "good");
     flashPrompt("good");
     updateStats();
     setTimeout(() => {
@@ -258,7 +266,7 @@ export function handleClick(clickedFeatIndex: number): void {
       s.missed.push(targetFeatIndex);
       recordRound(targetFeatIndex, false, Math.round(performance.now() - s.startedAt), 0);
       const name = s.nameFn(s.feats[targetFeatIndex]!);
-      setFeedback(`Raté ! C'était : ${name}`, "bad");
+      setFeedback(revealed(name), "bad");
       flashPrompt("bad");
       flashCountryLabel(targetFeatIndex, "good-lbl"); // name the correct country where it flashes
       dropCapital(targetFeatIndex);
@@ -270,7 +278,7 @@ export function handleClick(clickedFeatIndex: number): void {
         nextCountry();
       }, 1300);
     } else {
-      setFeedback(`Non, encore ${s.lives} essai${s.lives > 1 ? "s" : ""}`, "warn");
+      setFeedback(triesLeft(s.lives), "warn");
     }
   }
 }

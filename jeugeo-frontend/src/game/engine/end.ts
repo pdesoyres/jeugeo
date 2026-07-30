@@ -5,6 +5,7 @@ import { apiLeaderboard, apiRecords, apiSaveGame } from "../../core/api.ts";
 import { toast } from "../../design-system/components/gq-toast.ts";
 import { playFanfare } from "../lib/audio.ts";
 import type { RecapRecord } from "../core/types.ts";
+import { findRecap, findVerdict, gameNotSaved, placeRecap, placeVerdict } from "../core/copy.ts";
 import { modeLabel } from "../data/modes.ts";
 import { ctx } from "../core/context.ts";
 import { launchConfetti, launchFireworks } from "../lib/fx.ts";
@@ -45,7 +46,7 @@ export async function showEndScreen(): Promise<void> {
   // reached the server has to say so, and there is no form here to say it in.
   await apiSaveGame(toPayload(s)).catch((err: unknown) => {
     console.error("Échec de l'enregistrement de la partie", err);
-    toast("Votre partie n'a pas pu être enregistrée. Vérifiez votre connexion.", "error");
+    toast(gameNotSaved, "error");
   });
   const [board, rec] = await Promise.all([
     apiLeaderboard(continent).catch(() => []),
@@ -68,25 +69,20 @@ export async function showEndScreen(): Promise<void> {
     const dArr = s.distances ?? [];
     const avgD = dArr.length ? Math.round(dArr.reduce((a, b) => a + b, 0) / dArr.length) : 0;
     const bestD = dArr.length ? Math.round(Math.min(...dArr)) : 0;
-    lines = [
-      `${s.found}/${total} villes à moins de 50 km · ${s.perfect} dans le mille`,
-      `Distance moy. ${avgD} km · meilleure ${bestD} km · ${avgS}s moy.`,
-    ];
-    sub =
-      s.perfect === total
-        ? "Sans-faute parfait !"
-        : s.found === total
-          ? "Toutes les villes bien placées !"
-          : "Plus c'est rapide et précis, plus ça rapporte.";
+    const tally = { found: s.found, total, perfect: s.perfect, avgSeconds: avgS };
+    lines = placeRecap({ ...tally, avgKm: avgD, bestKm: bestD });
+    sub = placeVerdict(tally);
   } else {
     const precision = s.found + s.wrong ? Math.round((100 * s.found) / (s.found + s.wrong)) : 0;
-    lines = [
-      `${s.found}/${total} trouvés · ${s.perfect} sans faute · ${avgS}s moy.`,
-      `${precision}% de précision · ${s.wrong} clic${s.wrong > 1 ? "s" : ""} raté${s.wrong > 1 ? "s" : ""}`,
-    ];
-    sub = s.missed.length
-      ? `${s.missed.length} non trouvé${s.missed.length > 1 ? "s" : ""} — nommé${s.missed.length > 1 ? "s" : ""} sur la carte`
-      : "Sans-faute parfait !";
+    lines = findRecap({
+      found: s.found,
+      total,
+      perfect: s.perfect,
+      wrong: s.wrong,
+      precision,
+      avgSeconds: avgS,
+    });
+    sub = findVerdict(s.missed.length);
   }
 
   // The recap card replaces the live prompt; keep the map visible and name the
