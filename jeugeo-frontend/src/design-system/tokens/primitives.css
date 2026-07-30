@@ -173,6 +173,17 @@
   --gq-icon-scale-4: 1.8em;
   /* How far a glyph-sized box has to drop to sit on the baseline of round text. */
   --gq-baseline-nudge-1: -0.16em;
+  /* How heavy a drawn line is, in SVG user units and therefore *unitless*: an
+     icon's stroke-width is not a length `calc()` can reach from `--gq-border-
+     width-*`, which is why it is a ladder of its own rather than a role pointing
+     at one. Nothing reads these today — this bank is a fill cut, with no stroke
+     anywhere — and every stroked bank in circulation writes `stroke-width="2"`
+     as a presentation attribute on each path, which no custom property can
+     reach: the attribute has to be stripped at generation for these to mean
+     anything at all. */
+  --gq-icon-stroke-1: 1.5;
+  --gq-icon-stroke-2: 2;
+  --gq-icon-stroke-3: 2.5;
 
   /* ---- space ----------------------------------------------------------- */
   /* One ladder, doubling roughly every four rungs. Every gap, padding and
@@ -193,6 +204,22 @@
   --gq-space-13: 34px;
   --gq-space-14: 40px;
   --gq-space-15: 48px;
+
+  /* ---- measure ----------------------------------------------------------
+     How wide a thing is allowed to get, which the spacing ladder could not say:
+     a gap and a width are not the same kind of number, and every component was
+     inventing its own (`min(460px, 92vw)`, `min(880px, 94vw)`, `220px`, `340px`,
+     `380px`, `19rem`…). A line of text has a comfortable length, a column has a
+     width, a page has a width, and those are three decisions, not eleven.
+
+     `--gq-touch-1` is the odd one out and the one nobody had: a *floor* under
+     the height of anything a finger has to hit, independent of what padding the
+     look happens to give it. */
+  --gq-measure-1: 34rem;
+  --gq-measure-2: 460px;
+  --gq-measure-3: 780px;
+  --gq-measure-4: 880px;
+  --gq-touch-1: 44px;
 
   /* ---- line & corner --------------------------------------------------- */
   --gq-border-width-1: 1px;

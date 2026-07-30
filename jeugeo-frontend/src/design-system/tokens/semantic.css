@@ -293,6 +293,11 @@
   --gq-icon-size-title: var(--gq-icon-scale-3);
   --gq-icon-size-hero: var(--gq-icon-scale-4);
   --gq-icon-baseline: var(--gq-baseline-nudge-1);
+  /* What separates an icon from the words beside it — one phrase, one gap. */
+  --gq-icon-gap: var(--gq-space-2xs);
+  /* Unitless, and unread by this bank: see the note at level 1. */
+  --gq-icon-stroke: var(--gq-icon-stroke-2);
+  --gq-icon-stroke-bold: var(--gq-icon-stroke-3);
 
   /* ---- space ----------------------------------------------------------- */
   /* The app's rhythm, as a scale rather than a ladder: this is what a "roomier"
@@ -313,6 +318,29 @@
   --gq-space-7xl: var(--gq-space-13);
   --gq-space-8xl: var(--gq-space-14);
   --gq-space-9xl: var(--gq-space-15);
+
+  /* How far the bottom of the screen is from the bottom of the glass. Zero
+     everywhere but on a phone with a home bar, which is exactly why it has to be
+     a token: no component can be asked to know. */
+  --gq-space-safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* ---- measure ----------------------------------------------------------
+     The three widths the app actually has, and the floor under a tap target. */
+  --gq-measure-text: var(--gq-measure-1);
+  --gq-measure-column: var(--gq-measure-2);
+  --gq-measure-column-wide: var(--gq-measure-3);
+  --gq-measure-page: var(--gq-measure-4);
+  --gq-tap-target: var(--gq-touch-1);
+
+  /* ---- where the layout turns -------------------------------------------
+     Declarative, and *not operative*: `@media (max-width: var(--gq-breakpoint-
+     phone))` does not work and cannot be made to — a media query is evaluated
+     before custom properties exist. These are here so that the two widths the
+     app turns at have a name and a single definition to be checked against, and
+     every `@media` in the app carries a comment naming the one it restates.
+     Changing a value here changes nothing on its own. */
+  --gq-breakpoint-phone: 560px;
+  --gq-breakpoint-tablet: 900px;
 
   /* The four insides that recur, named so that widening a control does not mean
      hunting for `12px 14px` in nine files. */
