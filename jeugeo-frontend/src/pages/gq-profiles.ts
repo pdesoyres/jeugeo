@@ -59,7 +59,7 @@ export class GqProfiles extends LitElement {
         --gq-profiles-tile-padding: var(--gq-space-2xl) var(--gq-space-md);
         --gq-profiles-tile-radius: var(--gq-radius-3xl);
         --gq-profiles-tile-bg: var(--gq-color-surface-raised);
-        --gq-profiles-tile-bg-hover: var(--gq-color-border);
+        --gq-profiles-tile-bg-hover: var(--gq-color-surface-hover);
         --gq-profiles-tile-border-color: var(--gq-color-border);
         --gq-profiles-tile-border-color-hover: var(--gq-color-accent);
         --gq-profiles-tile-lift: -1px;

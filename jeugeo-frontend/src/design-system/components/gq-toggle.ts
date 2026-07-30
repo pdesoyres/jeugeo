@@ -29,9 +29,16 @@ export class GqToggle extends LitElement {
         --gq-toggle-width: var(--gq-space-9xl);
         --gq-toggle-height: var(--gq-space-6xl);
         --gq-toggle-padding: var(--gq-space-2xs);
-        --gq-toggle-track-bg: var(--gq-color-border);
+        /* The track is a groove in the sheet, so it reads a *surface*: a line
+           colour used as a fill is a line colour that cannot be re-pointed
+           without repainting half the app's blocks. */
+        --gq-toggle-track-bg: var(--gq-color-surface-active);
         --gq-toggle-track-bg-checked: var(--gq-color-accent);
-        --gq-toggle-knob-bg: var(--gq-color-text);
+        /* And the knob is the mark *on* that track. Its hardest job is the
+           checked state, where the track is the accent — so that is the ink it
+           has to be legible against, rather than the page's text colour, which
+           is a colour for text and knows nothing about what it is sitting on. */
+        --gq-toggle-knob-bg: var(--gq-color-text-on-accent);
         --gq-toggle-knob-size: calc(var(--gq-toggle-height) - 2 * var(--gq-toggle-padding));
         --gq-toggle-travel: calc(var(--gq-toggle-width) - var(--gq-toggle-height));
 
