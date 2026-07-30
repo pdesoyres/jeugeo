@@ -8,16 +8,16 @@
 // router to keep its hands off and let the browser leave. The screen supplies the
 // intent and where to come back to; the list of providers is whatever this server
 // has credentials for.
-import { css, html, LitElement, nothing } from "lit";
+import { css, html, nothing } from "lit";
+import { GqElement } from "../../design-system/element.ts";
 import { customElement, property } from "lit/decorators.js";
-import { base } from "../../design-system/styles/base.ts";
 import { oauthStartUrl } from "../../core/api.ts";
 import { providerLabels } from "../../core/errors.ts";
 import type { AuthProvider } from "../../core/types.ts";
 import "../../design-system/components/gq-button.ts";
 
 @customElement("gq-provider-buttons")
-export class GqProviderButtons extends LitElement {
+export class GqProviderButtons extends GqElement {
   /** Empty when the server has no provider configured — then nothing renders. */
   @property({ attribute: false }) providers: readonly AuthProvider[] = [];
   /** What the round-trip is for. */
@@ -30,7 +30,6 @@ export class GqProviderButtons extends LitElement {
   @property({ type: Boolean }) separator = false;
 
   static override styles = [
-    base,
     css`
       :host {
         /* Level 3 — the "ou" rule, and the column of provider buttons under it. */

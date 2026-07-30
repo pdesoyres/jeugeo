@@ -6,9 +6,9 @@
 // Only a single mode ranks on raw points. Anything spanning several modes ranks
 // on efficiency (% of each mode's max), since a 45-country continent and a
 // 13-region France do not put the same score within reach.
-import { css, html, LitElement, type PropertyValues } from "lit";
+import { css, html, type PropertyValues } from "lit";
+import { GqElement } from "../design-system/element.ts";
 import { customElement, property, state } from "lit/decorators.js";
-import { base } from "../design-system/styles/base.ts";
 import { apiLeaderboard } from "../core/api.ts";
 import { toastError } from "../core/errors.ts";
 import { modeLabel, scopeOf } from "../game/data/modes.ts";
@@ -21,12 +21,11 @@ import "./components/gq-mode-filter.ts";
 import "./components/gq-page.ts";
 
 @customElement("gq-leaderboard")
-export class GqLeaderboard extends LitElement {
+export class GqLeaderboard extends GqElement {
   @property() mode = "all";
   @state() private board: LeaderboardEntry[] | null = null; // null while loading
 
   static override styles = [
-    base,
     css`
       /* Level 3 — one ranked row, and the tint that marks the reader's own. */
       :host {

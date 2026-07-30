@@ -22,7 +22,8 @@
 //
 // The card lays that row out; what the two ends look like stays the screen's
 // business, same as everything else it slots in.
-import { css, html, LitElement } from "lit";
+import { css, html } from "lit";
+import { GqElement } from "../../design-system/element.ts";
 import { customElement, property, state } from "lit/decorators.js";
 
 /**
@@ -67,7 +68,7 @@ export const cardText = css`
 `;
 
 @customElement("gq-card")
-export class GqCard extends LitElement {
+export class GqCard extends GqElement {
   /** Roomier: the mode menu spreads its groups over several columns. */
   @property({ type: Boolean, reflect: true }) wide = false;
 

@@ -6,14 +6,14 @@
 // expired", "those two passwords differ"). One that concerns a single field goes
 // under it, through <gq-input>'s own `error`; one that concerns no form at all is
 // a toast (see gq-toast.ts).
-import { css, html, LitElement } from "lit";
+import { css, html } from "lit";
+import { GqElement } from "../element.ts";
 import { customElement, property } from "lit/decorators.js";
-import { base } from "../styles/base.ts";
 
 export type MessageKind = "error" | "notice" | "empty";
 
 @customElement("gq-message")
-export class GqMessage extends LitElement {
+export class GqMessage extends GqElement {
   /** error: something failed · notice: it worked · empty: there is nothing here. */
   @property({ reflect: true }) kind: MessageKind = "error";
 
@@ -25,7 +25,6 @@ export class GqMessage extends LitElement {
   }
 
   static override styles = [
-    base,
     css`
       :host {
         /* Level 3 — one colour per tone, and the room the "nothing here" line

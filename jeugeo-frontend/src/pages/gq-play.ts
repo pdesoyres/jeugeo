@@ -10,7 +10,8 @@
 //
 // The map underneath is d3's, in light DOM, so this host is see-through: only
 // the cards it draws take clicks.
-import { css, html, LitElement, nothing, type PropertyValues } from "lit";
+import { css, html, nothing, type PropertyValues } from "lit";
+import { GqElement } from "../design-system/element.ts";
 import { customElement, property, state } from "lit/decorators.js";
 import { ctx } from "../game/core/context.ts";
 import { emit } from "../lib/dom.ts";
@@ -27,7 +28,7 @@ import "../game/components/gq-gate.ts";
 import "../game/components/gq-toolbar.ts";
 
 @customElement("gq-play")
-export class GqPlay extends LitElement {
+export class GqPlay extends GqElement {
   /** The mode key from the URL. Setting another one starts that game. */
   @property() mode = "";
 

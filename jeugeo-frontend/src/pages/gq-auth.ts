@@ -7,9 +7,9 @@
 // Failures follow the house rule (see core/errors.ts): what a field can fix shows
 // under that field, what the form as a whole owes an explanation for shows above
 // its button, and a server that is simply down speaks through a toast.
-import { html, LitElement, nothing } from "lit";
+import { html, nothing } from "lit";
+import { GqElement } from "../design-system/element.ts";
 import { customElement, state } from "lit/decorators.js";
-import { base } from "../design-system/styles/base.ts";
 import { fields } from "../design-system/styles/controls.ts";
 import { apiProviders } from "../core/api.ts";
 import {
@@ -47,8 +47,8 @@ const SIGNUP_FIELDS: FieldMap = {
 };
 
 @customElement("gq-auth")
-export class GqAuth extends LitElement {
-  static override styles = [base, fields, cardText];
+export class GqAuth extends GqElement {
+  static override styles = [fields, cardText];
 
   @state() private mode: "login" | "register" = "login";
   @state() private failure: Failure | null = null;

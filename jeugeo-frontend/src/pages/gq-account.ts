@@ -10,9 +10,9 @@
 // password change, which asks for the current password and so carries its own. A 403
 // reauth_required is not an error to show: it means "go confirm, then come
 // back", so it routes to <gq-confirm>.
-import { css, html, LitElement, nothing, type PropertyValues } from "lit";
+import { css, html, nothing, type PropertyValues } from "lit";
+import { GqElement } from "../design-system/element.ts";
 import { customElement, property, state } from "lit/decorators.js";
-import { base } from "../design-system/styles/base.ts";
 import { icon, iconStyles } from "../design-system/icons.ts";
 import { fields } from "../design-system/styles/controls.ts";
 import {
@@ -146,9 +146,8 @@ const PASSWORD_FIELDS: FieldMap = {
 const PROFILE_FIELDS: FieldMap = { profile_name_taken: "name" };
 
 @customElement("gq-account")
-export class GqAccount extends LitElement {
+export class GqAccount extends GqElement {
   static override styles = [
-    base,
     iconStyles,
     fields,
     css`

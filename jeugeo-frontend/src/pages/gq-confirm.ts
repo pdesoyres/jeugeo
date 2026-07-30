@@ -8,9 +8,9 @@
 // Two ways to confirm, offered only when the account actually has them: the
 // password, or a round-trip through an IdP already linked. `pending=link:<provider>`
 // carries the operation that was interrupted, so it resumes on its own afterwards.
-import { html, LitElement, nothing } from "lit";
+import { html, nothing } from "lit";
+import { GqElement } from "../design-system/element.ts";
 import { customElement, state } from "lit/decorators.js";
-import { base } from "../design-system/styles/base.ts";
 import { fields } from "../design-system/styles/controls.ts";
 import { apiAuthMethods, apiReauthPassword, oauthStartUrl } from "../core/api.ts";
 import {
@@ -36,8 +36,8 @@ import "./components/gq-provider-buttons.ts";
 const CONFIRM_FIELDS: FieldMap = { invalid_password: "password" };
 
 @customElement("gq-confirm")
-export class GqConfirm extends LitElement {
-  static override styles = [base, fields, cardText];
+export class GqConfirm extends GqElement {
+  static override styles = [fields, cardText];
 
   @state() private methods: AuthMethod[] | null = null;
   @state() private failure: Failure | null = null;

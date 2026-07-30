@@ -21,10 +21,10 @@
 //   · A toast that dismisses itself is focusable, and the countdown stops while it
 //     is hovered or holds the focus: otherwise it disappears mid-sentence, and its
 //     close button could never be reached by keyboard.
-import { css, html, LitElement } from "lit";
+import { css, html } from "lit";
+import { GqElement } from "../element.ts";
 import { customElement, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { base } from "../styles/base.ts";
 import { icon, iconStyles } from "../icons.ts";
 
 export type ToastKind = "error" | "notice";
@@ -49,11 +49,10 @@ interface Toast {
 let seq = 0;
 
 @customElement("gq-toasts")
-export class GqToasts extends LitElement {
+export class GqToasts extends GqElement {
   @state() private toasts: Toast[] = [];
 
   static override styles = [
-    base,
     iconStyles,
     css`
       :host {

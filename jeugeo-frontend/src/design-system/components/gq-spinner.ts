@@ -10,14 +10,13 @@
 // so it belongs to whatever draws it without either side having to agree on a value:
 //
 //   .chip gq-spinner { font-size: 12px; }   /* a small one, in the header's chip */
-import { css, html, LitElement } from "lit";
+import { css, html } from "lit";
+import { GqElement } from "../element.ts";
 import { customElement } from "lit/decorators.js";
-import { base } from "../styles/base.ts";
 
 @customElement("gq-spinner")
-export class GqSpinner extends LitElement {
+export class GqSpinner extends GqElement {
   static override styles = [
-    base,
     css`
       :host {
         /* Level 3. The size is deliberately in em and the colour deliberately

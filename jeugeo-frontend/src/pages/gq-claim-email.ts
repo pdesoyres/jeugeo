@@ -7,9 +7,9 @@
 // prove the address is really this account's, and <gq-verify-email> is where the
 // next step waits. The old pseudo keeps working until that link is followed, so a
 // typo here can't lock anyone out of their own account.
-import { html, LitElement, nothing } from "lit";
+import { html, nothing } from "lit";
+import { GqElement } from "../design-system/element.ts";
 import { customElement, state } from "lit/decorators.js";
-import { base } from "../design-system/styles/base.ts";
 import { fields } from "../design-system/styles/controls.ts";
 import { apiProviders } from "../core/api.ts";
 import {
@@ -40,8 +40,8 @@ const CLAIM_FIELDS: FieldMap = { email_taken: "email" };
 type Job = "claim" | "logout";
 
 @customElement("gq-claim-email")
-export class GqClaimEmail extends LitElement {
-  static override styles = [base, fields, cardText];
+export class GqClaimEmail extends GqElement {
+  static override styles = [fields, cardText];
 
   @state() private failure: Failure | null = null;
   /** What is in flight, or null. One at a time: the control that started it spins,

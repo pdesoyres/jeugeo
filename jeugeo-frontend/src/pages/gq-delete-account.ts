@@ -13,9 +13,9 @@
 // bargain as <gq-reset-password> — and nothing is read *about* the account either.
 // The link may be opened on a device signed into nobody, or into somebody else; what
 // disappears is the same sentence either way, and the mail already named the address.
-import { css, html, LitElement, nothing } from "lit";
+import { css, html, nothing } from "lit";
+import { GqElement } from "../design-system/element.ts";
 import { customElement, state } from "lit/decorators.js";
-import { base } from "../design-system/styles/base.ts";
 import {
   type Failure,
   errorCode,
@@ -36,9 +36,8 @@ import "../design-system/components/gq-message.ts";
 const DEAD_CODES = new Set(["deletion_invalid", "deletion_expired"]);
 
 @customElement("gq-delete-account")
-export class GqDeleteAccount extends LitElement {
+export class GqDeleteAccount extends GqElement {
   static override styles = [
-    base,
     cardText,
     css`
       /* What is about to go, item by item: a paragraph would let the eye slide over

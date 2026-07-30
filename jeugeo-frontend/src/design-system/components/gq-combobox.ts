@@ -16,10 +16,10 @@
 // of modes, in this app's only use of the component), so it has to be choosable;
 // what tells the two apart is a look and an `aria-label` that spells the whole
 // path out, since "Europe" on its own says nothing about which "Europe" it is.
-import { css, html, LitElement, nothing } from "lit";
+import { css, html, nothing } from "lit";
+import { GqElement } from "../element.ts";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { base } from "../styles/base.ts";
 import { icon, iconStyles } from "../icons.ts";
 import { fieldLook } from "../styles/controls.ts";
 
@@ -46,7 +46,7 @@ function norm(s: string): string {
 }
 
 @customElement("gq-combobox")
-export class GqCombobox extends LitElement {
+export class GqCombobox extends GqElement {
   /** What the field is, shown above it — same rule as <gq-input>. */
   @property() label = "";
   /** Everything choosable, sections included, in the order they are drawn. */
@@ -62,7 +62,6 @@ export class GqCombobox extends LitElement {
   @query("input") private input!: HTMLInputElement;
 
   static override styles = [
-    base,
     fieldLook,
     iconStyles,
     css`

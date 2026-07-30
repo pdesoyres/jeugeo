@@ -12,7 +12,8 @@
 // the same paper clipped to `--gq-hud-tear`. It has to be a pseudo-element and
 // not the header itself: a `clip-path` on the header would cut off the profile
 // menu that hangs below it.
-import { css, html, LitElement, nothing, type PropertyValues } from "lit";
+import { css, html, nothing, type PropertyValues } from "lit";
+import { GqElement } from "../design-system/element.ts";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { paths } from "../core/router.ts";
 import { emit } from "../lib/dom.ts";
@@ -28,7 +29,7 @@ import "../design-system/components/gq-button.ts";
 import "../design-system/components/gq-spinner.ts";
 
 @customElement("gq-hud")
-export class GqHud extends LitElement {
+export class GqHud extends GqElement {
   /** Who is playing, and who else could (the profile switcher). */
   @property({ attribute: false }) session: SessionView = {
     name: null,

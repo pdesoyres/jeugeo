@@ -1,13 +1,14 @@
 // The in-game action bar (bottom-left): a single "Quitter" link back to the
 // menu, the same place Escape goes. The page shows it for the length of a game.
-import { css, html, LitElement } from "lit";
+import { css, html } from "lit";
+import { GqElement } from "../../design-system/element.ts";
 import { customElement } from "lit/decorators.js";
 import { paths } from "../../core/router.ts";
 import { icon, iconStyles } from "../../design-system/icons.ts";
 import "../../design-system/components/gq-button.ts";
 
 @customElement("gq-toolbar")
-export class GqToolbar extends LitElement {
+export class GqToolbar extends GqElement {
   static override styles = [
     iconStyles,
     css`

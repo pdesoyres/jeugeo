@@ -12,9 +12,9 @@
 // carry the token in a URL of its own to save a rare visitor from typing a password
 // twice; the failure is named clearly instead, and offers the only fix there is —
 // asking for another link.
-import { html, LitElement, nothing } from "lit";
+import { html, nothing } from "lit";
+import { GqElement } from "../design-system/element.ts";
 import { customElement, state } from "lit/decorators.js";
-import { base } from "../design-system/styles/base.ts";
 import { fields } from "../design-system/styles/controls.ts";
 import {
   type Failure,
@@ -38,8 +38,8 @@ import "../design-system/components/gq-message.ts";
 const DEAD_CODES = new Set(["reset_invalid", "reset_expired"]);
 
 @customElement("gq-reset-password")
-export class GqResetPassword extends LitElement {
-  static override styles = [base, fields, cardText];
+export class GqResetPassword extends GqElement {
+  static override styles = [fields, cardText];
 
   @state() private failure: Failure | null = null;
   @state() private busy = false;

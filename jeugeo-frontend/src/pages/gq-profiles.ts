@@ -2,9 +2,9 @@
 // account with several players lands here after signing in), and reachable at any
 // time from the header to hand the keyboard to someone else. Picking a profile
 // needs no password: within one account, everyone is family.
-import { css, html, LitElement, nothing } from "lit";
+import { css, html, nothing } from "lit";
+import { GqElement } from "../design-system/element.ts";
 import { customElement, state } from "lit/decorators.js";
-import { base } from "../design-system/styles/base.ts";
 import { icon, iconStyles } from "../design-system/icons.ts";
 import { fields } from "../design-system/styles/controls.ts";
 import {
@@ -44,9 +44,8 @@ const NEW_PROFILE_FIELDS: FieldMap = { profile_name_taken: "name" };
 type Job = `pick:${string}` | "new-profile";
 
 @customElement("gq-profiles")
-export class GqProfiles extends LitElement {
+export class GqProfiles extends GqElement {
   static override styles = [
-    base,
     iconStyles,
     fields,
     cardText,

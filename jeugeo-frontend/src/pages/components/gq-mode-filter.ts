@@ -7,14 +7,15 @@
 // the lines of a <gq-combobox> — a section per group, the group itself choosable
 // as the whole of it — and lets the combobox's `select` event carry on up to the
 // page unchanged.
-import { css, html, LitElement } from "lit";
+import { css, html } from "lit";
+import { GqElement } from "../../design-system/element.ts";
 import { customElement, property } from "lit/decorators.js";
 import { MODE_GROUPS, modeLabel, modesInGroup, MODES } from "../../game/data/modes.ts";
 import type { ComboItem } from "../../design-system/components/gq-combobox.ts";
 import "../../design-system/components/gq-combobox.ts";
 
 @customElement("gq-mode-filter")
-export class GqModeFilter extends LitElement {
+export class GqModeFilter extends GqElement {
   /** The selected key: "all", a group key, or a mode key. */
   @property() mode = "all";
 

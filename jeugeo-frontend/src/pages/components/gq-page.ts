@@ -13,13 +13,13 @@
 // markup four times. The subtitle takes a template so a page can emphasise a name
 // inside it. The heading's icon is a name from the one bank (design-system/
 // icons.ts), never a glyph.
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
+import { GqElement } from "../../design-system/element.ts";
 import { customElement, property } from "lit/decorators.js";
-import { base } from "../../design-system/styles/base.ts";
 import { icon, iconStyles, type IconName } from "../../design-system/icons.ts";
 
 @customElement("gq-page")
-export class GqPage extends LitElement {
+export class GqPage extends GqElement {
   /** Shown as the page's heading. */
   @property() heading = "";
   /**
@@ -31,7 +31,6 @@ export class GqPage extends LitElement {
   @property({ attribute: false }) sub: string | TemplateResult | null = null;
 
   static override styles = [
-    base,
     iconStyles,
     css`
       :host {

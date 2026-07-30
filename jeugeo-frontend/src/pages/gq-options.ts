@@ -1,9 +1,9 @@
 // Game options: attempts per zone, and whether played zones stay locked. They
 // belong to the profile playing (not to the account), so everyone in a family can
 // pick their own difficulty; saved via the API.
-import { css, html, LitElement, nothing } from "lit";
+import { css, html, nothing } from "lit";
+import { GqElement } from "../design-system/element.ts";
 import { customElement, state } from "lit/decorators.js";
-import { base } from "../design-system/styles/base.ts";
 import { toastError } from "../core/errors.ts";
 import { currentProfileName, getOptions, setOptions } from "../core/session.ts";
 import "../design-system/components/gq-segmented.ts";
@@ -17,9 +17,8 @@ const ATTEMPTS = [1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: String(n
 type Row = "attempts" | "lockSolved";
 
 @customElement("gq-options")
-export class GqOptions extends LitElement {
+export class GqOptions extends GqElement {
   static override styles = [
-    base,
     css`
       /* Level 3 — one option per row, ruled off from the next. */
       :host {

@@ -8,9 +8,9 @@
 // or say the address was wrong and give a different one. Linking a Google/GitHub
 // account is a fourth way in disguise — the provider vouches for an address itself,
 // which settles the question with no mailbox involved.
-import { css, html, LitElement, nothing } from "lit";
+import { css, html, nothing } from "lit";
+import { GqElement } from "../design-system/element.ts";
 import { customElement, state } from "lit/decorators.js";
-import { base } from "../design-system/styles/base.ts";
 import { fields } from "../design-system/styles/controls.ts";
 import { apiProviders } from "../core/api.ts";
 import {
@@ -53,9 +53,8 @@ const EMAIL_FIELDS: FieldMap = { email_taken: "email" };
 type Job = "recheck" | "resend" | "correct" | "logout";
 
 @customElement("gq-verify-email")
-export class GqVerifyEmail extends LitElement {
+export class GqVerifyEmail extends GqElement {
   static override styles = [
-    base,
     fields,
     cardText,
     css`

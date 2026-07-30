@@ -5,9 +5,9 @@
 //
 // Narrowing happens here rather than server-side: the page has every game of the
 // profile in hand, and a group is nothing more than a prefix of a mode key.
-import { css, html, LitElement } from "lit";
+import { css, html } from "lit";
+import { GqElement } from "../design-system/element.ts";
 import { customElement, property, state } from "lit/decorators.js";
-import { base } from "../design-system/styles/base.ts";
 import { apiListGames } from "../core/api.ts";
 import { toastError } from "../core/errors.ts";
 import { BASE_POINTS } from "../game/core/constants.ts";
@@ -21,12 +21,11 @@ import "./components/gq-mode-filter.ts";
 import "./components/gq-page.ts";
 
 @customElement("gq-stats")
-export class GqStats extends LitElement {
+export class GqStats extends GqElement {
   @property() mode = "all";
   @state() private games: Game[] | null = null; // null while loading
 
   static override styles = [
-    base,
     css`
       /* Level 3 — the three tallies, and the histogram under them. The bars are
          drawn by height from the markup (see CLAUDE.md on style-src-attr); what

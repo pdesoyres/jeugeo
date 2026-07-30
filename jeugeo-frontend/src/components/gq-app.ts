@@ -13,9 +13,9 @@
 // document reaches them: each one carries its own styles, and the only thing
 // left here is the box they sit in.
 import { Router } from "@lit-labs/router";
-import { css, html, LitElement } from "lit";
+import { css, html } from "lit";
+import { GqElement } from "../design-system/element.ts";
 import { customElement, state } from "lit/decorators.js";
-import { base } from "../design-system/styles/base.ts";
 import { loadWorldData } from "../game/data/data.ts";
 import { MODES, modeGroup } from "../game/data/modes.ts";
 import { toastError, toastSessionExpired } from "../core/errors.ts";
@@ -66,9 +66,8 @@ function modeKey(params: { group?: string; mode?: string }): string {
 }
 
 @customElement("gq-app")
-export class GqApp extends LitElement {
+export class GqApp extends GqElement {
   static override styles = [
-    base,
     css`
       /* The app is the page: a full-height column, header then map. */
       :host {

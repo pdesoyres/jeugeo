@@ -7,9 +7,9 @@
 // Nothing here knows the modes individually: the catalogue (game/data/modes.ts)
 // says what the groups are, what is in them and how each one is named, and this
 // page only lays that out.
-import { css, html, LitElement, nothing } from "lit";
+import { css, html, nothing } from "lit";
+import { GqElement } from "../design-system/element.ts";
 import { customElement, property } from "lit/decorators.js";
-import { base } from "../design-system/styles/base.ts";
 import { icon, iconStyles } from "../design-system/icons.ts";
 import { MODE_GROUPS, modeGroup, modesInGroup, modeTally, MODES } from "../game/data/modes.ts";
 import type { ModeGroup } from "../game/core/types.ts";
@@ -20,12 +20,11 @@ import "../design-system/components/gq-link.ts";
 import "./components/gq-page.ts";
 
 @customElement("gq-menu")
-export class GqMenu extends LitElement {
+export class GqMenu extends GqElement {
   /** A group key to show alone, from /play/:group. Empty = the whole menu. */
   @property() group = "";
 
   static override styles = [
-    base,
     iconStyles,
     css`
       /* One card per row, in the order MODE_GROUPS lists them: the groups are a

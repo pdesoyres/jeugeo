@@ -15,14 +15,14 @@
 // `delegatesFocus` makes the host stand in for the input it wraps: focus(), a
 // click on the label, and the `autofocus` attribute all land on the field.
 import { css, html, LitElement, nothing } from "lit";
+import { GqElement } from "../element.ts";
 import { customElement, property, query } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { base } from "../styles/base.ts";
 import { fieldLook } from "../styles/controls.ts";
 import "./gq-message.ts";
 
 @customElement("gq-input")
-export class GqInput extends LitElement {
+export class GqInput extends GqElement {
   static formAssociated = true;
   static override shadowRootOptions = { ...LitElement.shadowRootOptions, delegatesFocus: true };
 
@@ -47,7 +47,6 @@ export class GqInput extends LitElement {
   private internals = this.attachInternals();
 
   static override styles = [
-    base,
     fieldLook,
     css`
       :host {

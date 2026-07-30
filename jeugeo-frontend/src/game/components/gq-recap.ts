@@ -4,7 +4,8 @@
 // the page from what the game flow (engine/end.ts) announced. Two of its three
 // actions are links (the menu, the mode's stats); replaying emits a bubbling
 // event, since it starts a game rather than opening a page.
-import { css, html, LitElement, nothing } from "lit";
+import { css, html, nothing } from "lit";
+import { GqElement } from "../../design-system/element.ts";
 import { customElement, property } from "lit/decorators.js";
 import { paths } from "../../core/router.ts";
 import { emit } from "../../lib/dom.ts";
@@ -14,7 +15,7 @@ import { icon, iconStyles } from "../../design-system/icons.ts";
 import "../../design-system/components/gq-button.ts";
 
 @customElement("gq-recap")
-export class GqRecap extends LitElement {
+export class GqRecap extends GqElement {
   /** The finished game's numbers; nothing is drawn until they are in. */
   @property({ attribute: false }) data: RecapData | null = null;
 

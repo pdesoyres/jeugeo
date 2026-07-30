@@ -7,9 +7,9 @@
 // that nothing here implements, and would hide from assistive technology the one
 // thing that is true: these change the page.) Give the host an `aria-label` to say
 // which navigation it is.
-import { css, html, LitElement } from "lit";
+import { css, html } from "lit";
+import { GqElement } from "../element.ts";
 import { customElement, property } from "lit/decorators.js";
-import { base } from "../styles/base.ts";
 import "./gq-button.ts";
 
 export interface Tab {
@@ -20,13 +20,12 @@ export interface Tab {
 }
 
 @customElement("gq-tabs")
-export class GqTabs extends LitElement {
+export class GqTabs extends GqElement {
   @property({ attribute: false }) tabs: readonly Tab[] = [];
   /** The key of the open tab. */
   @property() current = "";
 
   static override styles = [
-    base,
     css`
       :host {
         /* Level 3 — the strip, and the underline that marks the open tab. */

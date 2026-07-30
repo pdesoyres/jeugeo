@@ -5,14 +5,15 @@
 // knows nothing of the game behind it. The border pulse on a correct/wrong
 // answer arrives the same way, as a token: an animation replays on a *change*,
 // so the same tone twice in a row still has to look different from here.
-import { css, html, LitElement, nothing, type PropertyValues } from "lit";
+import { css, html, nothing, type PropertyValues } from "lit";
+import { GqElement } from "../../design-system/element.ts";
 import { customElement, property } from "lit/decorators.js";
 import type { FeedbackKind } from "../core/types.ts";
 import type { Pulse } from "../../core/types.ts";
 import { cartouche } from "./cartouche.ts";
 
 @customElement("gq-prompt")
-export class GqPrompt extends LitElement {
+export class GqPrompt extends GqElement {
   /** The instruction line ("Cliquez sur"…). */
   @property() label = "";
   /** The name to find — empty in flags mode, which shows {@link flagUrl} instead. */

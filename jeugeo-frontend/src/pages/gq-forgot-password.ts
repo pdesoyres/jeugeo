@@ -8,9 +8,9 @@
 // addresses into this form must not learn. Hence a confirmation that carefully
 // promises nothing — "si un compte…" — and no failure to report but a server that is
 // down or unable to send at all.
-import { css, html, LitElement, nothing } from "lit";
+import { css, html, nothing } from "lit";
+import { GqElement } from "../design-system/element.ts";
 import { customElement, state } from "lit/decorators.js";
-import { base } from "../design-system/styles/base.ts";
 import { fields } from "../design-system/styles/controls.ts";
 import { apiForgotPassword } from "../core/api.ts";
 import { type Failure, fieldError, formError, reportFailure } from "../core/errors.ts";
@@ -23,9 +23,8 @@ import "../design-system/components/gq-link.ts";
 import "../design-system/components/gq-message.ts";
 
 @customElement("gq-forgot-password")
-export class GqForgotPassword extends LitElement {
+export class GqForgotPassword extends GqElement {
   static override styles = [
-    base,
     fields,
     cardText,
     css`

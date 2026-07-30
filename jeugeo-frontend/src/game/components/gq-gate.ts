@@ -3,7 +3,8 @@
 // owns the countdown timing; the page passes each value down as `count`, and
 // pressing the button emits a bubbling `gq-start` event back. Each new count
 // value is a fresh element (via keyed), so the pop animation restarts on its own.
-import { css, html, LitElement } from "lit";
+import { css, html } from "lit";
+import { GqElement } from "../../design-system/element.ts";
 import { customElement, property } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { emit } from "../../lib/dom.ts";
@@ -11,7 +12,7 @@ import { icon, iconStyles } from "../../design-system/icons.ts";
 import "../../design-system/components/gq-button.ts";
 
 @customElement("gq-gate")
-export class GqGate extends LitElement {
+export class GqGate extends GqElement {
   /** The countdown value to show ("3", "2", "1", "Partez !"); empty = the start button. */
   @property() count = "";
 

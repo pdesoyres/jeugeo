@@ -17,15 +17,14 @@
 //   · role="status" — a reader has no way of seeing that a list is missing, so the
 //     wait is spoken. Announcing on insertion is the same bargain <gq-message> makes
 //     with role="alert": the region is created at the moment it has something to say.
-import { css, html, LitElement } from "lit";
+import { css, html } from "lit";
+import { GqElement } from "../element.ts";
 import { customElement } from "lit/decorators.js";
-import { base } from "../styles/base.ts";
 import "./gq-spinner.ts";
 
 @customElement("gq-loading")
-export class GqLoading extends LitElement {
+export class GqLoading extends GqElement {
   static override styles = [
-    base,
     css`
       :host {
         /* Level 3. --gq-loading-delay is the quarter second of the note above: it is

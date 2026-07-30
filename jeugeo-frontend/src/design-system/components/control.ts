@@ -24,13 +24,13 @@
 // Waiting is the control's business too, through `loading`: it is the control that
 // was clicked, so it is the control that has to say the click was heard (see
 // gq-spinner.ts, and the rule in CLAUDE.md).
-import { css, html, LitElement, nothing, type CSSResultGroup } from "lit";
+import { css, html, nothing, type CSSResultGroup } from "lit";
+import { GqElement } from "../element.ts";
 import { property } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { base } from "../styles/base.ts";
 import "./gq-spinner.ts";
 
-export class GqControl extends LitElement {
+export class GqControl extends GqElement {
   /** Form-associated so that `type="submit"` can find its form (see below). */
   static formAssociated = true;
 
@@ -62,7 +62,6 @@ export class GqControl extends LitElement {
   private boundForm: HTMLFormElement | null = null;
 
   static override styles: CSSResultGroup = [
-    base,
     css`
       :host {
         /* Level 3 — what every control, dressed or bare, lets a theme name.

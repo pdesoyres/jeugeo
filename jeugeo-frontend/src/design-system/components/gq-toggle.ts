@@ -7,18 +7,17 @@
 //
 // Named <gq-toggle> and not <gq-switch> because `gq-switch` is already the event
 // the header fires to switch profile (see components/gq-hud.ts).
-import { css, html, LitElement } from "lit";
+import { css, html } from "lit";
+import { GqElement } from "../element.ts";
 import { customElement, property } from "lit/decorators.js";
-import { base } from "../styles/base.ts";
 
 @customElement("gq-toggle")
-export class GqToggle extends LitElement {
+export class GqToggle extends GqElement {
   @property({ type: Boolean }) checked = false;
   /** Read by a screen through `aria-label` on the host when there is no text. */
   @property() label = "";
 
   static override styles = [
-    base,
     css`
       :host {
         /* Level 3. Four of these are given and three are derived, because the
