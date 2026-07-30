@@ -435,9 +435,7 @@ export class GqHud extends GqElement {
               >
                 ${icon("user")}<span>${name}</span>
                 ${id === currentId
-                  ? html`<span class="tick"
-                      >${icon("check")}<span class="sr-only"> (profil actif)</span></span
-                    >`
+                  ? html`<span class="tick">${icon("check", "Profil actif")}</span>`
                   : nothing}
               </gq-button>
             </div>

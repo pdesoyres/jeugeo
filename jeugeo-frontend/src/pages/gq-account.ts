@@ -248,7 +248,10 @@ export class GqAccount extends GqElement {
         font-weight: var(--gq-font-weight-semibold);
         overflow-wrap: anywhere;
       }
+      /* The mark is the whole of what this says, so it centres on the row rather
+         than sitting on a text baseline it has no text to share. */
       .tick {
+        display: inline-flex;
         color: var(--gq-color-accent-ink);
       }
       /* Push the actions to the right of the row (the name grows, they don't).
@@ -771,11 +774,7 @@ export class GqAccount extends GqElement {
       <div class="profile-row">
         <span class="profile-avatar">${icon("user")}</span>
         <span class="profile-name">${name}</span>
-        ${active
-          ? html`<span class="tick"
-              >${icon("check")}<span class="sr-only">(profil actif)</span></span
-            >`
-          : nothing}
+        ${active ? html`<span class="tick">${icon("check", "Profil actif")}</span>` : nothing}
         <gq-link title="Renommer" ?disabled=${this.waiting} @click=${() => this.startRename(id)}>
           ${icon("pencil")} Renommer
         </gq-link>

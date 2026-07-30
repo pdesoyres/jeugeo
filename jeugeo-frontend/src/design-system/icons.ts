@@ -91,9 +91,24 @@ export const iconStyles = css`
   }
 `;
 
-/** One icon, at the size and colour of the text around it. */
-export function icon(name: IconName): TemplateResult {
-  return html`<svg class="gq-icon" viewBox=${VIEW_BOX} aria-hidden="true" focusable="false">
-    ${unsafeSVG(BODIES[name])}
-  </svg>`;
+/**
+ * One icon, at the size and colour of the text around it.
+ *
+ * Decorative by default — `aria-hidden`, because the words beside it already say
+ * what it means, and a reader announcing both says everything twice. Pass a
+ * `label` for the other case: an icon that is the *only* thing saying something,
+ * where the alternative is a `.sr-only` span of text that has to be positioned
+ * out of sight and kept aligned with a glyph it is not part of. The name then
+ * rides on the icon itself, as its `<title>`, which is what an `<svg role="img">`
+ * is read by.
+ */
+export function icon(name: IconName, label?: string): TemplateResult {
+  return label === undefined
+    ? html`<svg class="gq-icon" viewBox=${VIEW_BOX} aria-hidden="true" focusable="false">
+        ${unsafeSVG(BODIES[name])}
+      </svg>`
+    : html`<svg class="gq-icon" viewBox=${VIEW_BOX} role="img" focusable="false">
+        <title>${label}</title>
+        ${unsafeSVG(BODIES[name])}
+      </svg>`;
 }
