@@ -7,7 +7,7 @@ import { config } from "./config.ts";
 import { registerContentSecurityPolicy } from "./lib/csp.ts";
 import { registerErrorHandler } from "./lib/http-error.ts";
 import { getLogger } from "./lib/logger.ts";
-import { apiRoutes } from "./routes/api.ts";
+import { apiRoutes, HEALTH_ROUTE } from "./routes/api.ts";
 
 // Web process (Node runtime on Clever Cloud). Acts as the reverse proxy in
 // production: serves the built frontend (the GéoQuizz SPA) and exposes the API
@@ -21,6 +21,11 @@ import { apiRoutes } from "./routes/api.ts";
 export async function buildServer() {
   // Built frontend (Vite outDir). jeugeo-backend/src -> ../../jeugeo-frontend/dist.
   const distDir = fileURLToPath(new URL("../../jeugeo-frontend/dist", import.meta.url));
+
+  // Where the API is mounted, said once: the not-found handler tells an API miss
+  // from an SPA path by it, and the redirect below spares the health check by it.
+  const API_PREFIX = "/api";
+  const healthPath = `${API_PREFIX}${HEALTH_ROUTE}`;
 
   // Fastify logs through the same scribe logger as the rest of the app.
   //
@@ -64,12 +69,15 @@ export async function buildServer() {
   // also why cookies, activation links and the OAuth redirect_uri only ever have
   // one origin to be issued for.
   //
-  // Only requests that came through the edge are moved: the platform's health
-  // check reaches the instance by address, and a 301 in its face would fail the
-  // deployment. `x-forwarded-proto` is what the edge always adds and it never has.
+  // The health check is never moved, whatever host it arrives under: the platform
+  // reads it to decide whether this instance takes traffic at all, so a 301 in its
+  // face fails the deployment outright — for the same reason it sits outside every
+  // rate-limit bucket. Exempting the path is what works; exempting what arrives
+  // without `x-forwarded-proto` does not, since the check carries that header too.
   const canonical = new URL(config.auth.publicBaseUrl);
   app.addHook("onRequest", async (req, reply) => {
-    if (!req.headers["x-forwarded-proto"]) return;
+    // The query string is not part of the path, and the probe is free to carry one.
+    if (req.url.split("?", 1)[0] === healthPath) return;
     if (req.headers.host === canonical.host) return;
     return reply
       .header("cache-control", "no-store")
@@ -79,7 +87,7 @@ export async function buildServer() {
   // Signs/verifies the session cookie set by the auth routes.
   await app.register(fastifyCookie, { secret: config.auth.sessionSecret });
 
-  await app.register(apiRoutes, { prefix: "/api" });
+  await app.register(apiRoutes, { prefix: API_PREFIX });
 
   // Serves the built bundle; existing files (assets, index.html) are returned
   // directly, missing paths fall through to the not-found handler.
@@ -88,7 +96,7 @@ export async function buildServer() {
   // SPA fallback: unknown GET paths serve the app shell so client-side routing
   // survives a hard refresh. API misses stay JSON 404s.
   app.setNotFoundHandler((req, reply) => {
-    if (req.method !== "GET" || req.url.startsWith("/api")) {
+    if (req.method !== "GET" || req.url.startsWith(API_PREFIX)) {
       return reply.code(404).send({ error: "Ressource introuvable.", code: "not_found" });
     }
     return reply.sendFile("index.html");

@@ -13,6 +13,11 @@ import { profileRoutes } from "./profiles.ts";
 
 const log = getLogger("api");
 
+// The platform's readiness probe, named here rather than spelled out twice: the
+// canonical-host redirect in server.ts has to let it through, and a path the two
+// files each held their own copy of is a path they could disagree about.
+export const HEALTH_ROUTE = "/health";
+
 // API routes, mounted under /api. The ZodTypeProvider is set once here (via the
 // FastifyPluginAsyncZod type) and inherited by every child plugin, so route
 // modules get Zod-typed request/response without repeating withTypeProvider.
@@ -31,7 +36,7 @@ export const apiRoutes: FastifyPluginAsyncZod = async (app) => {
 
   const HealthResponse = z.object({ status: z.string(), db: z.enum(["up", "down"]) });
   app.get(
-    "/health",
+    HEALTH_ROUTE,
     // The one route outside every bucket: the platform reads it to decide whether this
     // instance takes traffic, so a 429 here would take the app out of rotation rather
     // than slow anybody down.
