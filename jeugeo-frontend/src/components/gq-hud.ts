@@ -88,7 +88,7 @@ export class GqHud extends LitElement {
 
         --gq-hud-title-font: var(--gq-font-display);
         --gq-hud-title-font-size: var(--gq-font-size-title-lg);
-        --gq-hud-title-accent: var(--gq-color-danger);
+        --gq-hud-title-accent: var(--gq-color-danger-ink);
         --gq-hud-title-accent-hover: var(--gq-color-accent-ink);
         --gq-hud-logo-size: var(--gq-space-7xl);
 
@@ -129,7 +129,7 @@ export class GqHud extends LitElement {
         --gq-hud-stat-color: var(--gq-color-text);
         --gq-hud-stat-label-color: var(--gq-color-text-muted);
         --gq-hud-stat-label-font-size: var(--gq-font-size-caption);
-        --gq-hud-record-color: var(--gq-color-danger);
+        --gq-hud-record-color: var(--gq-color-danger-ink);
         --gq-hud-record-scale: 1.12;
       }
       /* The band, and everything hanging off it (the tear along its lower edge,
@@ -235,7 +235,7 @@ export class GqHud extends LitElement {
       .account-pick .tick {
         margin-left: auto;
         display: inline-flex;
-        color: var(--gq-color-success);
+        color: var(--gq-color-success-ink);
       }
       .account-sep {
         width: 100%;

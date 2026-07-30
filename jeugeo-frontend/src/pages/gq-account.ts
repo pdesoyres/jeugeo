@@ -250,7 +250,7 @@ export class GqAccount extends LitElement {
         overflow-wrap: anywhere;
       }
       .tick {
-        color: var(--gq-color-accent);
+        color: var(--gq-color-accent-ink);
       }
       /* Push the actions to the right of the row (the name grows, they don't).
          While renaming, the field takes the space instead. */

@@ -33,8 +33,8 @@ export class GqMessage extends LitElement {
            the two a screen draws, what follows does not jump. */
         --gq-message-font-size: var(--gq-font-size-body);
         --gq-message-font-weight: var(--gq-font-weight-semibold);
-        --gq-message-color-error: var(--gq-color-danger);
-        --gq-message-color-notice: var(--gq-color-success);
+        --gq-message-color-error: var(--gq-color-danger-ink);
+        --gq-message-color-notice: var(--gq-color-success-ink);
         --gq-message-color-empty: var(--gq-color-text-muted);
         --gq-message-empty-padding: var(--gq-space-6xl) var(--gq-space-none);
 

@@ -24,7 +24,7 @@ export const fieldLook = css`
     --gq-field-color: var(--gq-color-text);
     --gq-field-border-color: var(--gq-color-border);
     --gq-field-border-color-focus: var(--gq-color-accent);
-    --gq-field-border-color-invalid: var(--gq-color-danger);
+    --gq-field-border-color-invalid: var(--gq-color-danger-ink);
     --gq-field-border-width: var(--gq-border-width-emphasis);
     --gq-field-radius: var(--gq-radius-2xl);
     --gq-field-padding: var(--gq-pad-field);

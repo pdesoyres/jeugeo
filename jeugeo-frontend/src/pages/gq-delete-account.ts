@@ -48,7 +48,7 @@ export class GqDeleteAccount extends LitElement {
       :host {
         --gq-delete-item-indent: var(--gq-space-5xl);
         --gq-delete-mark-inset: var(--gq-space-2xs);
-        --gq-delete-mark-color: var(--gq-color-danger);
+        --gq-delete-mark-color: var(--gq-color-danger-ink);
       }
       ul {
         margin: 0 0 var(--gq-space-4xl);

@@ -28,7 +28,7 @@ export class GqLink extends GqControl {
            the one blue word on a cream sheet. */
         --gq-link-color: var(--gq-color-text-muted);
         --gq-link-color-hover: var(--gq-color-accent-ink);
-        --gq-link-color-danger: var(--gq-color-danger);
+        --gq-link-color-danger: var(--gq-color-danger-ink);
         --gq-link-font-size: var(--gq-font-size-body);
         --gq-link-font-weight: var(--gq-font-weight-bold);
         --gq-link-padding: var(--gq-space-2xs);

@@ -97,13 +97,13 @@ export class GqPrompt extends LitElement {
         font-weight: var(--gq-font-weight-semibold);
       }
       .feedback.good {
-        color: var(--gq-color-success);
+        color: var(--gq-color-success-ink);
       }
       .feedback.bad {
-        color: var(--gq-color-danger);
+        color: var(--gq-color-danger-ink);
       }
       .feedback.warn {
-        color: var(--gq-color-warning);
+        color: var(--gq-color-warning-ink);
       }
       /* The card-border pulse on a correct (green) / wrong (red) answer. */
       :host(.flash-good) {

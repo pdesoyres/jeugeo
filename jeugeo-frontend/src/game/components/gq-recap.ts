@@ -27,7 +27,7 @@ export class GqRecap extends LitElement {
       :host {
         --gq-recap-score-font: var(--gq-font-display);
         --gq-recap-score-font-size: var(--gq-font-size-display);
-        --gq-recap-score-color: var(--gq-color-accent);
+        --gq-recap-score-color: var(--gq-color-accent-ink);
         --gq-recap-board-max-height: 150px;
         --gq-recap-board-row-padding: var(--gq-space-2xs) var(--gq-space-sm);
         --gq-recap-board-row-radius: var(--gq-radius-lg);
@@ -71,10 +71,10 @@ export class GqRecap extends LitElement {
         margin-top: var(--gq-space-xs);
       }
       .rc-record.perso {
-        color: var(--gq-color-warning);
+        color: var(--gq-color-warning-ink);
       }
       .rc-record.global {
-        color: var(--gq-color-accent);
+        color: var(--gq-color-accent-ink);
       }
       .rc-board {
         margin-top: var(--gq-space-md);
@@ -143,7 +143,7 @@ export class GqRecap extends LitElement {
       }
       .rc-board .sc {
         font-variant-numeric: tabular-nums;
-        color: var(--gq-color-accent);
+        color: var(--gq-color-accent-ink);
         font-weight: var(--gq-font-weight-bold);
       }
       .rc-actions {

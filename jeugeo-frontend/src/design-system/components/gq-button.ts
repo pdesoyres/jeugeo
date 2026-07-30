@@ -69,7 +69,7 @@ export class GqButton extends GqControl {
         --gq-button-provider-radius: var(--gq-radius-2xl);
         --gq-button-provider-padding: var(--gq-pad-control);
 
-        --gq-button-destructive-color: var(--gq-color-danger);
+        --gq-button-destructive-color: var(--gq-color-danger-ink);
         --gq-button-destructive-border-color: var(--gq-color-danger);
         --gq-button-destructive-bg: var(--gq-color-surface-sunken);
         --gq-button-destructive-bg-hover: var(--gq-color-danger-wash);

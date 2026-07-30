@@ -88,7 +88,7 @@ export class GqCombobox extends LitElement {
         --gq-combobox-option-radius: var(--gq-radius-lg);
         --gq-combobox-option-font-size: var(--gq-font-size-body-lg);
         --gq-combobox-option-bg-active: var(--gq-color-surface-raised);
-        --gq-combobox-option-color-selected: var(--gq-color-accent);
+        --gq-combobox-option-color-selected: var(--gq-color-accent-ink);
         --gq-combobox-option-indent: var(--gq-space-4xl);
         --gq-combobox-section-color: var(--gq-color-text-muted);
         --gq-combobox-section-font-size: var(--gq-font-size-caption);
