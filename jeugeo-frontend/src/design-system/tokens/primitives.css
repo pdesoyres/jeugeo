@@ -227,6 +227,40 @@
     5px 29%
   );
 
+  /* ---- matter -----------------------------------------------------------
+     What a *texture* is made of, which the ramps above could not say. A colour
+     ramp themes a rule; it cannot theme the ruling. These four ladders are the
+     axes every pattern in the app is drawn on — how far apart two threads run,
+     how thick one is, which way they lean, and how far a thing is blurred.
+
+     The pitch lands on the spacing ladder on purpose: a weave that shares the
+     app's rhythm reads as part of the same sheet. The line lands on the border
+     ladder for the same reason. */
+  --gq-blur-0: 0px;
+  --gq-blur-1: 2px;
+  --gq-blur-2: 4px;
+  --gq-blur-3: 8px;
+  --gq-blur-4: 16px;
+
+  --gq-grid-pitch-1: var(--gq-space-4);
+  --gq-grid-pitch-2: var(--gq-space-5);
+  --gq-grid-pitch-3: var(--gq-space-14);
+  --gq-grid-line-1: var(--gq-border-width-1);
+  --gq-grid-line-2: var(--gq-border-width-2);
+
+  /* 45° is the hatch over what cannot be played; the two 68s are the weave of
+     the table, crossing rather than gridding — which is what tells a sheet of
+     paper from a sheet of graph paper. */
+  --gq-hatch-angle-1: 45deg;
+  --gq-hatch-angle-2: 68deg;
+  --gq-hatch-angle-3: -68deg;
+
+  /* How far off true a sheet is laid. Nothing in this direction tilts today —
+     every sheet is cut crooked instead — but a tilt is an axis a direction is
+     made of, and it has nowhere else to be named. */
+  --gq-tilt-1: 0.6deg;
+  --gq-tilt-2: 1.8deg;
+
   /* ---- depth ------------------------------------------------------------
      Two shadows per depth: the hard one is the paper's edge, the soft one is
      the light coming round it. */

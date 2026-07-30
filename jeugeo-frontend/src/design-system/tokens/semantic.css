@@ -328,6 +328,51 @@
   --gq-paper-press: var(--gq-lift-1);
   --gq-paper-edge: var(--gq-color-border-strong);
 
+  /* ---- matter and pattern ----------------------------------------------
+     A texture is not a colour, and until these existed only its colour was
+     themeable: `--gq-color-grain` could be re-pointed, the ruling it coloured
+     could not. Here are its axes.
+
+     `--gq-hatch` is the whole gradient under one name, which is the other half
+     of the lesson: a custom property may hold an entire `background` layer list,
+     so a pattern is as themeable as a fill. It is a *finite* value — see rule
+     (b) at the top of this file: re-pointing `--gq-color-water-hatch` under some
+     subtree will not reach inside it. */
+  --gq-blur-none: var(--gq-blur-0);
+  --gq-blur-sm: var(--gq-blur-1);
+  --gq-blur-md: var(--gq-blur-2);
+  --gq-blur-lg: var(--gq-blur-3);
+  --gq-blur-xl: var(--gq-blur-4);
+
+  --gq-grid-pitch-fine: var(--gq-grid-pitch-1);
+  --gq-grid-pitch-coarse: var(--gq-grid-pitch-2);
+  --gq-grid-line: var(--gq-grid-line-1);
+  --gq-color-grid-fine: var(--gq-color-grain);
+  --gq-color-grid-coarse: var(--gq-color-grain);
+
+  /* The hatch, and the four things it is made of. The band is half the step, so
+     widening the step keeps the duty even instead of asking a theme to solve for
+     two numbers at once — the failure the *other* hatch in this app had, where
+     `59` was an unwritten `60 − 1`. */
+  --gq-hatch-angle: var(--gq-hatch-angle-1);
+  --gq-hatch-step: var(--gq-grid-pitch-coarse);
+  --gq-hatch-band: calc(var(--gq-hatch-step) / 2);
+  --gq-hatch-ground: var(--gq-color-canvas-deep);
+  --gq-hatch-ink: var(--gq-color-water-hatch);
+  --gq-hatch: repeating-linear-gradient(
+    var(--gq-hatch-angle),
+    var(--gq-hatch-ground) 0 var(--gq-hatch-band),
+    var(--gq-hatch-ink) var(--gq-hatch-band) var(--gq-hatch-step)
+  );
+
+  /* The weave of the table: two very faint rulings crossing at opposite angles.
+     Same shape as the hatch — one composite, and the axes beside it. */
+  --gq-weave-angle-a: var(--gq-hatch-angle-2);
+  --gq-weave-angle-b: var(--gq-hatch-angle-3);
+  --gq-weave-thread: var(--gq-grid-line);
+  --gq-weave-pitch: var(--gq-grid-pitch-fine);
+  --gq-weave-ink: var(--gq-color-grid-fine);
+
   /* ---- depth ----------------------------------------------------------- */
   /* How far off the table a sheet sits: an inline image, a toast, a dropdown,
      a card. */
