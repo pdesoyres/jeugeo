@@ -263,30 +263,103 @@
 
   /* ---- depth ------------------------------------------------------------
      Two shadows per depth: the hard one is the paper's edge, the soft one is
-     the light coming round it. */
+     the light coming round it.
+
+     The four composites below were literals with their offset, blur and opacity
+     welded together, which left no way of saying "keep the depths, drop the
+     blur" — a thing three directions wanted and none could have. So each axis is
+     a ladder of its own now, and the composites are built from them:
+
+       offset  — `--gq-lift-*` is already that ladder; the edge layer *is* the
+                 paper's thickness, and its blur is zero by definition here.
+       blur    — `--gq-shadow-cast-blur-*`, the light coming round the sheet.
+       opacity — `--gq-shadow-edge-alpha-*` and `--gq-shadow-cast-alpha-*`.
+
+     `--gq-highlight-rgb` is the counterpart of `--gq-shadow-rgb`: on a pale
+     ground an elevation is said as much by a line of light along the top edge as
+     by a shadow under the bottom one, and there was no way to name that light. */
+  --gq-highlight-rgb: 255 255 255;
+
+  --gq-shadow-edge-alpha-1: 0.1;
+  --gq-shadow-edge-alpha-2: 0.12;
+  --gq-shadow-edge-alpha-3: 0.13;
+  --gq-shadow-edge-alpha-4: 0.14;
+  --gq-shadow-cast-alpha-1: 0.12;
+  --gq-shadow-cast-alpha-2: 0.16;
+  --gq-shadow-cast-alpha-3: 0.2;
+  --gq-shadow-cast-alpha-4: 0.24;
+  --gq-shadow-cast-offset-1: var(--gq-lift-2);
+  --gq-shadow-cast-offset-2: var(--gq-lift-3);
+  --gq-shadow-cast-offset-3: var(--gq-space-6);
+  --gq-shadow-cast-offset-4: var(--gq-space-10);
+  --gq-shadow-cast-blur-1: var(--gq-lift-3);
+  --gq-shadow-cast-blur-2: var(--gq-space-6);
+  --gq-shadow-cast-blur-3: var(--gq-space-11);
+  --gq-shadow-cast-blur-4: var(--gq-space-14);
+
   --gq-shadow-1:
-    0 var(--gq-lift-1) 0 rgb(var(--gq-shadow-rgb) / 0.1),
-    0 var(--gq-lift-2) var(--gq-lift-3) rgb(var(--gq-shadow-rgb) / 0.12);
+    0 var(--gq-lift-1) 0 rgb(var(--gq-shadow-rgb) / var(--gq-shadow-edge-alpha-1)),
+    0 var(--gq-shadow-cast-offset-1) var(--gq-shadow-cast-blur-1)
+      rgb(var(--gq-shadow-rgb) / var(--gq-shadow-cast-alpha-1));
   --gq-shadow-2:
-    0 var(--gq-lift-2) 0 rgb(var(--gq-shadow-rgb) / 0.12),
-    0 var(--gq-lift-3) var(--gq-space-6) rgb(var(--gq-shadow-rgb) / 0.16);
+    0 var(--gq-lift-2) 0 rgb(var(--gq-shadow-rgb) / var(--gq-shadow-edge-alpha-2)),
+    0 var(--gq-shadow-cast-offset-2) var(--gq-shadow-cast-blur-2)
+      rgb(var(--gq-shadow-rgb) / var(--gq-shadow-cast-alpha-2));
   --gq-shadow-3:
-    0 var(--gq-lift-3) 0 rgb(var(--gq-shadow-rgb) / 0.13),
-    0 var(--gq-space-6) var(--gq-space-11) rgb(var(--gq-shadow-rgb) / 0.2);
+    0 var(--gq-lift-3) 0 rgb(var(--gq-shadow-rgb) / var(--gq-shadow-edge-alpha-3)),
+    0 var(--gq-shadow-cast-offset-3) var(--gq-shadow-cast-blur-3)
+      rgb(var(--gq-shadow-rgb) / var(--gq-shadow-cast-alpha-3));
   --gq-shadow-4:
-    0 var(--gq-lift-4) 0 rgb(var(--gq-shadow-rgb) / 0.14),
-    0 var(--gq-space-10) var(--gq-space-14) rgb(var(--gq-shadow-rgb) / 0.24);
+    0 var(--gq-lift-4) 0 rgb(var(--gq-shadow-rgb) / var(--gq-shadow-edge-alpha-4)),
+    0 var(--gq-shadow-cast-offset-4) var(--gq-shadow-cast-blur-4)
+      rgb(var(--gq-shadow-rgb) / var(--gq-shadow-cast-alpha-4));
   --gq-shadow-text-1: 0 var(--gq-lift-2) 0 rgb(var(--gq-shadow-rgb) / 0.35);
+
+  /* The two shapes the ladder above cannot make. A bevel is a hairline of light
+     on the top inside edge — how a pale surface says "raised" where a shadow
+     would only make it grubby. A well is the same thing turned over: what a
+     window cut *into* a sheet looks like. Both are inset, so neither is a depth
+     on the ladder; they are the other two ways of stating one. */
+  --gq-shadow-bevel-1: inset 0 var(--gq-border-width-1) 0 rgb(var(--gq-highlight-rgb) / 0.55);
+  --gq-shadow-well-1: inset 0 var(--gq-lift-1) var(--gq-lift-2) rgb(var(--gq-shadow-rgb) / 0.14);
 
   /* The same depths again as filters, because a sheet that is *clipped* to its
      cut edge cannot use box-shadow: clip-path takes the shadow with it. Only
-     drop-shadow follows the silhouette. */
-  --gq-dropshadow-1: drop-shadow(0 var(--gq-lift-1) 0 rgb(var(--gq-shadow-rgb) / 0.1))
-    drop-shadow(0 var(--gq-lift-2) var(--gq-lift-3) rgb(var(--gq-shadow-rgb) / 0.14));
-  --gq-dropshadow-2: drop-shadow(0 var(--gq-lift-2) 0 rgb(var(--gq-shadow-rgb) / 0.12))
-    drop-shadow(0 var(--gq-lift-3) var(--gq-space-5) rgb(var(--gq-shadow-rgb) / 0.18));
-  --gq-dropshadow-3: drop-shadow(0 var(--gq-lift-3) 0 rgb(var(--gq-shadow-rgb) / 0.13))
-    drop-shadow(0 var(--gq-space-5) var(--gq-space-10) rgb(var(--gq-shadow-rgb) / 0.22));
+     drop-shadow follows the silhouette. The edge alphas are shared with the
+     ladder above — it is the same paper — but the cast is its own: a filter
+     blurs the silhouette rather than the box, so it needs a shorter throw to
+     read as the same height. */
+  --gq-drop-cast-alpha-1: 0.14;
+  --gq-drop-cast-alpha-2: 0.18;
+  --gq-drop-cast-alpha-3: 0.22;
+  --gq-drop-cast-offset-1: var(--gq-lift-2);
+  --gq-drop-cast-offset-2: var(--gq-lift-3);
+  --gq-drop-cast-offset-3: var(--gq-space-5);
+  --gq-drop-cast-blur-1: var(--gq-lift-3);
+  --gq-drop-cast-blur-2: var(--gq-space-5);
+  --gq-drop-cast-blur-3: var(--gq-space-10);
+
+  --gq-dropshadow-1: drop-shadow(
+      0 var(--gq-lift-1) 0 rgb(var(--gq-shadow-rgb) / var(--gq-shadow-edge-alpha-1))
+    )
+    drop-shadow(
+      0 var(--gq-drop-cast-offset-1) var(--gq-drop-cast-blur-1)
+        rgb(var(--gq-shadow-rgb) / var(--gq-drop-cast-alpha-1))
+    );
+  --gq-dropshadow-2: drop-shadow(
+      0 var(--gq-lift-2) 0 rgb(var(--gq-shadow-rgb) / var(--gq-shadow-edge-alpha-2))
+    )
+    drop-shadow(
+      0 var(--gq-drop-cast-offset-2) var(--gq-drop-cast-blur-2)
+        rgb(var(--gq-shadow-rgb) / var(--gq-drop-cast-alpha-2))
+    );
+  --gq-dropshadow-3: drop-shadow(
+      0 var(--gq-lift-3) 0 rgb(var(--gq-shadow-rgb) / var(--gq-shadow-edge-alpha-3))
+    )
+    drop-shadow(
+      0 var(--gq-drop-cast-offset-3) var(--gq-drop-cast-blur-3)
+        rgb(var(--gq-shadow-rgb) / var(--gq-drop-cast-alpha-3))
+    );
 
   /* ---- time ------------------------------------------------------------ */
   --gq-duration-1: 0.1s;

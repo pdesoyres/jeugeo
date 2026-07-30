@@ -381,9 +381,15 @@
   --gq-shadow-lg: var(--gq-shadow-3);
   --gq-shadow-xl: var(--gq-shadow-4);
   --gq-shadow-text: var(--gq-shadow-text-1);
+  /* The twins of the three above, as filters: what a sheet clipped to its cut
+     edge has to say its depth with (see the note under "paper"). */
   --gq-paper-drop-sm: var(--gq-dropshadow-1);
   --gq-paper-drop-md: var(--gq-dropshadow-2);
   --gq-paper-drop-lg: var(--gq-dropshadow-3);
+  /* Not a depth but a way of stating one: a line of light along the top inside
+     edge, and the hollow of a window cut into the sheet. */
+  --gq-shadow-bevel: var(--gq-shadow-bevel-1);
+  --gq-shadow-well: var(--gq-shadow-well-1);
 
   /* ---- motion ---------------------------------------------------------- */
   --gq-transition-fast: var(--gq-duration-2);
