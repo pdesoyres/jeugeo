@@ -76,8 +76,8 @@ export class GqCard extends LitElement {
       /* Level 3 — the sheet itself. Everything about how it is cut and how far
          it stands off the table is one token each, so a theme can put the
          scissors down (--gq-card-cut: none) without touching a rule. */
-      --gq-card-width: min(460px, 92vw);
-      --gq-card-width-wide: min(780px, 94vw);
+      --gq-card-width: min(var(--gq-measure-column), 92vw);
+      --gq-card-width-wide: min(var(--gq-measure-column-wide), 94vw);
       --gq-card-padding: var(--gq-pad-card);
       --gq-card-bg: var(--gq-color-surface);
       --gq-card-color: var(--gq-color-on-surface);

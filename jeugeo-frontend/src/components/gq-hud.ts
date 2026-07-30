@@ -341,7 +341,7 @@ export class GqHud extends LitElement {
         color: var(--gq-hud-stat-label-color);
         font-size: var(--gq-hud-stat-label-font-size);
         font-weight: var(--gq-font-weight-bold);
-        text-transform: uppercase;
+        text-transform: var(--gq-case-label);
         letter-spacing: var(--gq-letter-spacing-caption);
       }
       /* A new record: the figure is stamped down twice, in red. */
@@ -365,6 +365,8 @@ export class GqHud extends LitElement {
           color: var(--gq-hud-record-color);
         }
       }
+      /* --gq-breakpoint-tablet; see the note in gq-page.ts on why this is a
+         literal and not a var(). */
       @media (max-width: 900px) {
         :host {
           --gq-hud-padding: var(--gq-space-sm) var(--gq-space-2xl);

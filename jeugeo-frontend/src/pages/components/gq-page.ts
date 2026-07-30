@@ -40,7 +40,7 @@ export class GqPage extends LitElement {
         --gq-page-sheet-color: var(--gq-color-on-surface);
         --gq-page-sheet-cut: var(--gq-paper-cut-sheet);
         --gq-page-sheet-shadow: var(--gq-paper-drop-lg);
-        --gq-page-width: min(880px, 94vw);
+        --gq-page-width: min(var(--gq-measure-page), 94vw);
         --gq-page-margin: var(--gq-space-5xl) var(--gq-space-none) var(--gq-space-8xl);
         --gq-page-padding: var(--gq-space-6xl) var(--gq-space-6xl) var(--gq-space-9xl);
         --gq-page-min-height: 60vh;
@@ -90,6 +90,9 @@ export class GqPage extends LitElement {
         font-size: var(--gq-page-sub-font-size);
         margin: 0 0 var(--gq-page-sub-margin-bottom);
       }
+      /* --gq-breakpoint-phone. A media query is evaluated before custom
+         properties exist, so the token is a definition to check against and this
+         literal is the one place it has to be restated. */
       @media (max-width: 560px) {
         :host {
           --gq-page-padding: var(--gq-space-5xl) var(--gq-space-4xl) var(--gq-space-8xl);

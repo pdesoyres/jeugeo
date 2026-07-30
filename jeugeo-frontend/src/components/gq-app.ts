@@ -74,7 +74,7 @@ export class GqApp extends LitElement {
       :host {
         /* Level 3 — what dims the map while a screen is open. */
         --gq-app-overlay-bg: var(--gq-color-overlay);
-        --gq-app-overlay-blur: 4px;
+        --gq-app-overlay-blur: var(--gq-blur-md);
         --gq-app-placeholder-color: var(--gq-color-on-canvas-muted);
 
         display: flex;

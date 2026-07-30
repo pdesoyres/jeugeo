@@ -45,7 +45,7 @@ export class GqRecap extends LitElement {
       .rc-title {
         font-size: var(--gq-font-size-caption);
         color: var(--gq-color-text-muted);
-        text-transform: uppercase;
+        text-transform: var(--gq-case-label);
         letter-spacing: var(--gq-letter-spacing-caption-wider);
       }
       .rc-score {
@@ -82,7 +82,7 @@ export class GqRecap extends LitElement {
       }
       .rc-board-title {
         font-size: var(--gq-font-size-caption);
-        text-transform: uppercase;
+        text-transform: var(--gq-case-label);
         letter-spacing: var(--gq-letter-spacing-caption);
         color: var(--gq-color-text-muted);
         margin-bottom: var(--gq-space-2xs);

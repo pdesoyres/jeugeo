@@ -23,7 +23,7 @@ export class GqGate extends LitElement {
          replaces it. The halo widens on hover rather than changing colour, so
          both widths are named. */
         --gq-gate-bg: var(--gq-color-scrim);
-        --gq-gate-blur: 2px;
+        --gq-gate-blur: var(--gq-blur-sm);
         --gq-gate-button-font-size: var(--gq-font-size-title-xs);
         --gq-gate-button-padding: var(--gq-space-2xl) var(--gq-space-8xl);
         --gq-gate-button-radius: var(--gq-radius-xl);
@@ -35,6 +35,9 @@ export class GqGate extends LitElement {
         --gq-gate-count-font: var(--gq-font-display);
         --gq-gate-count-font-size: var(--gq-font-size-countdown);
         --gq-gate-count-color: var(--gq-color-text);
+        /* One digit wide, so 3 → 2 → 1 does not make the box breathe. */
+        --gq-gate-count-min-width: 1ch;
+        --gq-gate-count-duration: var(--gq-duration-pulse);
         --gq-gate-count-shadow: var(--gq-shadow-text);
 
         position: absolute;
@@ -75,8 +78,8 @@ export class GqGate extends LitElement {
         font-weight: var(--gq-font-weight-semibold);
         color: var(--gq-gate-count-color);
         text-shadow: var(--gq-gate-count-shadow);
-        min-width: 1ch;
-        animation: countPop 0.8s var(--gq-easing);
+        min-width: var(--gq-gate-count-min-width);
+        animation: countPop var(--gq-gate-count-duration) var(--gq-easing);
       }
       @keyframes countPop {
         0% {

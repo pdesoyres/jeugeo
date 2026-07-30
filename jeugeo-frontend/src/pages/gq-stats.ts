@@ -76,7 +76,7 @@ export class GqStats extends LitElement {
       .box small {
         color: var(--gq-color-text-muted);
         font-size: var(--gq-font-size-caption);
-        text-transform: uppercase;
+        text-transform: var(--gq-case-label);
         letter-spacing: var(--gq-letter-spacing-caption);
       }
       .hist-title {

@@ -27,7 +27,7 @@ export const cartouche = css`
        the game surface inherits the shell's colour and the country's name comes
        out cream on cream. */
     --gq-cartouche-color: var(--gq-color-on-surface-cartouche);
-    --gq-cartouche-blur: 0px;
+    --gq-cartouche-blur: var(--gq-blur-none);
     --gq-cartouche-border-color: var(--gq-color-border);
     --gq-cartouche-radius: var(--gq-radius-2xl);
     /* The double edge, as two rings at zero blur. The outer one is the inner one

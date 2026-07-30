@@ -43,7 +43,8 @@ export class GqPrompt extends LitElement {
           var(--gq-color-pin-halo) 50%,
           transparent
         );
-        --gq-prompt-life-size: var(--gq-space-md);
+        --gq-prompt-life-size: var(--gq-mark-size);
+        --gq-prompt-life-radius: var(--gq-radius-round);
         --gq-prompt-life-color: var(--gq-color-accent);
         --gq-prompt-life-color-spent: var(--gq-color-life-spent);
         --gq-prompt-life-glow: 0 0 var(--gq-space-sm) var(--gq-color-accent-glow);
@@ -54,7 +55,7 @@ export class GqPrompt extends LitElement {
       .label {
         font-size: var(--gq-font-size-caption);
         color: var(--gq-prompt-label-color);
-        text-transform: uppercase;
+        text-transform: var(--gq-case-label);
         letter-spacing: var(--gq-letter-spacing-caption-widest);
       }
       .country-name {
@@ -82,7 +83,7 @@ export class GqPrompt extends LitElement {
       .life {
         width: var(--gq-prompt-life-size);
         height: var(--gq-prompt-life-size);
-        border-radius: var(--gq-radius-round);
+        border-radius: var(--gq-prompt-life-radius);
         background: var(--gq-prompt-life-color);
         box-shadow: var(--gq-prompt-life-glow);
       }

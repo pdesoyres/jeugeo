@@ -46,7 +46,7 @@ export class GqProviderButtons extends LitElement {
         gap: var(--gq-space-md);
         color: var(--gq-providers-sep-color);
         font-size: var(--gq-providers-sep-font-size);
-        text-transform: uppercase;
+        text-transform: var(--gq-case-label);
         letter-spacing: var(--gq-letter-spacing-caption-wide);
         margin: var(--gq-providers-sep-margin);
       }

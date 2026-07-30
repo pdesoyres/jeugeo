@@ -154,7 +154,7 @@ export class GqCombobox extends LitElement {
       li.section {
         font-size: var(--gq-combobox-section-font-size);
         font-weight: var(--gq-font-weight-bold);
-        text-transform: uppercase;
+        text-transform: var(--gq-case-label);
         letter-spacing: var(--gq-letter-spacing-caption-wide);
         color: var(--gq-combobox-section-color);
         margin-top: var(--gq-space-2xs);

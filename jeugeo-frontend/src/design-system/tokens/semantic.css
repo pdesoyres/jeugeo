@@ -309,7 +309,7 @@
   --gq-letter-spacing-display: var(--gq-letter-spacing-00);
   --gq-letter-spacing-tight: var(--gq-letter-spacing-0);
   --gq-letter-spacing-title: var(--gq-letter-spacing-1);
-  --gq-letter-spacing-numeric: var(--gq-letter-spacing-0);
+  --gq-letter-spacing-numeric: var(--gq-letter-spacing-1);
   --gq-letter-spacing-caption: var(--gq-letter-spacing-2);
   --gq-letter-spacing-caption-wide: var(--gq-letter-spacing-3);
   --gq-letter-spacing-caption-wider: var(--gq-letter-spacing-4);
@@ -372,6 +372,10 @@
   --gq-measure-column-wide: var(--gq-measure-3);
   --gq-measure-page: var(--gq-measure-4);
   --gq-tap-target: var(--gq-touch-1);
+  /* The diameter of a mark the eye *counts* — one of the three lives on the
+     question card. It happens to be the same ten pixels as a gap, and it is not
+     a gap: widening the app's gutters must not fatten the lives. */
+  --gq-mark-size: var(--gq-space-5);
 
   /* ---- where the layout turns -------------------------------------------
      Declarative, and *not operative*: `@media (max-width: var(--gq-breakpoint-

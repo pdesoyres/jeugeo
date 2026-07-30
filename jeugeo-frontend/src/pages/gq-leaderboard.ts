@@ -46,6 +46,7 @@ export class GqLeaderboard extends LitElement {
         --gq-leaderboard-rank-color: var(--gq-color-text-muted);
         --gq-leaderboard-score-font-size: var(--gq-font-size-title-sm);
         --gq-leaderboard-score-color: var(--gq-color-accent-ink);
+        --gq-leaderboard-score-tracking: var(--gq-letter-spacing-numeric);
       }
       .note {
         color: var(--gq-color-text-muted);
@@ -114,7 +115,12 @@ export class GqLeaderboard extends LitElement {
         font-weight: var(--gq-font-weight-bold);
         font-size: var(--gq-leaderboard-score-font-size);
         color: var(--gq-leaderboard-score-color);
+        /* A column of figures, said twice: tabular figures so the digits line
+           up, and the tracking a column wants — which is none. Stated rather
+           than left to the default, because tracking a column is exactly how a
+           column stops being one. */
         font-variant-numeric: tabular-nums;
+        letter-spacing: var(--gq-leaderboard-score-tracking);
       }
     `,
   ];
