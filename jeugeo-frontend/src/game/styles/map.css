@@ -10,198 +10,514 @@
    Everything below reads those names and nothing else — no literal colour, no
    literal stroke width — which is what lets a theme repaint the map without
    touching a single rule. */
-#map {
-  /* ---- fills ---- */
-  --gq-map-land: var(--gq-color-land);
-  --gq-map-land-hover: var(--gq-color-accent);
-  --gq-map-land-muted: var(--gq-color-land-muted);
-  --gq-map-water-play: var(--gq-color-water-play);
-  --gq-map-water-idle: var(--gq-color-water-idle);
-  --gq-map-water-rim: var(--gq-color-water-rim);
-  --gq-map-water-rim-idle: var(--gq-color-water-rim-idle);
-  --gq-map-water-hatch: var(--gq-color-water-hatch);
-  --gq-map-river-play: var(--gq-color-river-play);
-  --gq-map-river-idle: var(--gq-color-river-idle);
-  /* What a zone has just become, and what it stays. All four are the *map's*
-     tones and not the message ones: a shape is read at a glance from across the
-     screen and a word is read on cream, which is two different greens. Six rules
-     below used to name --gq-color-success / --gq-color-danger straight, so half
-     of this decision was themeable through --gq-map-* and half was not. */
-  --gq-map-correct: var(--gq-color-zone-correct);
-  --gq-map-wrong: var(--gq-color-zone-wrong);
-  --gq-map-solved: var(--gq-color-zone-solved);
-  --gq-map-missed: var(--gq-color-zone-missed);
-  --gq-map-correct-flash: var(--gq-color-zone-correct-flash);
-  --gq-map-reveal-flash: var(--gq-color-zone-reveal-flash);
 
-  /* ---- strokes ---- */
-  --gq-map-stroke-land: var(--gq-color-land-stroke);
-  --gq-map-stroke-land-light: var(--gq-color-land-stroke-light);
-  --gq-map-stroke-land-mute: var(--gq-color-land-stroke-mute);
-  --gq-map-stroke-region: var(--gq-color-region-border);
-  --gq-map-stroke-width-zone: 1.2;
-  --gq-map-stroke-width-hairline: 0.7;
-  --gq-map-stroke-width-context: 0.8;
-  --gq-map-stroke-width-dot: 1.3;
-  --gq-map-stroke-width-region: 2.4;
-  /* The marine and river shapes are swollen by their own stroke until the
-     slivers the source data leaves along the coasts fall inside them; the rim is
-     the wider of the two, so what shows past the water is a thin outline. */
-  --gq-map-stroke-width-sea: 14;
-  --gq-map-stroke-width-sea-rim: 15.6;
-  --gq-map-stroke-width-river: 2.8;
-  --gq-map-stroke-width-river-near: 5.5;
-  --gq-map-stroke-width-river-reveal: 4.5;
-  --gq-map-stroke-width-river-idle: 1.4;
+/* ----------------------------------------------------------------------------
+   THE CASCADE, SAID OUT LOUD.
 
-  /* ---- the marks a guess leaves ---- */
-  --gq-map-guess: var(--gq-color-accent);
-  --gq-map-guess-real: var(--gq-color-success);
-  --gq-map-pin-halo: var(--gq-color-pin-halo);
-  --gq-map-guess-dash: 5 4;
-  --gq-map-locator-dash: 4 3;
-  --gq-map-stroke-width-guess: 2;
-  --gq-map-stroke-width-guess-pin: 2.5;
-  --gq-map-stroke-width-real-pin: 1.6;
-  --gq-map-stroke-width-frame: 1.5;
-  --gq-map-stroke-width-leader: 1;
-  --gq-map-stroke-width-pin-halo: 1.4;
-  /* The hatching over what lies outside the map's own extent: how wide a band
-     is, and how far apart two of them start. */
-  --gq-map-hatch-band: 5px;
-  --gq-map-hatch-step: 10px;
+   Fourteen `!important`s used to live in this file, and none of them was an
+   emergency: they were the only way of making a rule that comes *earlier* beat
+   one that comes later at equal specificity. `.country.correct` has to win over
+   `.sea-mode .country`, and `.solved` over `.river-mode .country.river`, because
+   what a zone has *become* outranks what its mode makes of it — but nothing in
+   the file said so, and a theme could therefore not re-target any zone state at
+   all: not paint `.missed` with a hatch instead of a flat fill, not leave a
+   solved zone a shade of the hover. `!important` is a wall, not an order.
 
-  /* ---- inset panels ---- */
-  --gq-map-inset-bg: var(--gq-color-canvas-deep);
-  --gq-map-inset-frame: var(--gq-color-accent);
-  --gq-map-inset-title-color: var(--gq-color-accent);
-  --gq-map-locator-fill: var(--gq-color-accent-locator);
+   So the order is declared instead, and it is the whole of the logic here:
 
-  /* ---- labels ---- */
-  --gq-map-label-font: var(--gq-font-display);
-  --gq-map-label-font-size: var(--gq-font-size-small);
-  --gq-map-label-font-size-city: var(--gq-font-size-body);
-  --gq-map-label-font-size-inset: var(--gq-font-size-body-lg);
-  --gq-map-label-ink: var(--gq-color-label-ink);
-  --gq-map-label-ink-good: var(--gq-color-label-ink-good);
-  --gq-map-label-ink-bad: var(--gq-color-label-ink-bad);
-  --gq-map-label-ink-capital: var(--gq-color-label-ink-capital);
-  --gq-map-label-halo: var(--gq-color-label-halo);
-  --gq-map-label-halo-width: 3.2;
-  --gq-map-label-halo-width-city: 3.4;
-  --gq-map-distance-font: var(--gq-font-numeric);
-  --gq-map-distance-color: var(--gq-color-accent);
-  --gq-map-distance-halo: var(--gq-color-canvas-deep);
-  --gq-map-distance-halo-width: 3.6;
+     zone   what any zone is, and everything drawn around it
+     mode   what a mode makes of a zone — water, a line, context land
+     state  what has happened to it — hovered, right, wrong, solved, missed
 
-  /* ---- motion ---- */
-  --gq-map-transition: var(--gq-transition) var(--gq-easing);
-  --gq-map-duration-pop: var(--gq-duration-pop);
-  --gq-map-duration-shake: var(--gq-duration-shake);
-  --gq-map-duration-reveal: var(--gq-duration-reveal);
-  /* How far a wrong answer knocks the zone sideways. */
-  --gq-map-shake-amplitude: 2px;
+   A layer beats every layer before it whatever the specificity, so the three
+   read top to bottom exactly as the sentence above does. Inside a layer normal
+   specificity applies, which is what still sorts `.sea-mode .country.solved`
+   from `.solved`. The keyframes stay outside: an animation name is global, and
+   an animation overrides the cascade for the property it drives anyway. */
+@layer zone, mode, state;
 
-  width: 100%;
-  height: 100%;
-  display: block;
-  touch-action: none;
+@layer zone {
+  #map {
+    /* ---- fills ---- */
+    --gq-map-land: var(--gq-color-land);
+    --gq-map-land-hover: var(--gq-color-accent);
+    --gq-map-land-muted: var(--gq-color-land-muted);
+    --gq-map-water-play: var(--gq-color-water-play);
+    --gq-map-water-idle: var(--gq-color-water-idle);
+    --gq-map-water-rim: var(--gq-color-water-rim);
+    --gq-map-water-rim-idle: var(--gq-color-water-rim-idle);
+    --gq-map-water-hatch: var(--gq-color-water-hatch);
+    --gq-map-river-play: var(--gq-color-river-play);
+    --gq-map-river-idle: var(--gq-color-river-idle);
+    /* What a zone has just become, and what it stays. All four are the *map's*
+       tones and not the message ones: a shape is read at a glance from across the
+       screen and a word is read on cream, which is two different greens. Six rules
+       below used to name --gq-color-success / --gq-color-danger straight, so half
+       of this decision was themeable through --gq-map-* and half was not. */
+    --gq-map-correct: var(--gq-color-zone-correct);
+    --gq-map-wrong: var(--gq-color-zone-wrong);
+    --gq-map-solved: var(--gq-color-zone-solved);
+    --gq-map-missed: var(--gq-color-zone-missed);
+    --gq-map-correct-flash: var(--gq-color-zone-correct-flash);
+    --gq-map-reveal-flash: var(--gq-color-zone-reveal-flash);
+
+    /* ---- strokes ---- */
+    --gq-map-stroke-land: var(--gq-color-land-stroke);
+    --gq-map-stroke-land-light: var(--gq-color-land-stroke-light);
+    --gq-map-stroke-land-mute: var(--gq-color-land-stroke-mute);
+    --gq-map-stroke-region: var(--gq-color-region-border);
+    --gq-map-stroke-width-zone: 1.2;
+    --gq-map-stroke-width-hairline: 0.7;
+    --gq-map-stroke-width-context: 0.8;
+    --gq-map-stroke-width-dot: 1.3;
+    --gq-map-stroke-width-region: 2.4;
+    /* The marine and river shapes are swollen by their own stroke until the
+       slivers the source data leaves along the coasts fall inside them; the rim is
+       the wider of the two, so what shows past the water is a thin outline. */
+    --gq-map-stroke-width-sea: 14;
+    --gq-map-stroke-width-sea-rim: 15.6;
+    --gq-map-stroke-width-river: 2.8;
+    --gq-map-stroke-width-river-near: 5.5;
+    --gq-map-stroke-width-river-reveal: 4.5;
+    --gq-map-stroke-width-river-idle: 1.4;
+
+    /* ---- the marks a guess leaves ---- */
+    --gq-map-guess: var(--gq-color-accent);
+    --gq-map-guess-real: var(--gq-color-success);
+    --gq-map-pin-halo: var(--gq-color-pin-halo);
+    --gq-map-guess-dash: 5 4;
+    --gq-map-locator-dash: 4 3;
+    --gq-map-stroke-width-guess: 2;
+    --gq-map-stroke-width-guess-pin: 2.5;
+    --gq-map-stroke-width-real-pin: 1.6;
+    --gq-map-stroke-width-frame: 1.5;
+    --gq-map-stroke-width-leader: 1;
+    --gq-map-stroke-width-pin-halo: 1.4;
+    /* The hatching over what lies outside the map's own extent: how wide a band
+       is, and how far apart two of them start. */
+    --gq-map-hatch-band: 5px;
+    --gq-map-hatch-step: 10px;
+
+    /* ---- inset panels ---- */
+    --gq-map-inset-bg: var(--gq-color-canvas-deep);
+    --gq-map-inset-frame: var(--gq-color-accent);
+    --gq-map-inset-title-color: var(--gq-color-accent);
+    --gq-map-locator-fill: var(--gq-color-accent-locator);
+
+    /* ---- labels ---- */
+    --gq-map-label-font: var(--gq-font-display);
+    --gq-map-label-font-size: var(--gq-font-size-small);
+    --gq-map-label-font-size-city: var(--gq-font-size-body);
+    --gq-map-label-font-size-inset: var(--gq-font-size-body-lg);
+    --gq-map-label-ink: var(--gq-color-label-ink);
+    --gq-map-label-ink-good: var(--gq-color-label-ink-good);
+    --gq-map-label-ink-bad: var(--gq-color-label-ink-bad);
+    --gq-map-label-ink-capital: var(--gq-color-label-ink-capital);
+    --gq-map-label-halo: var(--gq-color-label-halo);
+    --gq-map-label-halo-width: 3.2;
+    --gq-map-label-halo-width-city: 3.4;
+    --gq-map-distance-font: var(--gq-font-numeric);
+    --gq-map-distance-color: var(--gq-color-accent);
+    --gq-map-distance-halo: var(--gq-color-canvas-deep);
+    --gq-map-distance-halo-width: 3.6;
+
+    /* ---- motion ---- */
+    --gq-map-transition: var(--gq-transition) var(--gq-easing);
+    --gq-map-duration-pop: var(--gq-duration-pop);
+    --gq-map-duration-shake: var(--gq-duration-shake);
+    --gq-map-duration-reveal: var(--gq-duration-reveal);
+    /* How far a wrong answer knocks the zone sideways. */
+    --gq-map-shake-amplitude: 2px;
+
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+  .country {
+    fill: var(--gq-map-land);
+    stroke: var(--gq-map-stroke-land);
+    stroke-width: var(--gq-map-stroke-width-zone);
+    cursor: pointer;
+    transition: fill var(--gq-map-transition);
+    vector-effect: non-scaling-stroke;
+  }
+  .country.locked {
+    pointer-events: none;
+  }
+  /* out-of-play context land: cold & receding, not interactive */
+  .outside {
+    fill: var(--gq-map-land-muted);
+    stroke: var(--gq-map-stroke-land-mute);
+    stroke-width: var(--gq-map-stroke-width-context);
+    pointer-events: none;
+    vector-effect: non-scaling-stroke;
+  }
+  /* ---- "seas" mode: the playable shapes are water, the land is the reference ---- */
+  #map.sea-mode {
+    /* Beyond the map's own extent — the letterbox bands a full-world view leaves
+       above and below — nothing is clickable, so it is hatched rather than painted
+       as water. The map itself is covered by the `.sea-bg` rect below. */
+    background: repeating-linear-gradient(
+      45deg,
+      var(--gq-color-canvas-deep) 0 var(--gq-map-hatch-band),
+      var(--gq-map-water-hatch) var(--gq-map-hatch-band) var(--gq-map-hatch-step)
+    );
+  }
+  /* The map's own rectangle, in the same tone as the playable water: the 1:50m
+     marine shapes stop short of the coastline, so a darker backdrop would show
+     through as dark fringes all along the coasts. */
+  .sea-bg {
+    fill: var(--gq-map-water-play);
+    pointer-events: none;
+  }
+  /* ---- "rivers" mode: the playable shapes are lines drawn over the land ---- */
+  #map.river-mode {
+    /* The whole map is a target here: the magnet selects the nearest course
+       wherever the click lands, so the player never has to trace a line. */
+    cursor: pointer;
+  }
+  /* Rivers left out of the quiz (junior mode): thinner and desaturated, so the
+     network still reads as a network without offering an answer to find. */
+  .river-out {
+    fill: none;
+    stroke: var(--gq-map-river-idle);
+    stroke-width: var(--gq-map-stroke-width-river-idle);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.75;
+    pointer-events: none;
+  }
+  /* grouping borders overlaid to help (e.g. regions over departments) */
+  .region-border {
+    fill: none;
+    stroke: var(--gq-map-stroke-region);
+    stroke-width: var(--gq-map-stroke-width-region);
+    stroke-linejoin: round;
+    opacity: 0.85;
+    pointer-events: none;
+    vector-effect: non-scaling-stroke;
+  }
+  /* detached inset panel (e.g. Caribbean) */
+  .inset-bg {
+    fill: var(--gq-map-inset-bg);
+    opacity: 0.97;
+  }
+  .inset-frame {
+    fill: none;
+    stroke: var(--gq-map-inset-frame);
+    stroke-width: var(--gq-map-stroke-width-frame);
+    opacity: 0.7;
+  }
+  .inset-title {
+    fill: var(--gq-map-inset-title-color);
+    font-family: var(--gq-map-label-font);
+    font-style: italic;
+    font-size: var(--gq-map-label-font-size-inset);
+    pointer-events: none;
+  }
+  .locator {
+    fill: var(--gq-map-locator-fill);
+    stroke: var(--gq-map-inset-frame);
+    stroke-width: var(--gq-map-stroke-width-zone);
+    stroke-dasharray: var(--gq-map-locator-dash);
+    pointer-events: none;
+  }
+  .leader {
+    stroke: var(--gq-map-inset-frame);
+    stroke-width: var(--gq-map-stroke-width-leader);
+    stroke-dasharray: var(--gq-map-locator-dash);
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  /* clickable markers for micro-zones (Vatican, Monaco, Paris…) */
+  .dot {
+    fill: var(--gq-map-land);
+    stroke: var(--gq-map-stroke-land);
+    stroke-width: var(--gq-map-stroke-width-dot);
+    cursor: pointer;
+    vector-effect: non-scaling-stroke;
+    transition: fill var(--gq-map-transition);
+  }
+  /* names of zones, drawn on the map — dark ink with a parchment halo */
+  .country-label {
+    fill: var(--gq-map-label-ink);
+    font-family: var(--gq-map-label-font);
+    font-size: var(--gq-map-label-font-size);
+    font-weight: var(--gq-font-weight-semibold);
+    text-anchor: middle;
+    pointer-events: none;
+    paint-order: stroke;
+    stroke: var(--gq-map-label-halo);
+    stroke-width: var(--gq-map-label-halo-width);
+    stroke-linejoin: round;
+  }
+  .label-leader {
+    stroke: var(--gq-map-label-ink);
+    stroke-width: var(--gq-map-stroke-width-hairline);
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  /* ---- "capitals" mode: pins dropped at each capital's true location ---- */
+  .cap-pin {
+    fill: var(--gq-map-guess);
+    stroke: var(--gq-map-pin-halo);
+    stroke-width: var(--gq-map-stroke-width-pin-halo);
+    pointer-events: none;
+    animation: pop var(--gq-map-duration-pop) var(--gq-easing);
+  }
+  .cap-label {
+    fill: var(--gq-map-label-ink-capital);
+    font-family: var(--gq-map-label-font);
+    font-style: italic;
+    font-size: var(--gq-map-label-font-size);
+    font-weight: var(--gq-font-weight-semibold);
+    text-anchor: middle;
+    pointer-events: none;
+    paint-order: stroke;
+    stroke: var(--gq-map-label-halo);
+    stroke-width: var(--gq-map-label-halo-width);
+    stroke-linejoin: round;
+  }
+  /* ---- "place the city" mode ---- */
+  #map.place-mode {
+    cursor: crosshair;
+  }
+  /* France land drawn as a passive backdrop; clicks fall through to the svg root */
+  .place-land {
+    fill: var(--gq-map-land);
+    stroke: var(--gq-map-stroke-land-light);
+    stroke-width: var(--gq-map-stroke-width-hairline);
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
+  /* dashed link from the player's guess to the true location */
+  .guess-line {
+    stroke: var(--gq-map-guess);
+    stroke-width: var(--gq-map-stroke-width-guess);
+    stroke-dasharray: var(--gq-map-guess-dash);
+    pointer-events: none;
+    opacity: 0.9;
+  }
+  .guess-pin {
+    fill: none;
+    stroke: var(--gq-map-guess);
+    stroke-width: var(--gq-map-stroke-width-guess-pin);
+    pointer-events: none;
+  }
+  .guess-dot {
+    fill: var(--gq-map-guess);
+    pointer-events: none;
+  }
+  .real-pin {
+    fill: var(--gq-map-guess-real);
+    stroke: var(--gq-map-pin-halo);
+    stroke-width: var(--gq-map-stroke-width-real-pin);
+    pointer-events: none;
+    animation: pop var(--gq-map-duration-pop) var(--gq-easing);
+  }
+  .place-city-label {
+    fill: var(--gq-map-label-ink);
+    font-family: var(--gq-map-label-font);
+    font-size: var(--gq-map-label-font-size-city);
+    font-weight: var(--gq-font-weight-semibold);
+    text-anchor: middle;
+    pointer-events: none;
+    paint-order: stroke;
+    stroke: var(--gq-map-label-halo);
+    stroke-width: var(--gq-map-label-halo-width-city);
+    stroke-linejoin: round;
+  }
+  .dist-label {
+    fill: var(--gq-map-distance-color);
+    font-family: var(--gq-map-distance-font);
+    font-size: var(--gq-map-label-font-size-inset);
+    font-weight: var(--gq-font-weight-bold);
+    text-anchor: middle;
+    pointer-events: none;
+    paint-order: stroke;
+    stroke: var(--gq-map-distance-halo);
+    stroke-width: var(--gq-map-distance-halo-width);
+    stroke-linejoin: round;
+  }
 }
-.country {
-  fill: var(--gq-map-land);
-  stroke: var(--gq-map-stroke-land);
-  stroke-width: var(--gq-map-stroke-width-zone);
-  cursor: pointer;
-  transition: fill var(--gq-map-transition);
-  vector-effect: non-scaling-stroke;
+
+@layer mode {
+  /* A course carries no fill: everything that makes it visible, and every state
+     it takes, lives on the stroke. Rounded caps and joins keep a simplified
+     course from breaking into visible facets at the bends. */
+  .river-mode .country.river {
+    stroke: var(--gq-map-river-play);
+    stroke-width: var(--gq-map-stroke-width-river);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    /* The magnet reads the pointer off the svg root and picks the nearest course,
+       so the ink itself never takes a hit. */
+    pointer-events: none;
+    transition:
+      stroke var(--gq-map-transition),
+      stroke-width var(--gq-transition-fast) var(--gq-easing);
+  }
+  /* Approximated frontiers. Both layers below carry a fat stroke, which swells the
+     zone outwards until the slivers the source data leaves along the coasts fall
+     inside it. The rim is the wider of the two, so what shows past the water is a
+     thin outline at the swollen edge — the frontier drawn is the approximate one. */
+  .sea-mode .sea-rim {
+    fill: var(--gq-map-water-rim);
+    stroke: var(--gq-map-water-rim);
+    stroke-width: var(--gq-map-stroke-width-sea-rim);
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  /* Playable water, told apart by its outline rather than by its fill. */
+  .sea-mode .country {
+    fill: var(--gq-map-water-play);
+    stroke: var(--gq-map-water-play);
+    stroke-width: var(--gq-map-stroke-width-sea);
+    stroke-linejoin: round;
+    /* The base rule only transitions `fill`. Here the stroke carries as much of the
+       zone as the fill does, so it has to fade on the same clock — otherwise the
+       colour lands on the border first and the middle catches up after. */
+    transition:
+      fill var(--gq-map-transition),
+      stroke var(--gq-map-transition);
+  }
+  /* Water that is not part of the quiz (junior mode). Same swelling trick as the
+     playable zones, but muted and desaturated — the greyed-out treatment the
+     context countries get in the land modes — and inert: no hover, no hit target,
+     nothing that suggests there is an answer to find here. */
+  .sea-mode .sea-out {
+    fill: var(--gq-map-water-idle);
+    stroke: var(--gq-map-water-idle);
+    stroke-width: var(--gq-map-stroke-width-sea);
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  .sea-mode .sea-out-rim {
+    fill: var(--gq-map-water-rim-idle);
+    stroke: var(--gq-map-water-rim-idle);
+  }
+  /* Marker for a zone too narrow to hit — Gibraltar. The base `.dot` is land
+     coloured, which here would read as an island; give it the outline colour so it
+     reads as a marked stretch of water. */
+  .sea-mode .dot {
+    fill: var(--gq-map-water-rim);
+    stroke: var(--gq-map-water-play);
+    stroke-width: var(--gq-map-stroke-width-dot);
+  }
+  /* Land keeps its full warmth here: it is what the player navigates by. */
+  .sea-mode .outside {
+    fill: var(--gq-map-land);
+    stroke: var(--gq-map-stroke-land-light);
+    stroke-width: var(--gq-map-stroke-width-hairline);
+  }
+  /* Land keeps its full warmth here too: it is what the player navigates by. */
+  .river-mode .outside {
+    fill: var(--gq-map-land);
+    stroke: var(--gq-map-stroke-land-light);
+    stroke-width: var(--gq-map-stroke-width-hairline);
+  }
 }
-.country:hover {
-  fill: var(--gq-map-land-hover);
+
+@layer state {
+  /* And the fill it does not have. This is in the state layer rather than the
+     mode one because what it has to beat is `.solved` / `.missed`, which colour
+     the fill: left to win, they paint the whole area a winding course encloses as
+     one solid blob. The colour those states mean is restated on the stroke below.
+     Three classes to their one, so it wins inside the layer on specificity — which
+     is what the `!important` on this declaration used to be doing. */
+  .river-mode .country.river {
+    fill: none;
+  }
+  .country:hover {
+    fill: var(--gq-map-land-hover);
+  }
+  .country.correct {
+    fill: var(--gq-map-correct);
+    animation: pop var(--gq-map-duration-pop) var(--gq-easing);
+  }
+  .country.wrong {
+    fill: var(--gq-map-wrong);
+    animation: shake var(--gq-map-duration-shake) var(--gq-easing);
+  }
+  .country.reveal {
+    animation: reveal var(--gq-map-duration-reveal) var(--gq-easing);
+  }
+  /* The zone is its stroke as much as its fill, so every state has to colour
+     both — the fill included, which `.country:hover` above would already have
+     set on its own. */
+  .sea-mode .country:hover,
+  .sea-mode .country.reveal {
+    fill: var(--gq-map-land-hover);
+    stroke: var(--gq-map-land-hover);
+  }
+  /* `pop` animates `fill`, and an animation suppresses the transition on the
+     property it drives — so the fill lands at once while the stroke would still be
+     fading. Drop the transition here so both snap together. */
+  .sea-mode .country.correct {
+    stroke: var(--gq-map-correct);
+    transition: none;
+  }
+  /* Same reasoning for the reveal pulse, except it has to keep pulsing: give it
+     keyframes that carry the stroke along with the fill. */
+  .sea-mode .country.reveal {
+    animation: reveal-sea var(--gq-map-duration-reveal) var(--gq-easing);
+  }
+  .sea-mode .country.wrong {
+    stroke: var(--gq-map-wrong);
+  }
+  .sea-mode .country.solved {
+    stroke: var(--gq-map-solved);
+  }
+  .sea-mode .country.missed {
+    stroke: var(--gq-map-missed);
+  }
+  /* The magnetized course — the one a click would select. It thickens as well as
+     changing colour: on a line, weight reads as "this is the one" from further away
+     than hue does, and it confirms the pick even where two rivers run close enough
+     that the colour alone leaves it ambiguous. */
+  .river-mode .country.river.near {
+    stroke: var(--gq-map-land-hover);
+    stroke-width: var(--gq-map-stroke-width-river-near);
+  }
+  /* Every state has to restate `stroke`: the shared `.country.*` rules colour
+     the fill, which a line does not have. */
+  .river-mode .country.river.correct {
+    stroke: var(--gq-map-correct);
+    animation: pop-river var(--gq-map-duration-pop) var(--gq-easing);
+  }
+  .river-mode .country.river.wrong {
+    stroke: var(--gq-map-wrong);
+    animation: shake var(--gq-map-duration-shake) var(--gq-easing);
+  }
+  .river-mode .country.river.reveal {
+    animation: reveal-river var(--gq-map-duration-reveal) var(--gq-easing);
+  }
+  .river-mode .country.river.solved {
+    stroke: var(--gq-map-solved);
+  }
+  .river-mode .country.river.missed {
+    stroke: var(--gq-map-missed);
+  }
+  .dot:hover,
+  .dot.near {
+    fill: var(--gq-map-land-hover);
+  }
+  /* persistent state when "keep played zones locked" is on */
+  .solved {
+    fill: var(--gq-map-solved);
+  }
+  .missed {
+    fill: var(--gq-map-missed);
+  }
+  .country-label.wrong-lbl {
+    fill: var(--gq-map-label-ink-bad);
+  }
+  .country-label.good-lbl {
+    fill: var(--gq-map-label-ink-good);
+  }
 }
-.country.locked {
-  pointer-events: none;
-}
-.country.correct {
-  fill: var(--gq-map-correct) !important;
-  animation: pop var(--gq-map-duration-pop) var(--gq-easing);
-}
-.country.wrong {
-  fill: var(--gq-map-wrong) !important;
-  animation: shake var(--gq-map-duration-shake) var(--gq-easing);
-}
-.country.reveal {
-  animation: reveal var(--gq-map-duration-reveal) var(--gq-easing);
-}
-/* out-of-play context land: cold & receding, not interactive */
-.outside {
-  fill: var(--gq-map-land-muted);
-  stroke: var(--gq-map-stroke-land-mute);
-  stroke-width: var(--gq-map-stroke-width-context);
-  pointer-events: none;
-  vector-effect: non-scaling-stroke;
-}
-/* ---- "seas" mode: the playable shapes are water, the land is the reference ---- */
-#map.sea-mode {
-  /* Beyond the map's own extent — the letterbox bands a full-world view leaves
-     above and below — nothing is clickable, so it is hatched rather than painted
-     as water. The map itself is covered by the `.sea-bg` rect below. */
-  background: repeating-linear-gradient(
-    45deg,
-    var(--gq-color-canvas-deep) 0 var(--gq-map-hatch-band),
-    var(--gq-map-water-hatch) var(--gq-map-hatch-band) var(--gq-map-hatch-step)
-  );
-}
-/* The map's own rectangle, in the same tone as the playable water: the 1:50m
-   marine shapes stop short of the coastline, so a darker backdrop would show
-   through as dark fringes all along the coasts. */
-.sea-bg {
-  fill: var(--gq-map-water-play);
-  pointer-events: none;
-}
-/* Approximated frontiers. Both layers below carry a fat stroke, which swells the
-   zone outwards until the slivers the source data leaves along the coasts fall
-   inside it. The rim is the wider of the two, so what shows past the water is a
-   thin outline at the swollen edge — the frontier drawn is the approximate one. */
-.sea-mode .sea-rim {
-  fill: var(--gq-map-water-rim);
-  stroke: var(--gq-map-water-rim);
-  stroke-width: var(--gq-map-stroke-width-sea-rim);
-  stroke-linejoin: round;
-  pointer-events: none;
-}
-/* Playable water, told apart by its outline rather than by its fill. */
-.sea-mode .country {
-  fill: var(--gq-map-water-play);
-  stroke: var(--gq-map-water-play);
-  stroke-width: var(--gq-map-stroke-width-sea);
-  stroke-linejoin: round;
-  /* The base rule only transitions `fill`. Here the stroke carries as much of the
-     zone as the fill does, so it has to fade on the same clock — otherwise the
-     colour lands on the border first and the middle catches up after. */
-  transition:
-    fill var(--gq-map-transition),
-    stroke var(--gq-map-transition);
-}
-/* The zone is its stroke as much as its fill, so every state has to colour both.
-   Hover has to restate `fill` too: `.country:hover` has the same specificity as
-   `.sea-mode .country` above and loses to it on order alone. */
-.sea-mode .country:hover,
-.sea-mode .country.reveal {
-  fill: var(--gq-map-land-hover);
-  stroke: var(--gq-map-land-hover);
-}
-/* `pop` animates `fill`, and an animation suppresses the transition on the
-   property it drives — so the fill lands at once while the stroke would still be
-   fading. Drop the transition here so both snap together. */
-.sea-mode .country.correct {
-  stroke: var(--gq-map-correct) !important;
-  transition: none;
-}
-/* Same reasoning for the reveal pulse, except it has to keep pulsing: give it
-   keyframes that carry the stroke along with the fill. */
-.sea-mode .country.reveal {
-  animation: reveal-sea var(--gq-map-duration-reveal) var(--gq-easing);
-}
+
 @keyframes reveal-sea {
   0%,
   100% {
@@ -212,101 +528,6 @@
     fill: var(--gq-map-reveal-flash);
     stroke: var(--gq-map-reveal-flash);
   }
-}
-.sea-mode .country.wrong {
-  stroke: var(--gq-map-wrong) !important;
-}
-.sea-mode .country.solved {
-  stroke: var(--gq-map-solved) !important;
-}
-.sea-mode .country.missed {
-  stroke: var(--gq-map-missed) !important;
-}
-/* Water that is not part of the quiz (junior mode). Same swelling trick as the
-   playable zones, but muted and desaturated — the greyed-out treatment the
-   context countries get in the land modes — and inert: no hover, no hit target,
-   nothing that suggests there is an answer to find here. */
-.sea-mode .sea-out {
-  fill: var(--gq-map-water-idle);
-  stroke: var(--gq-map-water-idle);
-  stroke-width: var(--gq-map-stroke-width-sea);
-  stroke-linejoin: round;
-  pointer-events: none;
-}
-.sea-mode .sea-out-rim {
-  fill: var(--gq-map-water-rim-idle);
-  stroke: var(--gq-map-water-rim-idle);
-}
-
-/* Marker for a zone too narrow to hit — Gibraltar. The base `.dot` is land
-   coloured, which here would read as an island; give it the outline colour so it
-   reads as a marked stretch of water. */
-.sea-mode .dot {
-  fill: var(--gq-map-water-rim);
-  stroke: var(--gq-map-water-play);
-  stroke-width: var(--gq-map-stroke-width-dot);
-}
-/* Land keeps its full warmth here: it is what the player navigates by. */
-.sea-mode .outside {
-  fill: var(--gq-map-land);
-  stroke: var(--gq-map-stroke-land-light);
-  stroke-width: var(--gq-map-stroke-width-hairline);
-}
-
-/* ---- "rivers" mode: the playable shapes are lines drawn over the land ---- */
-#map.river-mode {
-  /* The whole map is a target here: the magnet selects the nearest course
-     wherever the click lands, so the player never has to trace a line. */
-  cursor: pointer;
-}
-/* A course carries no fill: everything that makes it visible, and every state it
-   takes, lives on the stroke. Rounded caps and joins keep a simplified course
-   from breaking into visible facets at the bends.
-
-   `fill: none` has to be `!important` because the shared state rules further down
-   (`.correct`, `.solved`, `.missed`) all colour the fill and are themselves
-   `!important` — left to win, they paint the whole area a winding river encloses
-   as one solid blob. The colour those states are meant to convey is restated on
-   the stroke below. */
-.river-mode .country.river {
-  fill: none !important;
-  stroke: var(--gq-map-river-play);
-  stroke-width: var(--gq-map-stroke-width-river);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  /* The magnet reads the pointer off the svg root and picks the nearest course,
-     so the ink itself never takes a hit. */
-  pointer-events: none;
-  transition:
-    stroke var(--gq-map-transition),
-    stroke-width var(--gq-transition-fast) var(--gq-easing);
-}
-/* The magnetized course — the one a click would select. It thickens as well as
-   changing colour: on a line, weight reads as "this is the one" from further away
-   than hue does, and it confirms the pick even where two rivers run close enough
-   that the colour alone leaves it ambiguous. */
-.river-mode .country.river.near {
-  stroke: var(--gq-map-land-hover);
-  stroke-width: var(--gq-map-stroke-width-river-near);
-}
-/* Every state has to restate `stroke`: the shared `.country.*` rules colour the
-   fill, which a line does not have. */
-.river-mode .country.river.correct {
-  stroke: var(--gq-map-correct) !important;
-  animation: pop-river var(--gq-map-duration-pop) var(--gq-easing);
-}
-.river-mode .country.river.wrong {
-  stroke: var(--gq-map-wrong) !important;
-  animation: shake var(--gq-map-duration-shake) var(--gq-easing);
-}
-.river-mode .country.river.reveal {
-  animation: reveal-river var(--gq-map-duration-reveal) var(--gq-easing);
-}
-.river-mode .country.river.solved {
-  stroke: var(--gq-map-solved) !important;
-}
-.river-mode .country.river.missed {
-  stroke: var(--gq-map-missed) !important;
 }
 @keyframes pop-river {
   0% {
@@ -327,86 +548,6 @@
     stroke: var(--gq-map-reveal-flash);
     stroke-width: var(--gq-map-stroke-width-river-reveal);
   }
-}
-/* Rivers left out of the quiz (junior mode): thinner and desaturated, so the
-   network still reads as a network without offering an answer to find. */
-.river-out {
-  fill: none;
-  stroke: var(--gq-map-river-idle);
-  stroke-width: var(--gq-map-stroke-width-river-idle);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.75;
-  pointer-events: none;
-}
-/* Land keeps its full warmth here too: it is what the player navigates by. */
-.river-mode .outside {
-  fill: var(--gq-map-land);
-  stroke: var(--gq-map-stroke-land-light);
-  stroke-width: var(--gq-map-stroke-width-hairline);
-}
-
-/* grouping borders overlaid to help (e.g. regions over departments) */
-.region-border {
-  fill: none;
-  stroke: var(--gq-map-stroke-region);
-  stroke-width: var(--gq-map-stroke-width-region);
-  stroke-linejoin: round;
-  opacity: 0.85;
-  pointer-events: none;
-  vector-effect: non-scaling-stroke;
-}
-/* detached inset panel (e.g. Caribbean) */
-.inset-bg {
-  fill: var(--gq-map-inset-bg);
-  opacity: 0.97;
-}
-.inset-frame {
-  fill: none;
-  stroke: var(--gq-map-inset-frame);
-  stroke-width: var(--gq-map-stroke-width-frame);
-  opacity: 0.7;
-}
-.inset-title {
-  fill: var(--gq-map-inset-title-color);
-  font-family: var(--gq-map-label-font);
-  font-style: italic;
-  font-size: var(--gq-map-label-font-size-inset);
-  pointer-events: none;
-}
-.locator {
-  fill: var(--gq-map-locator-fill);
-  stroke: var(--gq-map-inset-frame);
-  stroke-width: var(--gq-map-stroke-width-zone);
-  stroke-dasharray: var(--gq-map-locator-dash);
-  pointer-events: none;
-}
-.leader {
-  stroke: var(--gq-map-inset-frame);
-  stroke-width: var(--gq-map-stroke-width-leader);
-  stroke-dasharray: var(--gq-map-locator-dash);
-  opacity: 0.5;
-  pointer-events: none;
-}
-/* clickable markers for micro-zones (Vatican, Monaco, Paris…) */
-.dot {
-  fill: var(--gq-map-land);
-  stroke: var(--gq-map-stroke-land);
-  stroke-width: var(--gq-map-stroke-width-dot);
-  cursor: pointer;
-  vector-effect: non-scaling-stroke;
-  transition: fill var(--gq-map-transition);
-}
-.dot:hover,
-.dot.near {
-  fill: var(--gq-map-land-hover);
-}
-/* persistent state when "keep played zones locked" is on */
-.solved {
-  fill: var(--gq-map-solved) !important;
-}
-.missed {
-  fill: var(--gq-map-missed) !important;
 }
 @keyframes pop {
   0% {
@@ -439,114 +580,4 @@
   50% {
     fill: var(--gq-map-reveal-flash);
   }
-}
-
-/* names of zones, drawn on the map — dark ink with a parchment halo */
-.country-label {
-  fill: var(--gq-map-label-ink);
-  font-family: var(--gq-map-label-font);
-  font-size: var(--gq-map-label-font-size);
-  font-weight: var(--gq-font-weight-semibold);
-  text-anchor: middle;
-  pointer-events: none;
-  paint-order: stroke;
-  stroke: var(--gq-map-label-halo);
-  stroke-width: var(--gq-map-label-halo-width);
-  stroke-linejoin: round;
-}
-.label-leader {
-  stroke: var(--gq-map-label-ink);
-  stroke-width: var(--gq-map-stroke-width-hairline);
-  opacity: 0.45;
-  pointer-events: none;
-}
-.country-label.wrong-lbl {
-  fill: var(--gq-map-label-ink-bad);
-}
-.country-label.good-lbl {
-  fill: var(--gq-map-label-ink-good);
-}
-
-/* ---- "capitals" mode: pins dropped at each capital's true location ---- */
-.cap-pin {
-  fill: var(--gq-map-guess);
-  stroke: var(--gq-map-pin-halo);
-  stroke-width: var(--gq-map-stroke-width-pin-halo);
-  pointer-events: none;
-  animation: pop var(--gq-map-duration-pop) var(--gq-easing);
-}
-.cap-label {
-  fill: var(--gq-map-label-ink-capital);
-  font-family: var(--gq-map-label-font);
-  font-style: italic;
-  font-size: var(--gq-map-label-font-size);
-  font-weight: var(--gq-font-weight-semibold);
-  text-anchor: middle;
-  pointer-events: none;
-  paint-order: stroke;
-  stroke: var(--gq-map-label-halo);
-  stroke-width: var(--gq-map-label-halo-width);
-  stroke-linejoin: round;
-}
-
-/* ---- "place the city" mode ---- */
-#map.place-mode {
-  cursor: crosshair;
-}
-/* France land drawn as a passive backdrop; clicks fall through to the svg root */
-.place-land {
-  fill: var(--gq-map-land);
-  stroke: var(--gq-map-stroke-land-light);
-  stroke-width: var(--gq-map-stroke-width-hairline);
-  vector-effect: non-scaling-stroke;
-  pointer-events: none;
-}
-/* dashed link from the player's guess to the true location */
-.guess-line {
-  stroke: var(--gq-map-guess);
-  stroke-width: var(--gq-map-stroke-width-guess);
-  stroke-dasharray: var(--gq-map-guess-dash);
-  pointer-events: none;
-  opacity: 0.9;
-}
-.guess-pin {
-  fill: none;
-  stroke: var(--gq-map-guess);
-  stroke-width: var(--gq-map-stroke-width-guess-pin);
-  pointer-events: none;
-}
-.guess-dot {
-  fill: var(--gq-map-guess);
-  pointer-events: none;
-}
-.real-pin {
-  fill: var(--gq-map-guess-real);
-  stroke: var(--gq-map-pin-halo);
-  stroke-width: var(--gq-map-stroke-width-real-pin);
-  pointer-events: none;
-  animation: pop var(--gq-map-duration-pop) var(--gq-easing);
-}
-.place-city-label {
-  fill: var(--gq-map-label-ink);
-  font-family: var(--gq-map-label-font);
-  font-size: var(--gq-map-label-font-size-city);
-  font-weight: var(--gq-font-weight-semibold);
-  text-anchor: middle;
-  pointer-events: none;
-  paint-order: stroke;
-  stroke: var(--gq-map-label-halo);
-  stroke-width: var(--gq-map-label-halo-width-city);
-  stroke-linejoin: round;
-}
-.dist-label {
-  fill: var(--gq-map-distance-color);
-  font-family: var(--gq-map-distance-font);
-  font-size: var(--gq-map-label-font-size-inset);
-  font-weight: var(--gq-font-weight-bold);
-  text-anchor: middle;
-  pointer-events: none;
-  paint-order: stroke;
-  stroke: var(--gq-map-distance-halo);
-  stroke-width: var(--gq-map-distance-halo-width);
-  stroke-linejoin: round;
 }
