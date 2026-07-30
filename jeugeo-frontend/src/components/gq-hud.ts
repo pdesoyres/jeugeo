@@ -61,7 +61,7 @@ export class GqHud extends LitElement {
          and the readouts on the right. */
       :host {
         --gq-hud-bg: var(--gq-color-surface-header);
-        --gq-hud-color: var(--gq-color-text);
+        --gq-hud-color: var(--gq-color-on-surface-header);
         --gq-hud-padding: var(--gq-space-md) var(--gq-space-5xl);
         --gq-hud-gap: var(--gq-space-2xl);
         /* The torn lower edge: how deep the tear runs, the shape of it, and the
@@ -105,6 +105,7 @@ export class GqHud extends LitElement {
         --gq-hud-chip-icon-color: var(--gq-color-info);
 
         --gq-hud-menu-bg: var(--gq-color-surface);
+        --gq-hud-menu-color: var(--gq-color-on-surface);
         --gq-hud-menu-cut: var(--gq-paper-cut);
         --gq-hud-menu-shadow: var(--gq-paper-drop-md);
         --gq-hud-menu-padding: var(--gq-space-xs);
@@ -223,7 +224,7 @@ export class GqHud extends LitElement {
         font-size: var(--gq-font-size-body-lg);
         font-weight: var(--gq-font-weight-semibold);
         text-align: left;
-        color: var(--gq-color-text);
+        color: var(--gq-hud-menu-color);
         border-radius: var(--gq-hud-menu-item-radius);
         padding: var(--gq-hud-menu-item-padding);
         transition: background var(--gq-transition) var(--gq-easing);

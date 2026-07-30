@@ -26,7 +26,7 @@ export const cartouche = css`
        cream the table's text is set in: without this, a <gq-prompt> sitting in
        the game surface inherits the shell's colour and the country's name comes
        out cream on cream. */
-    --gq-cartouche-color: var(--gq-color-text);
+    --gq-cartouche-color: var(--gq-color-on-surface-cartouche);
     --gq-cartouche-blur: 0px;
     --gq-cartouche-border-color: var(--gq-color-border);
     --gq-cartouche-radius: var(--gq-radius-2xl);

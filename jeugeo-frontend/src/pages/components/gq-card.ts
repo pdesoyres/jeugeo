@@ -80,7 +80,7 @@ export class GqCard extends LitElement {
       --gq-card-width-wide: min(780px, 94vw);
       --gq-card-padding: var(--gq-pad-card);
       --gq-card-bg: var(--gq-color-surface);
-      --gq-card-color: var(--gq-color-text);
+      --gq-card-color: var(--gq-color-on-surface);
       --gq-card-cut: var(--gq-paper-cut);
       --gq-card-shadow: var(--gq-paper-drop-lg);
       --gq-card-head-margin-bottom: var(--gq-space-2xl);

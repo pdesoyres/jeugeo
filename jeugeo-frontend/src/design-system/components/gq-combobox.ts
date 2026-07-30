@@ -80,6 +80,7 @@ export class GqCombobox extends LitElement {
         --gq-combobox-list-padding: var(--gq-space-2xs);
         --gq-combobox-list-max-height: 19rem;
         --gq-combobox-list-bg: var(--gq-color-surface);
+        --gq-combobox-list-color: var(--gq-color-on-surface);
         --gq-combobox-list-border-color: var(--gq-color-border);
         --gq-combobox-list-radius: var(--gq-radius-2xl);
         --gq-combobox-list-shadow: var(--gq-shadow-lg);
@@ -135,6 +136,7 @@ export class GqCombobox extends LitElement {
         max-height: var(--gq-combobox-list-max-height);
         overflow-y: auto;
         background: var(--gq-combobox-list-bg);
+        color: var(--gq-combobox-list-color);
         border: var(--gq-border-width) solid var(--gq-combobox-list-border-color);
         border-radius: var(--gq-combobox-list-radius);
         box-shadow: var(--gq-combobox-list-shadow);

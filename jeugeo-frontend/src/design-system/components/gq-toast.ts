@@ -66,7 +66,7 @@ export class GqToasts extends LitElement {
         --gq-toast-padding: var(--gq-pad-control);
         --gq-toast-radius: var(--gq-radius-3xl);
         --gq-toast-bg: var(--gq-color-surface-raised);
-        --gq-toast-color: var(--gq-color-text);
+        --gq-toast-color: var(--gq-color-on-surface-raised);
         --gq-toast-font-size: var(--gq-font-size-body-lg);
         --gq-toast-border-width: var(--gq-border-width-emphasis);
         --gq-toast-border-color: var(--gq-color-text-muted);

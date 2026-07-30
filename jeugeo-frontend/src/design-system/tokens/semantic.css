@@ -111,6 +111,8 @@
   --gq-color-on-surface-sunken: var(--gq-color-text);
   --gq-color-on-surface-header: var(--gq-color-text);
   --gq-color-on-surface-floating: var(--gq-color-text);
+  --gq-color-on-surface-selected: var(--gq-color-text);
+  --gq-color-on-surface-cartouche: var(--gq-color-text);
   /* The overlay is the table seen through a veil, so what is written on it is
      what is written on the table. */
   --gq-color-on-overlay: var(--gq-color-text-on-canvas);

@@ -37,6 +37,7 @@ export class GqPage extends LitElement {
       :host {
         /* Level 3 — the sheet, and the heading cut into its top edge. */
         --gq-page-sheet-bg: var(--gq-color-surface);
+        --gq-page-sheet-color: var(--gq-color-on-surface);
         --gq-page-sheet-cut: var(--gq-paper-cut-sheet);
         --gq-page-sheet-shadow: var(--gq-paper-drop-lg);
         --gq-page-width: min(880px, 94vw);
@@ -65,7 +66,7 @@ export class GqPage extends LitElement {
         margin: 0 auto;
         padding: var(--gq-page-padding);
         background: var(--gq-page-sheet-bg);
-        color: var(--gq-color-text);
+        color: var(--gq-page-sheet-color);
         clip-path: var(--gq-page-sheet-cut);
         filter: var(--gq-page-sheet-shadow);
       }

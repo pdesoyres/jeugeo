@@ -16,6 +16,7 @@ export class GqToolbar extends LitElement {
         --gq-toolbar-inset: var(--gq-space-xl);
         --gq-toolbar-gap: var(--gq-space-sm);
         --gq-toolbar-button-bg: var(--gq-color-surface-floating);
+        --gq-toolbar-button-color: var(--gq-color-on-surface-floating);
         --gq-toolbar-button-border-color: var(--gq-color-border);
         --gq-toolbar-button-border-color-hover: var(--gq-color-accent);
         --gq-toolbar-button-radius: var(--gq-radius-xl);
@@ -32,7 +33,7 @@ export class GqToolbar extends LitElement {
       gq-button::part(control) {
         font-size: var(--gq-font-size-body);
         background: var(--gq-toolbar-button-bg);
-        color: var(--gq-color-text);
+        color: var(--gq-toolbar-button-color);
         border: var(--gq-border-width) solid var(--gq-toolbar-button-border-color);
         border-radius: var(--gq-toolbar-button-radius);
         padding: var(--gq-toolbar-button-padding);
