@@ -329,8 +329,11 @@
   --gq-icon-size-title: var(--gq-icon-scale-3);
   --gq-icon-size-hero: var(--gq-icon-scale-4);
   --gq-icon-baseline: var(--gq-baseline-nudge-1);
-  /* What separates an icon from the words beside it — one phrase, one gap. */
+  /* What separates an icon from the words beside it — one phrase, one gap. The
+     wide one is for what is not an icon: a spinner is a moving thing and needs
+     more air than a glyph to stop reading as part of the word. */
   --gq-icon-gap: var(--gq-space-2xs);
+  --gq-icon-gap-wide: var(--gq-icon-gap-2);
   /* Unitless, and unread by this bank: see the note at level 1. */
   --gq-icon-stroke: var(--gq-icon-stroke-2);
   --gq-icon-stroke-bold: var(--gq-icon-stroke-3);

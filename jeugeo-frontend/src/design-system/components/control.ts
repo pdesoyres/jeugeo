@@ -69,9 +69,13 @@ export class GqControl extends LitElement {
            The looks built on top (see gq-button.ts) add their own. */
         --gq-control-padding: 0;
         /* An icon and its label are one phrase, so every control sets the space
-           between them once — here — rather than each screen doing it again. */
-        --gq-control-gap: var(--gq-space-2xs);
-        --gq-control-spinner-gap: 0.55em;
+           between them once — here — rather than each screen doing it again.
+           Named for the role and not for the cause: this used to be the
+           *spinner's* gap, which is why it only existed while one was showing —
+           and why every icon+label control in the app touched the moment the
+           emojis it used to start with became <svg>s. */
+        --gq-control-gap: var(--gq-icon-gap);
+        --gq-control-gap-waiting: var(--gq-icon-gap-wide);
         --gq-control-disabled-opacity: 0.45;
 
         display: inline-flex;
@@ -100,10 +104,11 @@ export class GqControl extends LitElement {
       .control:disabled {
         cursor: default;
       }
-      /* The gap only exists while there is a spinner to separate from the label,
-         so a control that never waits is laid out exactly as before. */
+      /* A spinner takes more room than a glyph: it is the only thing on the
+         control that moves, and at the icon's own gap it reads as attached to
+         the first letter. */
       :host([loading]) .control {
-        gap: var(--gq-control-spinner-gap);
+        gap: var(--gq-control-gap-waiting);
       }
     `,
   ];

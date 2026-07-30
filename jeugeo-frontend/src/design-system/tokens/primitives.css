@@ -173,6 +173,10 @@
   --gq-icon-scale-4: 1.8em;
   /* How far a glyph-sized box has to drop to sit on the baseline of round text. */
   --gq-baseline-nudge-1: -0.16em;
+  /* And how much air goes between such a box and the words next to it. Ratios
+     again, for the same reason: the gap belongs to the line, not to the page. */
+  --gq-icon-gap-1: 0.3em;
+  --gq-icon-gap-2: 0.55em;
   /* How heavy a drawn line is, in SVG user units and therefore *unitless*: an
      icon's stroke-width is not a length `calc()` can reach from `--gq-border-
      width-*`, which is why it is a ladder of its own rather than a role pointing
