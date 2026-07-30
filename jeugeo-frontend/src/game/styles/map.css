@@ -22,6 +22,13 @@
   --gq-map-water-hatch: var(--gq-color-water-hatch);
   --gq-map-river-play: var(--gq-color-river-play);
   --gq-map-river-idle: var(--gq-color-river-idle);
+  /* What a zone has just become, and what it stays. All four are the *map's*
+     tones and not the message ones: a shape is read at a glance from across the
+     screen and a word is read on cream, which is two different greens. Six rules
+     below used to name --gq-color-success / --gq-color-danger straight, so half
+     of this decision was themeable through --gq-map-* and half was not. */
+  --gq-map-correct: var(--gq-color-zone-correct);
+  --gq-map-wrong: var(--gq-color-zone-wrong);
   --gq-map-solved: var(--gq-color-zone-solved);
   --gq-map-missed: var(--gq-color-zone-missed);
   --gq-map-correct-flash: var(--gq-color-zone-correct-flash);
@@ -115,11 +122,11 @@
   pointer-events: none;
 }
 .country.correct {
-  fill: var(--gq-color-success) !important;
+  fill: var(--gq-map-correct) !important;
   animation: pop var(--gq-map-duration-pop) var(--gq-easing);
 }
 .country.wrong {
-  fill: var(--gq-color-danger) !important;
+  fill: var(--gq-map-wrong) !important;
   animation: shake var(--gq-map-duration-shake) var(--gq-easing);
 }
 .country.reveal {
@@ -187,7 +194,7 @@
    property it drives — so the fill lands at once while the stroke would still be
    fading. Drop the transition here so both snap together. */
 .sea-mode .country.correct {
-  stroke: var(--gq-color-success) !important;
+  stroke: var(--gq-map-correct) !important;
   transition: none;
 }
 /* Same reasoning for the reveal pulse, except it has to keep pulsing: give it
@@ -207,7 +214,7 @@
   }
 }
 .sea-mode .country.wrong {
-  stroke: var(--gq-color-danger) !important;
+  stroke: var(--gq-map-wrong) !important;
 }
 .sea-mode .country.solved {
   stroke: var(--gq-map-solved) !important;
@@ -285,11 +292,11 @@
 /* Every state has to restate `stroke`: the shared `.country.*` rules colour the
    fill, which a line does not have. */
 .river-mode .country.river.correct {
-  stroke: var(--gq-color-success) !important;
+  stroke: var(--gq-map-correct) !important;
   animation: pop-river var(--gq-map-duration-pop) var(--gq-easing);
 }
 .river-mode .country.river.wrong {
-  stroke: var(--gq-color-danger) !important;
+  stroke: var(--gq-map-wrong) !important;
   animation: shake var(--gq-map-duration-shake) var(--gq-easing);
 }
 .river-mode .country.river.reveal {
@@ -307,7 +314,7 @@
   }
   60%,
   100% {
-    stroke: var(--gq-color-success);
+    stroke: var(--gq-map-correct);
   }
 }
 @keyframes reveal-river {
@@ -406,10 +413,10 @@
     fill: var(--gq-map-correct-flash);
   }
   60% {
-    fill: var(--gq-color-success);
+    fill: var(--gq-map-correct);
   }
   100% {
-    fill: var(--gq-color-success);
+    fill: var(--gq-map-correct);
   }
 }
 @keyframes shake {
