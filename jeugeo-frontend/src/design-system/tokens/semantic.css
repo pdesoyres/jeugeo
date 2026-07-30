@@ -4,9 +4,9 @@
    What the primitives are *for*. Every one of these names a role the app plays
    — a surface, a border, the accent, the space between two rows — and resolves
    to a level-1 primitive and never to a literal value. This is the layer a
-   theme is written against: re-point the forty-odd colours below at another
-   palette and the whole app follows, components included, because no component
-   names a ramp entry directly.
+   theme is written against: re-point the colours below at another palette and
+   the whole app follows, components included, because no component names a ramp
+   entry directly.
 
      primitives (tokens/primitives.css)  →  semantic (here)  →  component (:host)
 
@@ -18,112 +18,158 @@
 
    Custom properties inherit through a shadow boundary, which is what lets both
    files stay plain global stylesheets while every component reads them.
+
+   ---------------------------------------------------------------------------
+   THE ROLES, IN THIS DIRECTION.
+
+   Two materials and nothing else. The **table** is deep blue paper: it is the
+   sea, it is what the map floats in, and it is what shows around every sheet.
+   The **sheet** is cream kraft: pages, cards, the header band, the question
+   cartouche. Everything the eye is asked to read sits on a sheet; everything
+   the eye is asked to play in sits on the table.
+
+   Which is why the depth tokens below come in two families. `--gq-shadow-*` is
+   for a sheet with square corners; `--gq-paper-drop-*` is the same depth as a
+   filter, for a sheet clipped to `--gq-paper-cut` — see the note there.
    --------------------------------------------------------------------------- */
 :root {
   /* ---- surfaces -------------------------------------------------------- */
-  /* The backdrop the whole app floats on, and the glow lighting its corner. */
-  --gq-color-canvas: var(--gq-blue-850);
-  --gq-color-canvas-glow: var(--gq-blue-700);
-  /* Deeper than the canvas: what an inset panel or a tooltip is cut out of. */
-  --gq-color-canvas-deep: var(--gq-blue-950);
-  /* A page or a card: the box a screen is drawn in. */
-  --gq-color-surface: var(--gq-blue-900);
-  /* Raised off it: a row, a chip, a tile, the header menu. */
-  --gq-color-surface-raised: var(--gq-blue-800);
-  /* Sunken into it: what one types in. */
-  --gq-color-surface-sunken: var(--gq-blue-975);
-  /* The header, and the toolbar over the map: translucent, so the sea shows. */
-  --gq-color-surface-header: rgb(var(--gq-scrim-rgb) / 0.72);
-  --gq-color-surface-floating: rgb(var(--gq-scrim-rgb) / 0.9);
+  /* The table the whole collage is laid on, and the light falling across it. */
+  --gq-color-canvas: var(--gq-bleu-800);
+  --gq-color-canvas-glow: var(--gq-bleu-700);
+  /* Deeper than the table: the shade under an inset panel or a tooltip. */
+  --gq-color-canvas-deep: var(--gq-bleu-950);
+  /* A sheet of cream kraft: the box a screen is drawn on. */
+  --gq-color-surface: var(--gq-creme-100);
+  /* A second sheet laid on the first: a row, a chip, a tile, the header menu. */
+  --gq-color-surface-raised: var(--gq-creme-200);
+  /* A window cut *into* the sheet: what one types in. */
+  --gq-color-surface-sunken: var(--gq-creme-50);
+  /* The kraft band across the top, and the tabs floating over the map. */
+  --gq-color-surface-header: var(--gq-creme-200);
+  --gq-color-surface-floating: var(--gq-creme-100);
   /* Selected, in a list of rows one of which is the reader's own. */
-  --gq-color-surface-selected: var(--gq-blue-750);
-  /* The card drawn over the map, lit from the top: two stops, both let the sea
-     through a little. */
-  --gq-color-surface-cartouche-top: color-mix(in srgb, var(--gq-blue-870) 95%, transparent);
-  --gq-color-surface-cartouche-bottom: color-mix(in srgb, var(--gq-blue-950) 95%, transparent);
+  --gq-color-surface-selected: var(--gq-safran-100);
+  /* The card drawn over the map. Opaque, because paper is: the two stops are
+     the light catching the top of the sheet. */
+  --gq-color-surface-cartouche-top: var(--gq-creme-50);
+  --gq-color-surface-cartouche-bottom: var(--gq-creme-200);
 
-  /* What is dimmed behind a screen, and behind the start gate. */
-  --gq-color-overlay: rgb(var(--gq-scrim-rgb) / 0.84);
-  --gq-color-scrim: rgb(var(--gq-scrim-rgb) / 0.5);
-  /* The lat/long graticule ruled over the canvas. */
-  --gq-color-graticule: rgb(var(--gq-graticule-rgb) / 0.05);
+  /* What is dimmed behind a screen, and behind the start gate: more table. */
+  --gq-color-overlay: rgb(var(--gq-scrim-rgb) / 0.72);
+  --gq-color-scrim: rgb(var(--gq-scrim-rgb) / 0.45);
+  /* The fibre of the table, ruled across it at two angles. */
+  --gq-color-grain: rgb(var(--gq-grain-rgb) / 0.07);
 
   /* ---- lines ----------------------------------------------------------- */
-  --gq-color-border: var(--gq-blue-650);
+  /* A cut edge, not a hairline rule: it is the shade at the paper's own bevel. */
+  --gq-color-border: var(--gq-creme-400);
+  --gq-color-border-strong: var(--gq-creme-500);
   --gq-color-border-subtle: transparent;
 
   /* ---- text ------------------------------------------------------------ */
-  --gq-color-text: var(--gq-sand-100);
-  --gq-color-text-muted: var(--gq-slate-300);
-  /* On top of the accent — the one place the text goes dark. */
-  --gq-color-text-on-accent: var(--gq-green-950);
+  --gq-color-text: var(--gq-encre-900);
+  --gq-color-text-muted: var(--gq-encre-600);
+  /* On the accent, and on the table: the two places the ink turns over. */
+  --gq-color-text-on-accent: var(--gq-encre-900);
+  --gq-color-text-on-canvas: var(--gq-creme-100);
+  --gq-color-text-on-canvas-muted: var(--gq-bleu-200);
 
   /* ---- tones ----------------------------------------------------------- */
-  --gq-color-accent: var(--gq-amber-500);
-  --gq-color-accent-hover: var(--gq-amber-400);
-  --gq-color-success: var(--gq-green-500);
-  --gq-color-danger: var(--gq-red-500);
-  --gq-color-warning: var(--gq-amber-600);
+  /* Every tone here is picked to be read *on cream*: that is where the words
+     are. The lighter cuts of the same paper are the map's, further down. */
+  --gq-color-accent: var(--gq-safran-500);
+  --gq-color-accent-hover: var(--gq-safran-400);
+  --gq-color-accent-ink: var(--gq-safran-800);
+  --gq-color-success: var(--gq-vert-700);
+  --gq-color-danger: var(--gq-corail-700);
+  --gq-color-warning: var(--gq-safran-700);
+  /* The fourth paper, which only ever labels: it tells one mode group from the
+     next without ever meaning "right" or "wrong". */
+  --gq-color-info: var(--gq-prune-700);
 
   /* A tone laid over what is behind it rather than replacing it: the wash on a
      hovered destructive action, the tint on the reader's own leaderboard row.
      Mixed from the tone itself, so a change of palette carries. */
-  --gq-color-accent-wash: color-mix(in srgb, var(--gq-color-accent) 20%, transparent);
-  --gq-color-accent-halo: color-mix(in srgb, var(--gq-color-accent) 45%, transparent);
-  --gq-color-accent-edge: color-mix(in srgb, var(--gq-color-accent) 25%, transparent);
-  --gq-color-danger-wash: color-mix(in srgb, var(--gq-color-danger) 18%, transparent);
+  --gq-color-accent-wash: color-mix(in srgb, var(--gq-color-accent) 30%, transparent);
+  --gq-color-accent-halo: color-mix(in srgb, var(--gq-color-accent) 55%, transparent);
+  --gq-color-accent-edge: color-mix(in srgb, var(--gq-color-accent) 45%, transparent);
+  --gq-color-danger-wash: color-mix(in srgb, var(--gq-color-danger) 14%, transparent);
   /* What a tone throws around itself when it flashes — the card border pulsing
      green or red at the end of a turn. */
-  --gq-color-success-glow: color-mix(in srgb, var(--gq-color-success) 60%, transparent);
-  --gq-color-danger-glow: color-mix(in srgb, var(--gq-color-danger) 60%, transparent);
+  --gq-color-success-glow: color-mix(in srgb, var(--gq-color-success) 45%, transparent);
+  --gq-color-danger-glow: color-mix(in srgb, var(--gq-color-danger) 45%, transparent);
   --gq-color-accent-glow: color-mix(in srgb, var(--gq-color-accent) 60%, transparent);
-  --gq-color-accent-ring: color-mix(in srgb, var(--gq-color-accent) 16%, transparent);
-  --gq-color-accent-ring-hover: color-mix(in srgb, var(--gq-color-accent) 22%, transparent);
-  --gq-color-accent-locator: color-mix(in srgb, var(--gq-color-accent) 12%, transparent);
+  --gq-color-accent-ring: color-mix(in srgb, var(--gq-color-accent) 30%, transparent);
+  --gq-color-accent-ring-hover: color-mix(in srgb, var(--gq-color-accent) 45%, transparent);
+  --gq-color-accent-locator: color-mix(in srgb, var(--gq-color-accent) 22%, transparent);
+
+  /* ---- the seven papers, as labels --------------------------------------
+     One per group of modes, in the order game/data/modes.ts lists them. They
+     are a *set*, not a ramp: the menu hands each card the next one, so adding
+     an eighth group means adding an eighth paper here and nowhere else. Each
+     comes with the ink that stays legible on it. */
+  --gq-color-tint-1: var(--gq-bleu-200);
+  --gq-color-tint-1-ink: var(--gq-bleu-900);
+  --gq-color-tint-2: var(--gq-safran-200);
+  --gq-color-tint-2-ink: var(--gq-safran-800);
+  --gq-color-tint-3: var(--gq-corail-100);
+  --gq-color-tint-3-ink: var(--gq-corail-700);
+  --gq-color-tint-4: var(--gq-vert-100);
+  --gq-color-tint-4-ink: var(--gq-vert-800);
+  --gq-color-tint-5: var(--gq-prune-200);
+  --gq-color-tint-5-ink: var(--gq-prune-700);
+  --gq-color-tint-6: var(--gq-creme-300);
+  --gq-color-tint-6-ink: var(--gq-encre-800);
+  --gq-color-tint-7: var(--gq-safran-100);
+  --gq-color-tint-7-ink: var(--gq-corail-700);
 
   /* ---- the map --------------------------------------------------------- */
-  /* Land: what is played on in most modes, and what is navigated by in the
-     others. */
-  --gq-color-land: var(--gq-sand-300);
-  --gq-color-land-muted: var(--gq-slate-450);
-  --gq-color-land-stroke: var(--gq-sand-600);
-  --gq-color-land-stroke-light: var(--gq-sand-500);
-  --gq-color-land-stroke-mute: var(--gq-slate-700);
-  --gq-color-region-border: var(--gq-sand-700);
+  /* Land is kraft cut out and laid on the blue: full-strength where it is
+     played on, a duller sheet where it is only there to navigate by. */
+  --gq-color-land: var(--gq-creme-200);
+  --gq-color-land-muted: var(--gq-creme-400);
+  --gq-color-land-stroke: var(--gq-creme-500);
+  --gq-color-land-stroke-light: var(--gq-creme-400);
+  --gq-color-land-stroke-mute: var(--gq-creme-500);
+  --gq-color-region-border: var(--gq-encre-600);
 
   /* Water, in the modes where the water is the answer. */
-  --gq-color-water-play: var(--gq-blue-600);
-  --gq-color-water-idle: var(--gq-slate-600);
-  --gq-color-water-rim: var(--gq-blue-300);
-  --gq-color-water-rim-idle: var(--gq-slate-500);
-  --gq-color-water-hatch: var(--gq-blue-780);
+  --gq-color-water-play: var(--gq-bleu-600);
+  --gq-color-water-idle: var(--gq-bleu-850);
+  --gq-color-water-rim: var(--gq-bleu-300);
+  --gq-color-water-rim-idle: var(--gq-bleu-700);
+  --gq-color-water-hatch: var(--gq-bleu-900);
 
   /* Rivers, in the modes where a line is the answer. */
-  --gq-color-river-play: var(--gq-blue-500);
-  --gq-color-river-idle: var(--gq-slate-400);
+  --gq-color-river-play: var(--gq-bleu-600);
+  --gq-color-river-idle: var(--gq-bleu-300);
 
-  /* What a zone has become: kept from an earlier turn, or flashing right now. */
-  --gq-color-zone-solved: var(--gq-green-700);
-  --gq-color-zone-missed: var(--gq-red-700);
-  --gq-color-zone-correct-flash: var(--gq-green-300);
-  --gq-color-zone-reveal-flash: var(--gq-sand-50);
+  /* What a zone has become. These are the *map's* greens and reds — cut from a
+     lighter sheet than the ink tones above, because a shape has to be read at a
+     glance and a word has to be read on cream. */
+  --gq-color-zone-correct: var(--gq-vert-500);
+  --gq-color-zone-wrong: var(--gq-corail-500);
+  --gq-color-zone-solved: var(--gq-vert-700);
+  --gq-color-zone-missed: var(--gq-corail-600);
+  --gq-color-zone-correct-flash: var(--gq-vert-300);
+  --gq-color-zone-reveal-flash: var(--gq-safran-200);
 
   /* A try already spent, in the row of lives on the question card. */
-  --gq-color-life-spent: var(--gq-slate-800);
+  --gq-color-life-spent: var(--gq-creme-300);
 
-  /* Names drawn on the map: dark ink with a parchment halo behind it. */
-  --gq-color-label-ink: var(--gq-sand-800);
-  --gq-color-label-ink-good: var(--gq-green-800);
-  --gq-color-label-ink-bad: var(--gq-red-800);
-  --gq-color-label-ink-capital: var(--gq-amber-700);
-  --gq-color-label-halo: var(--gq-sand-100);
-  --gq-color-pin-halo: var(--gq-sand-50);
+  /* Names drawn on the map: ink with a paper halo behind it. */
+  --gq-color-label-ink: var(--gq-encre-900);
+  --gq-color-label-ink-good: var(--gq-vert-800);
+  --gq-color-label-ink-bad: var(--gq-corail-700);
+  --gq-color-label-ink-capital: var(--gq-safran-800);
+  --gq-color-label-halo: var(--gq-creme-50);
+  --gq-color-pin-halo: var(--gq-creme-50);
 
   /* ---- type ------------------------------------------------------------ */
-  /* The body face, the one that carries titles, and the one that carries
-     figures — a score has to line up column-wise. */
+  /* The face that reads, the face that speaks, and the face that counts. */
   --gq-font-body: var(--gq-family-sans);
-  --gq-font-display: var(--gq-family-serif);
+  --gq-font-display: var(--gq-family-display);
   --gq-font-numeric: var(--gq-family-mono);
 
   /* Sizes by the part they play, from the smallest caption to the countdown. */
@@ -149,15 +195,26 @@
 
   --gq-line-height-flat: var(--gq-line-height-1);
   --gq-line-height-tight: var(--gq-line-height-2);
+  --gq-line-height-body: var(--gq-line-height-3);
 
   /* Uppercase captions need letters spaced apart to stay readable; a large
-     serif title needs them pulled together. */
+     round display face needs them left alone. */
   --gq-letter-spacing-tight: var(--gq-letter-spacing-0);
   --gq-letter-spacing-title: var(--gq-letter-spacing-1);
   --gq-letter-spacing-caption: var(--gq-letter-spacing-2);
   --gq-letter-spacing-caption-wide: var(--gq-letter-spacing-3);
   --gq-letter-spacing-caption-wider: var(--gq-letter-spacing-4);
   --gq-letter-spacing-caption-widest: var(--gq-letter-spacing-5);
+
+  /* ---- icons ------------------------------------------------------------
+     One bank (Phosphor, `fill` weight throughout) drawn at the size of the text
+     it belongs to. See design-system/icons.ts, which owns the bodies and the
+     one `css` fragment that dresses them. */
+  --gq-icon-size: var(--gq-icon-scale-1);
+  --gq-icon-size-lead: var(--gq-icon-scale-2);
+  --gq-icon-size-title: var(--gq-icon-scale-3);
+  --gq-icon-size-hero: var(--gq-icon-scale-4);
+  --gq-icon-baseline: var(--gq-baseline-nudge-1);
 
   /* ---- space ----------------------------------------------------------- */
   /* The app's rhythm, as a scale rather than a ladder: this is what a "roomier"
@@ -181,10 +238,10 @@
 
   /* The four insides that recur, named so that widening a control does not mean
      hunting for `12px 14px` in nine files. */
-  --gq-pad-control: var(--gq-space-lg) var(--gq-space-xl);
-  --gq-pad-field: var(--gq-space-lg) var(--gq-space-lg);
-  --gq-pad-row: var(--gq-space-lg) var(--gq-space-xl);
-  --gq-pad-card: var(--gq-space-6xl) var(--gq-space-7xl);
+  --gq-pad-control: var(--gq-space-lg) var(--gq-space-2xl);
+  --gq-pad-field: var(--gq-space-lg) var(--gq-space-2xl);
+  --gq-pad-row: var(--gq-space-lg) var(--gq-space-2xl);
+  --gq-pad-card: var(--gq-space-7xl) var(--gq-space-7xl);
 
   /* ---- lines & corners ------------------------------------------------- */
   --gq-border-width: var(--gq-border-width-1);
@@ -204,22 +261,46 @@
   --gq-radius-full: var(--gq-radius-pill);
   --gq-radius-round: var(--gq-radius-circle);
 
+  /* ---- paper ------------------------------------------------------------
+     The signature, in five names.
+
+     `--gq-paper-cut` is the scissors: a sheet clipped to it has no straight
+     edge anywhere, which is the whole tell of a hand-cut collage. Because
+     `clip-path` takes a `box-shadow` away with it, a clipped sheet has to state
+     its depth with `--gq-paper-drop-*` (a filter) instead of `--gq-shadow-*` (a
+     box-shadow). The two families are the same depths, said twice.
+
+     `--gq-paper-rise` and `--gq-paper-press` are the other half of the same
+     idea: a sheet you can pick up rises off the table under the pointer, and
+     goes flat when it is pressed. Whatever moves by `--gq-paper-rise` swaps to
+     the next depth up; whatever moves by `--gq-paper-press` swaps down. */
+  --gq-paper-cut: var(--gq-cut-1);
+  --gq-paper-cut-sheet: var(--gq-cut-2);
+  --gq-paper-rise: calc(var(--gq-lift-1) * -1);
+  --gq-paper-press: var(--gq-lift-1);
+  --gq-paper-edge: var(--gq-color-border-strong);
+
   /* ---- depth ----------------------------------------------------------- */
-  /* How far off the page a thing sits: an inline image, a toast, a dropdown, a
-     card. */
+  /* How far off the table a sheet sits: an inline image, a toast, a dropdown,
+     a card. */
   --gq-shadow-sm: var(--gq-shadow-1);
   --gq-shadow-md: var(--gq-shadow-2);
   --gq-shadow-lg: var(--gq-shadow-3);
   --gq-shadow-xl: var(--gq-shadow-4);
   --gq-shadow-text: var(--gq-shadow-text-1);
+  --gq-paper-drop-sm: var(--gq-dropshadow-1);
+  --gq-paper-drop-md: var(--gq-dropshadow-2);
+  --gq-paper-drop-lg: var(--gq-dropshadow-3);
 
   /* ---- motion ---------------------------------------------------------- */
   --gq-transition-fast: var(--gq-duration-2);
   --gq-transition: var(--gq-duration-3);
-  --gq-transition-lift: var(--gq-duration-1);
+  --gq-transition-lift: var(--gq-duration-4);
   --gq-easing: var(--gq-easing-1);
   --gq-easing-out: var(--gq-easing-2);
   --gq-easing-linear: var(--gq-easing-3);
+  /* What a sheet does when it lands: overshoot, then settle. */
+  --gq-easing-paper: var(--gq-easing-4);
 
   /* A transition is a value catching up; an animation is something being said.
      These name the second kind — each one is a gesture the app makes, which is
@@ -236,10 +317,10 @@
   /* ---- focus ----------------------------------------------------------- */
   /* Stated once here because both the global reset and every shadow root have
      to draw the same ring — see design-system/styles/base.ts. */
-  --gq-focus-ring-width: var(--gq-border-width-2);
+  --gq-focus-ring-width: var(--gq-border-width-3);
   --gq-focus-ring-offset: var(--gq-border-width-2);
-  --gq-focus-ring-color: var(--gq-color-accent);
-  --gq-focus-ring-radius: var(--gq-radius-xs);
+  --gq-focus-ring-color: var(--gq-color-info);
+  --gq-focus-ring-radius: var(--gq-radius-sm);
 
   /* ---- stacking -------------------------------------------------------- */
   --gq-z-tooltip: var(--gq-layer-1);

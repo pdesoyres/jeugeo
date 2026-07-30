@@ -1,18 +1,23 @@
-// The card layout: a centred, self-contained box for the short focused screens
-// (the mode menu, the sign-in ladder, the profile picker, the step-up). Long
-// screens use <gq-page> instead.
+// The card layout: a small sheet of cream paper, cut by hand and laid on the
+// blue table, for the short focused screens (the mode menu, the sign-in ladder,
+// the profile picker, the step-up). Long screens use <gq-page> instead.
 //
 // It is a container, not a dialog: nothing opens on top of anything here, and no
 // screen dismisses. It owns its chrome; the content it holds belongs to the
 // screen that wrote it, down to the typography — hence `cardText` below, which
 // those screens include in their own styles.
 //
+// The cut edge is the app's signature and it comes from one token
+// (`--gq-paper-cut`). Because `clip-path` takes a `box-shadow` with it, the
+// depth has to be stated as a filter — `--gq-paper-drop-*` is the same ladder
+// as `--gq-shadow-*`, said the other way.
+//
 // A screen whose heading shares its line with an action puts both in the `head`
 // slot:
 //
 //   <gq-card>
 //     <h2 slot="head">Qui joue ?</h2>
-//     <gq-link slot="head" href="/">✕ Fermer</gq-link>
+//     <gq-link slot="head" href="/">Fermer</gq-link>
 //     …
 //
 // The card lays that row out; what the two ends look like stays the screen's
@@ -31,17 +36,20 @@ export const cardText = css`
   :host {
     --gq-card-title-font: var(--gq-font-display);
     --gq-card-title-font-size: var(--gq-font-size-title-xl);
+    --gq-card-title-color: var(--gq-color-text);
     --gq-card-title-margin-bottom: var(--gq-space-xs);
     --gq-card-lead-color: var(--gq-color-text-muted);
     --gq-card-lead-font-size: var(--gq-font-size-body-lg);
-    --gq-card-lead-margin-bottom: var(--gq-space-4xl);
+    --gq-card-lead-margin-bottom: var(--gq-space-5xl);
     --gq-card-hint-color: var(--gq-color-text-muted);
     --gq-card-hint-font-size: var(--gq-font-size-small);
-    --gq-card-hint-margin-top: var(--gq-space-xl);
+    --gq-card-hint-margin-top: var(--gq-space-2xl);
   }
   h2 {
     font-family: var(--gq-card-title-font);
     font-weight: var(--gq-font-weight-semibold);
+    color: var(--gq-card-title-color);
+    line-height: var(--gq-line-height-tight);
     margin: 0 0 var(--gq-card-title-margin-bottom);
     font-size: var(--gq-card-title-font-size);
   }
@@ -65,27 +73,26 @@ export class GqCard extends LitElement {
 
   static override styles = css`
     :host {
-      /* Level 3 — the box itself. The accent hairline is the first half of the
-         shadow: a ring at zero blur, so it follows the corner radius the way a
-         border would without taking any room. */
-      --gq-card-width: min(440px, 92vw);
-      --gq-card-width-wide: min(760px, 94vw);
+      /* Level 3 — the sheet itself. Everything about how it is cut and how far
+         it stands off the table is one token each, so a theme can put the
+         scissors down (--gq-card-cut: none) without touching a rule. */
+      --gq-card-width: min(460px, 92vw);
+      --gq-card-width-wide: min(780px, 94vw);
       --gq-card-padding: var(--gq-pad-card);
       --gq-card-bg: var(--gq-color-surface);
-      --gq-card-border-color: var(--gq-color-border);
-      --gq-card-radius: var(--gq-radius-xl);
-      --gq-card-ring-color: var(--gq-color-accent-edge);
-      --gq-card-shadow: 0 0 0 var(--gq-border-width) var(--gq-card-ring-color), var(--gq-shadow-xl);
-      --gq-card-head-margin-bottom: var(--gq-space-xl);
+      --gq-card-color: var(--gq-color-text);
+      --gq-card-cut: var(--gq-paper-cut);
+      --gq-card-shadow: var(--gq-paper-drop-lg);
+      --gq-card-head-margin-bottom: var(--gq-space-2xl);
 
       display: block;
       width: var(--gq-card-width);
       padding: var(--gq-card-padding);
       background: var(--gq-card-bg);
-      border: var(--gq-border-width) solid var(--gq-card-border-color);
-      border-radius: var(--gq-card-radius);
+      color: var(--gq-card-color);
       text-align: center;
-      box-shadow: var(--gq-card-shadow);
+      clip-path: var(--gq-card-cut);
+      filter: var(--gq-card-shadow);
     }
     /* The menu lists every mode; widen it so the groups spread into several
        columns (their grid wraps to fit), keeping the card short. The overlay
@@ -97,6 +104,7 @@ export class GqCard extends LitElement {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: var(--gq-space-lg);
       margin-bottom: var(--gq-card-head-margin-bottom);
     }
     .head[hidden] {

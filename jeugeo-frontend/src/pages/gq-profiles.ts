@@ -5,6 +5,7 @@
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
+import { icon, iconStyles } from "../design-system/icons.ts";
 import { fields } from "../design-system/styles/controls.ts";
 import {
   type Failure,
@@ -46,6 +47,7 @@ type Job = `pick:${string}` | "new-profile";
 export class GqProfiles extends LitElement {
   static override styles = [
     base,
+    iconStyles,
     fields,
     cardText,
     css`
@@ -205,7 +207,7 @@ export class GqProfiles extends LitElement {
         ${closable
           ? html`
               <h2 slot="head">Qui joue ?</h2>
-              <gq-link slot="head" href=${paths.menu}>✕ Fermer</gq-link>
+              <gq-link slot="head" href=${paths.menu}>${icon("close")} Fermer</gq-link>
             `
           : html`<h2>${first ? "Bienvenue ! Créez votre premier profil" : "Qui joue ?"}</h2>`}
         <p>
@@ -222,7 +224,7 @@ export class GqProfiles extends LitElement {
                 ?disabled=${this.busy !== null}
                 @click=${() => void this.pick(p.id)}
               >
-                <span class="avatar">👤</span><span class="name">${p.name}</span>
+                <span class="avatar">${icon("user")}</span><span class="name">${p.name}</span>
               </gq-button>
             `,
           )}
@@ -260,7 +262,7 @@ export class GqProfiles extends LitElement {
                 this.failure = null;
               }}
             >
-              ${this.adding ? "Annuler" : "＋ Nouveau profil"}
+              ${this.adding ? html`Annuler` : html`${icon("plus")} Nouveau profil`}
             </gq-link>`}
       </gq-card>
     `;

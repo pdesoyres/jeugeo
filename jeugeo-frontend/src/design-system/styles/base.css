@@ -1,4 +1,9 @@
-/* Page shell: the app is a full-height flex column over a charted-sea backdrop.
+/* Page shell: the app is a full-height flex column laid on the table.
+
+   The table is a sheet of deep blue paper, and paper has fibre: two very faint
+   rulings crossing at opposite angles, plus the light falling on one corner.
+   That is all this file draws — everything else in the app is a sheet cut and
+   laid on top of it.
 
    The backdrop is the one piece of level-3 dressing that has nowhere else to
    live — there is no component for the page itself — so its tokens are declared
@@ -6,33 +11,38 @@
 body {
   /* Level 3 — the page shell. */
   --gq-shell-font: var(--gq-font-body);
-  --gq-shell-color: var(--gq-color-text);
+  --gq-shell-color: var(--gq-color-text-on-canvas);
   --gq-shell-bg: var(--gq-color-canvas);
   --gq-shell-glow: var(--gq-color-canvas-glow);
-  --gq-shell-glow-size: 1300px 900px;
-  --gq-shell-glow-at: 78% -12%;
-  /* The lat/long ruling: how far apart the lines are, and how thick. */
-  --gq-shell-graticule-color: var(--gq-color-graticule);
-  --gq-shell-graticule-gap: 59px;
-  --gq-shell-graticule-step: 60px;
+  --gq-shell-glow-size: 1500px 1000px;
+  --gq-shell-glow-at: 74% -14%;
+  /* The fibre of the paper: how wide a thread is, and how far apart two of
+     them run. Two rulings at opposite angles read as a weave rather than as a
+     grid, which is what tells a sheet of paper from a sheet of graph paper. */
+  --gq-shell-grain-color: var(--gq-color-grain);
+  --gq-shell-grain-thread: 1px;
+  --gq-shell-grain-gap: 7px;
 
   font-family: var(--gq-shell-font);
+  font-weight: var(--gq-font-weight-normal);
+  line-height: var(--gq-line-height-body);
   color: var(--gq-shell-color);
   display: flex;
   flex-direction: column;
   height: 100vh;
   overflow: hidden;
-  /* charted background: a faint lat/long graticule over a deep-sea wash */
   background:
     repeating-linear-gradient(
-      0deg,
-      transparent 0 var(--gq-shell-graticule-gap),
-      var(--gq-shell-graticule-color) var(--gq-shell-graticule-gap) var(--gq-shell-graticule-step)
+      68deg,
+      transparent 0 var(--gq-shell-grain-gap),
+      var(--gq-shell-grain-color) var(--gq-shell-grain-gap)
+        calc(var(--gq-shell-grain-gap) + var(--gq-shell-grain-thread))
     ),
     repeating-linear-gradient(
-      90deg,
-      transparent 0 var(--gq-shell-graticule-gap),
-      var(--gq-shell-graticule-color) var(--gq-shell-graticule-gap) var(--gq-shell-graticule-step)
+      -68deg,
+      transparent 0 var(--gq-shell-grain-gap),
+      var(--gq-shell-grain-color) var(--gq-shell-grain-gap)
+        calc(var(--gq-shell-grain-gap) + var(--gq-shell-grain-thread))
     ),
     radial-gradient(
       var(--gq-shell-glow-size) at var(--gq-shell-glow-at),

@@ -22,15 +22,20 @@ export const cartouche = css`
       var(--gq-color-surface-cartouche-top),
       var(--gq-color-surface-cartouche-bottom)
     );
-    --gq-cartouche-blur: 6px;
-    --gq-cartouche-border-color: var(--gq-color-accent);
-    --gq-cartouche-radius: var(--gq-radius-md);
+    /* The card is paper, so the ink on it is the ink of a sheet and not the
+       cream the table's text is set in: without this, a <gq-prompt> sitting in
+       the game surface inherits the shell's colour and the country's name comes
+       out cream on cream. */
+    --gq-cartouche-color: var(--gq-color-text);
+    --gq-cartouche-blur: 0px;
+    --gq-cartouche-border-color: var(--gq-color-border);
+    --gq-cartouche-radius: var(--gq-radius-2xl);
     /* The double edge, as two rings at zero blur. The outer one is the inner one
        plus a hairline, so widening the rule keeps both concentric. */
     --gq-cartouche-rule: var(--gq-border-width-rule);
     --gq-cartouche-rule-outer: calc(var(--gq-cartouche-rule) + var(--gq-border-width));
-    --gq-cartouche-rule-color: var(--gq-color-canvas-deep);
-    --gq-cartouche-rule-color-outer: var(--gq-color-accent-halo);
+    --gq-cartouche-rule-color: var(--gq-color-surface-raised);
+    --gq-cartouche-rule-color-outer: var(--gq-color-accent);
     --gq-cartouche-frame:
       0 0 0 var(--gq-cartouche-rule) var(--gq-cartouche-rule-color),
       0 0 0 var(--gq-cartouche-rule-outer) var(--gq-cartouche-rule-color-outer), var(--gq-shadow-md);
@@ -43,6 +48,7 @@ export const cartouche = css`
     min-width: var(--gq-cartouche-min-width);
     max-width: var(--gq-cartouche-max-width);
     padding: var(--gq-cartouche-padding);
+    color: var(--gq-cartouche-color);
     text-align: center;
     background: var(--gq-cartouche-bg);
     backdrop-filter: blur(var(--gq-cartouche-blur));

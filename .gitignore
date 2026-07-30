@@ -4,3 +4,8 @@ dist/
 .claude/
 .clever.json
 geoquizz-export.json
+
+# design review scratch
+.playwright/
+.playwright-cli/
+vite.log

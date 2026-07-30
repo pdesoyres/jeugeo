@@ -13,6 +13,7 @@
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { base } from "../design-system/styles/base.ts";
+import { icon, iconStyles } from "../design-system/icons.ts";
 import { fields } from "../design-system/styles/controls.ts";
 import {
   apiAuthMethods,
@@ -62,10 +63,10 @@ export type AccountTab = "profiles" | "connections" | "devices" | "delete";
 
 /** The tab strip, in order — one URL each, so the strip is a strip of links. */
 const TABS: { key: AccountTab; href: string; label: string }[] = [
-  { key: "profiles", href: paths.account, label: "👤 Profils" },
-  { key: "connections", href: paths.accountConnections, label: "🔑 Connexions" },
-  { key: "devices", href: paths.accountDevices, label: "📱 Appareils" },
-  { key: "delete", href: paths.accountDelete, label: "🗑 Supprimer" },
+  { key: "profiles", href: paths.account, label: "Profils" },
+  { key: "connections", href: paths.accountConnections, label: "Connexions" },
+  { key: "devices", href: paths.accountDevices, label: "Appareils" },
+  { key: "delete", href: paths.accountDelete, label: "Supprimer" },
 ];
 
 /** Human date for the "added on …" line. */
@@ -148,6 +149,7 @@ const PROFILE_FIELDS: FieldMap = { profile_name_taken: "name" };
 export class GqAccount extends LitElement {
   static override styles = [
     base,
+    iconStyles,
     fields,
     css`
       /* Level 3 — the two lists this screen is mostly made of, and the shape a
@@ -546,7 +548,7 @@ export class GqAccount extends LitElement {
           ?disabled=${!canRemove || this.waiting}
           @click=${() => void this.doUnlink(provider)}
         >
-          🗑 Retirer
+          Retirer
         </gq-link>
       </div>
     `;
@@ -637,12 +639,14 @@ export class GqAccount extends LitElement {
               ${auth.linkable.map(
                 (p) => html`
                   <gq-link external href=${oauthStartUrl(p, "link", paths.accountConnections)}>
-                    ＋ Lier ${providerLabels[p]}
+                    ${icon("plus")} Lier ${providerLabels[p]}
                   </gq-link>
                 `,
               )}
               <gq-link @click=${() => this.openPasswordForm(hasPassword ? "change" : "set")}>
-                ${hasPassword ? "🔑 Changer le mot de passe" : "＋ Définir un mot de passe"}
+                ${hasPassword
+                  ? html`${icon("key")} Changer le mot de passe`
+                  : html`${icon("plus")} Définir un mot de passe`}
               </gq-link>
             </div>
           `}
@@ -674,7 +678,9 @@ export class GqAccount extends LitElement {
         <span class="mname">${deviceName(device)}</span>
         <span class="mmeta">${meta}</span>
         ${device.current
-          ? html`<span class="tick" title="La session que vous utilisez">✓ Cet appareil</span>`
+          ? html`<span class="tick" title="La session que vous utilisez">
+              ${icon("check")} Cet appareil
+            </span>`
           : html`<gq-link
               danger
               title="Fermer cette session"
@@ -682,7 +688,7 @@ export class GqAccount extends LitElement {
               ?disabled=${this.waiting}
               @click=${() => void this.doEndSession(device)}
             >
-              🗑 Déconnecter
+              ${icon("logout")} Déconnecter
             </gq-link>`}
       </div>
     `;
@@ -764,11 +770,15 @@ export class GqAccount extends LitElement {
     const active = currentProfile()?.id === id;
     return html`
       <div class="profile-row">
-        <span class="profile-avatar">👤</span>
+        <span class="profile-avatar">${icon("user")}</span>
         <span class="profile-name">${name}</span>
-        ${active ? html`<span class="tick">✓</span>` : nothing}
+        ${active
+          ? html`<span class="tick"
+              >${icon("check")}<span class="sr-only">(profil actif)</span></span
+            >`
+          : nothing}
         <gq-link title="Renommer" ?disabled=${this.waiting} @click=${() => this.startRename(id)}>
-          ✏️ Renommer
+          ${icon("pencil")} Renommer
         </gq-link>
         <gq-link
           danger
@@ -777,7 +787,7 @@ export class GqAccount extends LitElement {
           ?disabled=${alone || this.waiting}
           @click=${() => void this.doDeleteProfile(id, name)}
         >
-          🗑 Supprimer
+          ${icon("trash")} Supprimer
         </gq-link>
       </div>
     `;
@@ -797,7 +807,7 @@ export class GqAccount extends LitElement {
         <gq-input
           id="new-profile"
           name="name"
-          label="＋ Nouveau profil"
+          label="Nouveau profil"
           maxlength="24"
           placeholder="Pseudo du nouveau joueur"
           autocomplete="nickname"
@@ -848,7 +858,7 @@ export class GqAccount extends LitElement {
         ?disabled=${this.waiting}
         @click=${() => void this.requestDeletion()}
       >
-        🗑 Recevoir le lien de suppression
+        ${icon("mail")} Recevoir le lien de suppression
       </gq-button>
     `;
   }
@@ -869,7 +879,8 @@ export class GqAccount extends LitElement {
   override render() {
     return html`
       <gq-page
-        heading="⚙️ Mon compte"
+        icon="gear"
+        heading="Mon compte"
         .sub=${html`Connecté avec <b>${currentAccount()?.email ?? ""}</b>`}
       >
         <gq-tabs aria-label="Sections de votre compte" .tabs=${TABS} current=${this.tab}></gq-tabs>

@@ -63,7 +63,7 @@ export class GqDeleteAccount extends LitElement {
         position: relative;
       }
       li::before {
-        content: "✕";
+        content: "—";
         position: absolute;
         left: var(--gq-delete-mark-inset);
         color: var(--gq-delete-mark-color);
@@ -138,7 +138,7 @@ export class GqDeleteAccount extends LitElement {
       </ul>
       ${message ? html`<gq-message>${message}</gq-message>` : nothing}
       <gq-button variant="destructive" ?loading=${this.busy} @click=${() => void this.confirm()}>
-        🗑 Supprimer définitivement
+        Supprimer définitivement
       </gq-button>
       <gq-link href=${isAuthed() ? paths.account : paths.login}>Annuler</gq-link>
     `;

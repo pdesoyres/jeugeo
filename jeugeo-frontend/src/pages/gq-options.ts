@@ -84,7 +84,8 @@ export class GqOptions extends LitElement {
     const o = getOptions();
     return html`
       <gq-page
-        heading="⚙️ Options"
+        icon="gear"
+        heading="Options"
         .sub=${html`Réglages du profil <b>${currentProfileName() ?? ""}</b>`}
       >
         <div class="row" aria-busy=${this.saving === "attempts"}>

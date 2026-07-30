@@ -6,6 +6,7 @@
 // a finished round stores, what a leaderboard row is, what the header reads.
 import type { GeoProjection } from "d3";
 import type { LeaderboardEntry, RoundData } from "../../core/types.ts";
+import type { IconName } from "../../design-system/icons.ts";
 
 /** Longitude/latitude bounding box: [[west, south], [east, north]]. */
 export type BBox = [[number, number], [number, number]];
@@ -87,7 +88,13 @@ export interface ModeGroup {
   key: string;
   /** What the group asks for ("Capitales"); the first half of every mode label. */
   label: string;
-  icon: string;
+  /**
+   * Its icon, named in the one bank the app draws from — see
+   * design-system/icons.ts. A name and not a glyph: the menu, the dropdown and
+   * the page heading all draw the same group, and each of them draws it at its
+   * own size and in its own colour, which an emoji could never be made to do.
+   */
+  icon: IconName;
   /** The instruction every mode of the group shares ("Cliquez sur le pays"). */
   hint: string;
   /** What its modes count, unless one says otherwise ("capitales", "pays"). */

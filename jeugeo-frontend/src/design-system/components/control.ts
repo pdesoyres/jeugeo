@@ -68,6 +68,9 @@ export class GqControl extends LitElement {
         /* Level 3 — what every control, dressed or bare, lets a theme name.
            The looks built on top (see gq-button.ts) add their own. */
         --gq-control-padding: 0;
+        /* An icon and its label are one phrase, so every control sets the space
+           between them once — here — rather than each screen doing it again. */
+        --gq-control-gap: var(--gq-space-2xs);
         --gq-control-spinner-gap: 0.55em;
         --gq-control-disabled-opacity: 0.45;
 
@@ -92,6 +95,7 @@ export class GqControl extends LitElement {
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        gap: var(--gq-control-gap);
       }
       .control:disabled {
         cursor: default;

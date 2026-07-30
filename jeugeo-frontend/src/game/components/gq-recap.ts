@@ -10,9 +10,8 @@ import { paths } from "../../core/router.ts";
 import { emit } from "../../lib/dom.ts";
 import type { RecapData } from "../core/types.ts";
 import { cartouche } from "./cartouche.ts";
+import { icon, iconStyles } from "../../design-system/icons.ts";
 import "../../design-system/components/gq-button.ts";
-
-const MEDALS = ["🥇", "🥈", "🥉"];
 
 @customElement("gq-recap")
 export class GqRecap extends LitElement {
@@ -21,6 +20,7 @@ export class GqRecap extends LitElement {
 
   static override styles = [
     cartouche,
+    iconStyles,
     css`
       /* Level 3 — the final score, the mode's ranking under it, and the three
          actions at the foot. The card itself is the cartouche's. */
@@ -33,6 +33,8 @@ export class GqRecap extends LitElement {
         --gq-recap-board-row-radius: var(--gq-radius-lg);
         --gq-recap-board-row-bg-me: var(--gq-color-accent-wash);
         --gq-recap-board-rank-width: var(--gq-space-5xl);
+        --gq-recap-rank-bg: transparent;
+        --gq-recap-rank-color: var(--gq-color-text-muted);
         --gq-recap-action-padding: var(--gq-space-sm) var(--gq-space-lg);
         --gq-recap-action-radius: var(--gq-radius-2xl);
         --gq-recap-action-bg: var(--gq-color-surface-raised);
@@ -108,9 +110,30 @@ export class GqRecap extends LitElement {
         font-weight: var(--gq-font-weight-bold);
       }
       .rc-board .rk {
+        flex: none;
         width: var(--gq-recap-board-rank-width);
-        text-align: center;
-        color: var(--gq-color-text-muted);
+        height: var(--gq-recap-board-rank-width);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: var(--gq-radius-round);
+        font-family: var(--gq-font-numeric);
+        font-weight: var(--gq-font-weight-bold);
+        background: var(--gq-recap-rank-bg);
+        color: var(--gq-recap-rank-color);
+      }
+      /* The podium, as three scraps of paper. */
+      .rc-board .rk.p1 {
+        --gq-recap-rank-bg: var(--gq-color-tint-2);
+        --gq-recap-rank-color: var(--gq-color-tint-2-ink);
+      }
+      .rc-board .rk.p2 {
+        --gq-recap-rank-bg: var(--gq-color-tint-6);
+        --gq-recap-rank-color: var(--gq-color-tint-6-ink);
+      }
+      .rc-board .rk.p3 {
+        --gq-recap-rank-bg: var(--gq-color-tint-3);
+        --gq-recap-rank-color: var(--gq-color-tint-3-ink);
       }
       .rc-board .nm {
         flex: 1;
@@ -151,9 +174,9 @@ export class GqRecap extends LitElement {
 
   private renderRecord(record: RecapData["record"]) {
     if (record === "global")
-      return html`<div class="rc-record global">🏆 Nouveau record du monde !</div>`;
+      return html`<div class="rc-record global">${icon("trophy")} Nouveau record du monde !</div>`;
     if (record === "perso")
-      return html`<div class="rc-record perso">🥇 Nouveau record personnel !</div>`;
+      return html`<div class="rc-record perso">${icon("medal")} Nouveau record personnel !</div>`;
     return nothing;
   }
 
@@ -172,7 +195,7 @@ export class GqRecap extends LitElement {
           ${board.map(
             (o, i) => html`
               <li class=${o.name === me ? "me" : ""}>
-                <span class="rk">${i < 3 ? MEDALS[i] : i + 1}</span>
+                <span class="rk ${i < 3 ? `p${i + 1}` : ""}">${i + 1}</span>
                 <span class="nm">${o.name}</span>
                 <span class="sc">${o.value}</span>
               </li>
@@ -183,10 +206,10 @@ export class GqRecap extends LitElement {
       <div class="rc-actions">
         <!-- Replaying restarts the mode in place; the two others leave for a page. -->
         <gq-button class="go" @click=${() => emit(this, "gq-replay", continent)}>
-          ↻ Rejouer
+          ${icon("replay")} Rejouer
         </gq-button>
-        <gq-button href=${paths.menu}>≡ Nouvelle partie</gq-button>
-        <gq-button href=${paths.stats(continent)}>📊 Stats</gq-button>
+        <gq-button href=${paths.menu}>${icon("grid")} Nouvelle partie</gq-button>
+        <gq-button href=${paths.stats(continent)}>${icon("chart")} Stats</gq-button>
       </div>
     `;
   }

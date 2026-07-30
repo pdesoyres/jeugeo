@@ -69,14 +69,14 @@ export async function showEndScreen(): Promise<void> {
     const avgD = dArr.length ? Math.round(dArr.reduce((a, b) => a + b, 0) / dArr.length) : 0;
     const bestD = dArr.length ? Math.round(Math.min(...dArr)) : 0;
     lines = [
-      `${s.found}/${total} villes à moins de 50 km · ${s.perfect} dans le mille 🎯`,
+      `${s.found}/${total} villes à moins de 50 km · ${s.perfect} dans le mille`,
       `Distance moy. ${avgD} km · meilleure ${bestD} km · ${avgS}s moy.`,
     ];
     sub =
       s.perfect === total
-        ? "Sans-faute parfait ! 🎉"
+        ? "Sans-faute parfait !"
         : s.found === total
-          ? "Toutes les villes bien placées ! 👏"
+          ? "Toutes les villes bien placées !"
           : "Plus c'est rapide et précis, plus ça rapporte.";
   } else {
     const precision = s.found + s.wrong ? Math.round((100 * s.found) / (s.found + s.wrong)) : 0;
@@ -86,7 +86,7 @@ export async function showEndScreen(): Promise<void> {
     ];
     sub = s.missed.length
       ? `${s.missed.length} non trouvé${s.missed.length > 1 ? "s" : ""} — nommé${s.missed.length > 1 ? "s" : ""} sur la carte`
-      : "Sans-faute parfait ! 🎉";
+      : "Sans-faute parfait !";
   }
 
   // The recap card replaces the live prompt; keep the map visible and name the

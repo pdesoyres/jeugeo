@@ -20,6 +20,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { base } from "../styles/base.ts";
+import { icon, iconStyles } from "../icons.ts";
 import { fieldLook } from "../styles/controls.ts";
 
 /** One line of the list. Sections come first and own the items following them. */
@@ -63,6 +64,7 @@ export class GqCombobox extends LitElement {
   static override styles = [
     base,
     fieldLook,
+    iconStyles,
     css`
       :host {
         /* Level 3 — the label above, the caret inside the field, and the list
@@ -328,7 +330,7 @@ export class GqCombobox extends LitElement {
         @click=${() => this.pick(item)}
       >
         <span>${item.label}</span>
-        ${selected ? html`<span class="tick" aria-hidden="true">✓</span>` : nothing}
+        ${selected ? html`<span class="tick">${icon("check")}</span>` : nothing}
       </li>
     `;
   }

@@ -32,7 +32,9 @@ export class GqStats extends LitElement {
          drawn by height from the markup (see CLAUDE.md on style-src-attr); what
          is themable is everything around that one inline value. */
       :host {
-        --gq-stats-box-bg: var(--gq-color-surface-raised);
+        --gq-stats-box-bg: var(--gq-color-surface-sunken);
+        --gq-stats-box-border-color: var(--gq-color-border);
+        --gq-stats-box-shadow: var(--gq-shadow-sm);
         --gq-stats-box-radius: var(--gq-radius-3xl);
         --gq-stats-box-padding: var(--gq-pad-control);
         --gq-stats-box-font: var(--gq-font-numeric);
@@ -43,10 +45,12 @@ export class GqStats extends LitElement {
           var(--gq-color-accent-hover),
           var(--gq-color-accent)
         );
+        --gq-stats-bar-shadow: var(--gq-shadow-sm);
         --gq-stats-bar-radius: var(--gq-radius-xs) var(--gq-radius-xs) 0 0;
         --gq-stats-bar-opacity-hover: 0.7;
         --gq-stats-tip-bg: var(--gq-color-canvas-deep);
-        --gq-stats-tip-border-color: var(--gq-color-border);
+        --gq-stats-tip-color: var(--gq-color-text-on-canvas);
+        --gq-stats-tip-border-color: var(--gq-color-canvas-deep);
         --gq-stats-tip-radius: var(--gq-radius-xl);
         --gq-stats-tip-padding: var(--gq-space-2xs) var(--gq-space-md);
       }
@@ -58,7 +62,9 @@ export class GqStats extends LitElement {
       }
       .box {
         background: var(--gq-stats-box-bg);
+        border: var(--gq-border-width-emphasis) solid var(--gq-stats-box-border-color);
         border-radius: var(--gq-stats-box-radius);
+        box-shadow: var(--gq-stats-box-shadow);
         padding: var(--gq-stats-box-padding);
       }
       .box b {
@@ -90,6 +96,7 @@ export class GqStats extends LitElement {
         flex: 1;
         min-width: var(--gq-stats-bar-min-width);
         background: var(--gq-stats-bar-gradient);
+        box-shadow: var(--gq-stats-bar-shadow);
         border-radius: var(--gq-stats-bar-radius);
         position: relative;
         transition: opacity var(--gq-transition);
@@ -105,6 +112,7 @@ export class GqStats extends LitElement {
         margin-bottom: var(--gq-space-xs);
         white-space: nowrap;
         background: var(--gq-stats-tip-bg);
+        color: var(--gq-stats-tip-color);
         border: var(--gq-border-width) solid var(--gq-stats-tip-border-color);
         border-radius: var(--gq-stats-tip-radius);
         padding: var(--gq-stats-tip-padding);
@@ -137,7 +145,8 @@ export class GqStats extends LitElement {
   private page(body: unknown) {
     return html`
       <gq-page
-        heading="📊 Stats"
+        icon="chart"
+        heading="Stats"
         .sub=${html`Statistiques de <b>${currentProfileName() ?? ""}</b>`}
       >
         <gq-mode-filter

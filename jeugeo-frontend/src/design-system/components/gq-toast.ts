@@ -25,6 +25,7 @@ import { css, html, LitElement } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { base } from "../styles/base.ts";
+import { icon, iconStyles } from "../icons.ts";
 
 export type ToastKind = "error" | "notice";
 
@@ -53,6 +54,7 @@ export class GqToasts extends LitElement {
 
   static override styles = [
     base,
+    iconStyles,
     css`
       :host {
         /* Level 3 — the stack's own corner of the screen, and one toast in it.
@@ -204,7 +206,7 @@ export class GqToasts extends LitElement {
                 aria-label="Fermer cette notification"
                 @click=${() => this.dismiss(t)}
               >
-                ✕
+                ${icon("close")}
               </button>
             </div>
           `,

@@ -20,8 +20,6 @@ import "../design-system/components/gq-message.ts";
 import "./components/gq-mode-filter.ts";
 import "./components/gq-page.ts";
 
-const MEDALS = ["🥇", "🥈", "🥉"];
-
 @customElement("gq-leaderboard")
 export class GqLeaderboard extends LitElement {
   @property() mode = "all";
@@ -32,16 +30,22 @@ export class GqLeaderboard extends LitElement {
     css`
       /* Level 3 — one ranked row, and the tint that marks the reader's own. */
       :host {
+        /* Level 3 — one ranked row, and the tint that marks the reader's own.
+           The three podium places are a *number on a paper badge* rather than a
+           medal glyph: a rank is a figure, and the papers say which three. */
         --gq-leaderboard-row-padding: var(--gq-pad-row);
         --gq-leaderboard-row-radius: var(--gq-radius-3xl);
-        --gq-leaderboard-row-bg: var(--gq-color-surface-raised);
-        --gq-leaderboard-row-border-color: var(--gq-color-border-subtle);
+        --gq-leaderboard-row-bg: var(--gq-color-surface-sunken);
+        --gq-leaderboard-row-border-color: var(--gq-color-border);
         --gq-leaderboard-row-bg-me: var(--gq-color-surface-selected);
         --gq-leaderboard-row-border-color-me: var(--gq-color-accent);
-        --gq-leaderboard-rank-width: var(--gq-space-6xl);
-        --gq-leaderboard-rank-font-size: var(--gq-font-size-control);
-        --gq-leaderboard-score-font-size: var(--gq-font-size-title-xs);
-        --gq-leaderboard-score-color: var(--gq-color-accent);
+        --gq-leaderboard-row-shadow: var(--gq-shadow-sm);
+        --gq-leaderboard-rank-size: var(--gq-space-9xl);
+        --gq-leaderboard-rank-font-size: var(--gq-font-size-body-lg);
+        --gq-leaderboard-rank-bg: transparent;
+        --gq-leaderboard-rank-color: var(--gq-color-text-muted);
+        --gq-leaderboard-score-font-size: var(--gq-font-size-title-sm);
+        --gq-leaderboard-score-color: var(--gq-color-accent-ink);
       }
       .note {
         color: var(--gq-color-text-muted);
@@ -60,19 +64,39 @@ export class GqLeaderboard extends LitElement {
         padding: var(--gq-leaderboard-row-padding);
         border-radius: var(--gq-leaderboard-row-radius);
         background: var(--gq-leaderboard-row-bg);
-        border: var(--gq-border-width) solid var(--gq-leaderboard-row-border-color);
+        border: var(--gq-border-width-emphasis) solid var(--gq-leaderboard-row-border-color);
+        box-shadow: var(--gq-leaderboard-row-shadow);
       }
       .row.me {
         border-color: var(--gq-leaderboard-row-border-color-me);
         background: var(--gq-leaderboard-row-bg-me);
       }
       .rank {
-        width: var(--gq-leaderboard-rank-width);
-        text-align: center;
+        flex: none;
+        width: var(--gq-leaderboard-rank-size);
+        height: var(--gq-leaderboard-rank-size);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: var(--gq-radius-round);
+        background: var(--gq-leaderboard-rank-bg);
         font-family: var(--gq-font-numeric);
         font-weight: var(--gq-font-weight-bold);
         font-size: var(--gq-leaderboard-rank-font-size);
-        color: var(--gq-color-text-muted);
+        color: var(--gq-leaderboard-rank-color);
+      }
+      /* The podium: three scraps of paper, no medals. */
+      .rank.p1 {
+        --gq-leaderboard-rank-bg: var(--gq-color-tint-2);
+        --gq-leaderboard-rank-color: var(--gq-color-tint-2-ink);
+      }
+      .rank.p2 {
+        --gq-leaderboard-rank-bg: var(--gq-color-tint-6);
+        --gq-leaderboard-rank-color: var(--gq-color-tint-6-ink);
+      }
+      .rank.p3 {
+        --gq-leaderboard-rank-bg: var(--gq-color-tint-3);
+        --gq-leaderboard-rank-color: var(--gq-color-tint-3-ink);
       }
       .name {
         flex: 1;
@@ -129,7 +153,7 @@ export class GqLeaderboard extends LitElement {
         ${this.board.map(
           (o, i) => html`
             <div class="row ${o.name === me ? "me" : ""}">
-              <span class="rank">${i < 3 ? MEDALS[i] : i + 1}</span>
+              <span class="rank ${i < 3 ? `p${i + 1}` : ""}">${i + 1}</span>
               <span class="name">${o.name}</span>
               <span class="games">${o.games} partie${o.games > 1 ? "s" : ""}</span>
               <span class="score">${fmt(o.value)}</span>
@@ -139,7 +163,7 @@ export class GqLeaderboard extends LitElement {
       </div>`;
 
     return html`
-      <gq-page heading="🏆 Classement">
+      <gq-page icon="trophy" heading="Classement">
         <gq-mode-filter
           mode=${filter}
           @select=${(e: CustomEvent<string>) => navigate(paths.leaderboard(e.detail))}

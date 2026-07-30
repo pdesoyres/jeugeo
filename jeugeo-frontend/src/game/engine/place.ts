@@ -168,7 +168,7 @@ function handlePlaceClick(e: Event): void {
   drawPlaceResult([mx, my], city, dist);
   let msg: string, kind: FeedbackKind;
   if (dist <= 15) {
-    msg = `🎯 Dans le mille ! +${pts} pts`;
+    msg = `Dans le mille ! +${pts} pts`;
     kind = "good";
   } else if (dist <= 50) {
     msg = `Excellent — ${fmtDist(dist)} · +${pts} pts`;

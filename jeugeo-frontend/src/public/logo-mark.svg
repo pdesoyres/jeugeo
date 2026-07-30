@@ -1,27 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="GéoQuizz">
-  <defs>
-    <linearGradient id="pin" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#f3bf63"/>
-      <stop offset="100%" stop-color="#e3a23b"/>
-    </linearGradient>
-    <clipPath id="win">
-      <circle cx="256" cy="196" r="96"/>
-    </clipPath>
-  </defs>
+  <!-- A globe cut out of coloured paper: a blue disc snipped by hand (note the
+       kinks where the scissors changed direction), three landmasses laid on it,
+       each throwing the short offset shadow that gives the collage its depth.
+       The colours are literal because a static SVG cannot read a token; they are
+       the papers of tokens/primitives.css — bleu-600 / bleu-950 / creme-200 /
+       safran-500. -->
+  <path d="M468 256 A 210 210 0 0 1 400 400 A 210 210 0 0 1 256 470
+           A 210 210 0 0 1 110 402 A 210 210 0 0 1 46 256
+           A 210 210 0 0 1 103 103 A 210 210 0 0 1 256 53
+           A 210 210 0 0 1 405 107 A 210 210 0 0 1 468 256 Z"
+        fill="#2278b5"/>
 
-  <!-- pin silhouette: one bold shape that reads at any size -->
-  <path d="M256 492
-           C 176 356 120 300 120 196
-           a 136 136 0 1 1 272 0
-           C 392 300 336 356 256 492 Z"
-        fill="url(#pin)" stroke="#0a2129" stroke-width="16" stroke-linejoin="round"/>
-
-  <!-- globe window in the pin's head -->
-  <circle cx="256" cy="196" r="96" fill="#0e2e38"/>
-  <g clip-path="url(#win)" fill="none" stroke="#f3bf63" stroke-width="11" stroke-linecap="round">
-    <line x1="256" y1="100" x2="256" y2="292"/>
-    <line x1="160" y1="196" x2="352" y2="196"/>
-    <ellipse cx="256" cy="196" rx="46" ry="96"/>
+  <!-- what each sheet of land throws on the sea -->
+  <g fill="#08243f" opacity="0.3" transform="translate(0,13)">
+    <path d="M150 122 L236 99 L263 149 L231 197 L269 239 L239 301 L177 286 L149 214 L186 176 Z"/>
+    <path d="M299 301 L387 287 L413 331 L371 393 L305 383 L287 339 Z"/>
+    <path d="M293 147 L357 131 L387 177 L347 215 L299 201 Z"/>
   </g>
-  <circle cx="256" cy="196" r="96" fill="none" stroke="#0a2129" stroke-width="14"/>
+
+  <!-- the land itself: kraft, and one country in safran — the one being asked -->
+  <path d="M150 122 L236 99 L263 149 L231 197 L269 239 L239 301 L177 286 L149 214 L186 176 Z"
+        fill="#f4ead3"/>
+  <path d="M299 301 L387 287 L413 331 L371 393 L305 383 L287 339 Z"
+        fill="#f4ead3"/>
+  <path d="M293 147 L357 131 L387 177 L347 215 L299 201 Z"
+        fill="#f5b335"/>
 </svg>

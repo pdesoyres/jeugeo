@@ -3,8 +3,8 @@
 
    The raw material, and nothing else: colour ramps, a spacing ladder, a type
    scale, radii, shadows, durations. A primitive says *what a value is*, never
-   what it is for — `--gq-amber-500` is a colour, not "the accent"; `--gq-space-4`
-   is eight pixels, not "the gap between two rows".
+   what it is for — `--gq-safran-500` is a colour, not "the accent";
+   `--gq-space-4` is eight pixels, not "the gap between two rows".
 
    Nothing outside tokens/semantic.css may name one of these. A component that
    reaches past level 2 to a ramp entry is a component a theme cannot re-dress,
@@ -14,87 +14,106 @@
 
    A theme is therefore either a new palette wired into level 2, or — for a mere
    change of shade — an override of the ramps below.
+
+   ---------------------------------------------------------------------------
+   THE PAPERS.
+
+   This app is a world map cut out of coloured paper and laid on a table, so the
+   ramps below are not "blue / grey / accent": they are seven papers an atelier
+   actually stocks. Each one is named for the sheet it is, and each carries a
+   dark entry for ink written *on* cream and a light entry for a shape laid *on*
+   the table — the two jobs a paper colour has to do here without ever muddying
+   the other.
    --------------------------------------------------------------------------- */
 :root {
-  /* ---- colour: the charted sea ---------------------------------------- */
-  /* The deep blues everything sits on, darkest first. */
-  --gq-blue-975: #0a2026;
-  --gq-blue-950: #0a2129;
-  --gq-blue-900: #0d2832;
-  --gq-blue-870: #10343d;
-  --gq-blue-850: #0e2e38;
-  --gq-blue-800: #16363f;
-  --gq-blue-780: #1d3f4d;
-  --gq-blue-750: #173b44;
-  --gq-blue-700: #15414c;
-  --gq-blue-650: #1f4651;
-  --gq-blue-600: #2f6f86;
-  --gq-blue-500: #3d8fb0;
-  --gq-blue-300: #7fc7dd;
+  /* ---- papier: bleu Canson ---------------------------------------------
+     The table everything is laid on, and the sea the map floats in. */
+  --gq-bleu-950: #08243f;
+  --gq-bleu-900: #0d3055;
+  --gq-bleu-850: #113b68;
+  --gq-bleu-800: #14487a;
+  --gq-bleu-700: #1a5c96;
+  --gq-bleu-600: #2278b5;
+  --gq-bleu-500: #3b95cd;
+  --gq-bleu-300: #8ec6e5;
+  --gq-bleu-200: #bfe0f1;
 
-  /* Blues pulled towards grey: what sits back without reading as another kind
-     of thing (water out of play, rivers out of play, a spent life). */
-  --gq-slate-800: #2f4a47;
-  --gq-slate-700: #274038;
-  --gq-slate-600: #4a626c;
-  --gq-slate-500: #567a86;
-  --gq-slate-450: #5d716d;
-  --gq-slate-400: #6d8794;
-  --gq-slate-300: #a2b2ad;
+  /* ---- papier: crème kraft ---------------------------------------------
+     The sheets that are cut and laid down: pages, cards, the header band. */
+  --gq-creme-50: #fffdf7;
+  --gq-creme-100: #fbf4e4;
+  --gq-creme-200: #f4ead3;
+  --gq-creme-300: #ead9b8;
+  --gq-creme-400: #dcc59a;
+  --gq-creme-500: #c4a97a;
 
-  /* ---- colour: parchment ---------------------------------------------- */
-  --gq-sand-800: #2a2013;
-  --gq-sand-700: #4a3826;
-  --gq-sand-600: #5b4a36;
-  --gq-sand-500: #b89b73;
-  --gq-sand-300: #dcc4a2;
-  --gq-sand-100: #f3e9d6;
-  --gq-sand-50: #fff4d6;
+  /* ---- encre ------------------------------------------------------------
+     Warm, never black: pencil and felt-tip on cream, and what a paper's own
+     shadow is made of. */
+  --gq-encre-900: #241b12;
+  --gq-encre-800: #33261a;
+  --gq-encre-600: #6b5641;
+  --gq-encre-400: #927c62;
 
-  /* ---- colour: the four tones ----------------------------------------- */
-  --gq-amber-700: #6b3d0d;
-  --gq-amber-600: #d98a3a;
-  --gq-amber-500: #e3a23b;
-  --gq-amber-400: #f3bf63;
+  /* ---- papier: corail --------------------------------------------------- */
+  --gq-corail-700: #a83319;
+  --gq-corail-600: #cf4526;
+  --gq-corail-500: #ef6a4a;
+  --gq-corail-300: #f9a68e;
+  --gq-corail-100: #fddcd2;
 
-  --gq-green-950: #13231f;
-  --gq-green-800: #275a45;
-  --gq-green-700: #3c7a64;
-  --gq-green-500: #4fa885;
-  --gq-green-300: #9bdcc4;
+  /* ---- papier: safran --------------------------------------------------- */
+  --gq-safran-800: #6d4405;
+  --gq-safran-700: #9a6407;
+  --gq-safran-500: #f5b335;
+  --gq-safran-400: #ffc95c;
+  --gq-safran-200: #ffe4a8;
+  --gq-safran-100: #fff2d6;
 
-  --gq-red-800: #7d2f1f;
-  --gq-red-700: #a85540;
-  --gq-red-500: #cc5c44;
+  /* ---- papier: vert d'eau ----------------------------------------------- */
+  --gq-vert-800: #0e5645;
+  --gq-vert-700: #14705c;
+  --gq-vert-500: #2ba98b;
+  --gq-vert-300: #86d8c1;
+  --gq-vert-100: #d3f0e6;
+
+  /* ---- papier: prune ---------------------------------------------------- */
+  --gq-prune-700: #5b3775;
+  --gq-prune-500: #8b5fa8;
+  --gq-prune-200: #ddc9ea;
 
   --gq-white: #fff;
 
-  /* What a shadow, a scrim or a graticule is made of. Kept as bare channels so
-     level 2 can pick its own opacity per shadow — `rgb(var(--gq-shadow-rgb) /
-     0.45)` — instead of every depth carrying a colour of its own. */
-  --gq-shadow-rgb: 0 0 0;
-  --gq-scrim-rgb: 7 26 32;
-  --gq-graticule-rgb: 120 170 175;
+  /* What a shadow, a scrim or the paper grain is made of. Kept as bare channels
+     so level 2 can pick its own opacity per shadow — `rgb(var(--gq-shadow-rgb) /
+     0.18)` — instead of every depth carrying a colour of its own. A cut sheet
+     throws a *warm* shadow, never a grey one. */
+  --gq-shadow-rgb: 36 27 18;
+  --gq-scrim-rgb: 8 36 63;
+  --gq-grain-rgb: 36 27 18;
 
-  /* ---- type ------------------------------------------------------------ */
-  --gq-family-sans: "Spline Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --gq-family-serif: "Fraunces", Georgia, serif;
-  --gq-family-mono: "Spline Sans Mono", ui-monospace, monospace;
+  /* ---- type ------------------------------------------------------------
+     Fredoka carries the voice (round, cut-with-scissors ends), Nunito does the
+     reading (humanist, open apertures, the most legible thing a seven-year-old
+     can be handed), Sono counts (a soft mono, so a score column lines up). */
+  --gq-family-display: Fredoka, "Trebuchet MS", system-ui, sans-serif;
+  --gq-family-sans: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --gq-family-mono: Sono, ui-monospace, monospace;
 
-  --gq-font-size-1: 11px;
-  --gq-font-size-2: 12px;
-  --gq-font-size-3: 13px;
-  --gq-font-size-4: 14px;
-  --gq-font-size-5: 15px;
-  --gq-font-size-6: 16px;
-  --gq-font-size-7: 18px;
-  --gq-font-size-8: 19px;
-  --gq-font-size-9: 21px;
-  --gq-font-size-10: 23px;
-  --gq-font-size-11: 25px;
-  --gq-font-size-12: 26px;
-  --gq-font-size-13: 36px;
-  --gq-font-size-14: 140px;
+  --gq-font-size-1: 12px;
+  --gq-font-size-2: 13px;
+  --gq-font-size-3: 14px;
+  --gq-font-size-4: 15px;
+  --gq-font-size-5: 16px;
+  --gq-font-size-6: 17px;
+  --gq-font-size-7: 19px;
+  --gq-font-size-8: 21px;
+  --gq-font-size-9: 23px;
+  --gq-font-size-10: 26px;
+  --gq-font-size-11: 29px;
+  --gq-font-size-12: 33px;
+  --gq-font-size-13: 46px;
+  --gq-font-size-14: 150px;
 
   --gq-font-weight-1: 400;
   --gq-font-weight-2: 600;
@@ -102,14 +121,25 @@
   --gq-font-weight-4: 800;
 
   --gq-line-height-1: 1;
-  --gq-line-height-2: 1.1;
+  --gq-line-height-2: 1.15;
+  --gq-line-height-3: 1.5;
 
-  --gq-letter-spacing-0: -0.5px;
-  --gq-letter-spacing-1: 0.2px;
-  --gq-letter-spacing-2: 0.5px;
-  --gq-letter-spacing-3: 1px;
-  --gq-letter-spacing-4: 1.5px;
-  --gq-letter-spacing-5: 2px;
+  --gq-letter-spacing-0: -0.4px;
+  --gq-letter-spacing-1: 0;
+  --gq-letter-spacing-2: 0.4px;
+  --gq-letter-spacing-3: 0.8px;
+  --gq-letter-spacing-4: 1.2px;
+  --gq-letter-spacing-5: 1.8px;
+
+  /* Sizes an icon takes relative to the line it sits on. They are ratios, not
+     lengths, which is exactly what makes them primitives: an icon follows the
+     text around it or it is not part of the sentence. */
+  --gq-icon-scale-1: 1em;
+  --gq-icon-scale-2: 1.15em;
+  --gq-icon-scale-3: 1.35em;
+  --gq-icon-scale-4: 1.8em;
+  /* How far a glyph-sized box has to drop to sit on the baseline of round text. */
+  --gq-baseline-nudge-1: -0.16em;
 
   /* ---- space ----------------------------------------------------------- */
   /* One ladder, doubling roughly every four rungs. Every gap, padding and
@@ -136,30 +166,99 @@
   --gq-border-width-2: 2px;
   --gq-border-width-3: 3px;
 
-  --gq-radius-1: 3px;
-  --gq-radius-2: 4px;
-  --gq-radius-3: 5px;
-  --gq-radius-4: 7px;
-  --gq-radius-5: 8px;
-  --gq-radius-6: 10px;
-  --gq-radius-7: 12px;
-  --gq-radius-8: 14px;
+  /* Scissors leave a soft corner, so the ladder starts round and stays round. */
+  --gq-radius-1: 4px;
+  --gq-radius-2: 6px;
+  --gq-radius-3: 8px;
+  --gq-radius-4: 10px;
+  --gq-radius-5: 12px;
+  --gq-radius-6: 16px;
+  --gq-radius-7: 20px;
+  --gq-radius-8: 26px;
   /* Bigger than anything it is applied to: a stadium, whatever the height. */
   --gq-radius-pill: 999px;
   --gq-radius-circle: 50%;
 
-  /* ---- depth ----------------------------------------------------------- */
-  --gq-shadow-1: 0 3px 12px rgb(var(--gq-shadow-rgb) / 0.5);
-  --gq-shadow-2: 0 12px 34px rgb(var(--gq-shadow-rgb) / 0.45);
-  --gq-shadow-3: 0 18px 40px rgb(var(--gq-shadow-rgb) / 0.5);
-  --gq-shadow-4: 0 24px 60px rgb(var(--gq-shadow-rgb) / 0.55);
-  --gq-shadow-text-1: 0 6px 30px rgb(var(--gq-shadow-rgb) / 0.6);
+  /* ---- paper: thickness and cut ----------------------------------------
+     The two values this whole direction is built on.
+
+     `--gq-lift-*` is how far a sheet stands off what is under it. A cut sheet
+     does not "glow": it casts a *short, offset, barely blurred* shadow plus a
+     hard edge at zero blur, which is the paper's own thickness seen from above.
+
+     `--gq-cut-*` is the scissors. Every polygon below is a rectangle whose
+     twelve vertices are pushed a few pixels out of true, so no sheet in the app
+     has four straight edges — the one thing a rectangle cannot fake. They are
+     written in px against the box's own sides, so the same hand cuts a 300px
+     card and a 900px page. */
+  --gq-lift-1: 2px;
+  --gq-lift-2: 3px;
+  --gq-lift-3: 5px;
+  --gq-lift-4: 8px;
+
+  --gq-cut-1: polygon(
+    0 3px,
+    34% 0,
+    68% 2px,
+    calc(100% - 2px) 0,
+    100% 34%,
+    calc(100% - 2px) 71%,
+    100% calc(100% - 3px),
+    66% 100%,
+    31% calc(100% - 2px),
+    2px 100%,
+    0 68%,
+    2px 33%
+  );
+  --gq-cut-2: polygon(
+    0 5px,
+    22% 1px,
+    49% 6px,
+    76% 0,
+    calc(100% - 3px) 4px,
+    100% 26%,
+    calc(100% - 4px) 55%,
+    100% calc(100% - 6px),
+    73% calc(100% - 1px),
+    47% calc(100% - 7px),
+    19% calc(100% - 2px),
+    3px calc(100% - 5px),
+    1px 61%,
+    5px 29%
+  );
+
+  /* ---- depth ------------------------------------------------------------
+     Two shadows per depth: the hard one is the paper's edge, the soft one is
+     the light coming round it. */
+  --gq-shadow-1:
+    0 var(--gq-lift-1) 0 rgb(var(--gq-shadow-rgb) / 0.1),
+    0 var(--gq-lift-2) var(--gq-lift-3) rgb(var(--gq-shadow-rgb) / 0.12);
+  --gq-shadow-2:
+    0 var(--gq-lift-2) 0 rgb(var(--gq-shadow-rgb) / 0.12),
+    0 var(--gq-lift-3) var(--gq-space-6) rgb(var(--gq-shadow-rgb) / 0.16);
+  --gq-shadow-3:
+    0 var(--gq-lift-3) 0 rgb(var(--gq-shadow-rgb) / 0.13),
+    0 var(--gq-space-6) var(--gq-space-11) rgb(var(--gq-shadow-rgb) / 0.2);
+  --gq-shadow-4:
+    0 var(--gq-lift-4) 0 rgb(var(--gq-shadow-rgb) / 0.14),
+    0 var(--gq-space-10) var(--gq-space-14) rgb(var(--gq-shadow-rgb) / 0.24);
+  --gq-shadow-text-1: 0 var(--gq-lift-2) 0 rgb(var(--gq-shadow-rgb) / 0.35);
+
+  /* The same depths again as filters, because a sheet that is *clipped* to its
+     cut edge cannot use box-shadow: clip-path takes the shadow with it. Only
+     drop-shadow follows the silhouette. */
+  --gq-dropshadow-1: drop-shadow(0 var(--gq-lift-1) 0 rgb(var(--gq-shadow-rgb) / 0.1))
+    drop-shadow(0 var(--gq-lift-2) var(--gq-lift-3) rgb(var(--gq-shadow-rgb) / 0.14));
+  --gq-dropshadow-2: drop-shadow(0 var(--gq-lift-2) 0 rgb(var(--gq-shadow-rgb) / 0.12))
+    drop-shadow(0 var(--gq-lift-3) var(--gq-space-5) rgb(var(--gq-shadow-rgb) / 0.18));
+  --gq-dropshadow-3: drop-shadow(0 var(--gq-lift-3) 0 rgb(var(--gq-shadow-rgb) / 0.13))
+    drop-shadow(0 var(--gq-space-5) var(--gq-space-10) rgb(var(--gq-shadow-rgb) / 0.22));
 
   /* ---- time ------------------------------------------------------------ */
   --gq-duration-1: 0.1s;
   --gq-duration-2: 0.12s;
-  --gq-duration-3: 0.15s;
-  --gq-duration-4: 0.18s;
+  --gq-duration-3: 0.16s;
+  --gq-duration-4: 0.22s;
   --gq-duration-5: 0.4s;
   --gq-duration-6: 0.5s;
   --gq-duration-7: 0.65s;
@@ -171,6 +270,8 @@
   --gq-easing-1: ease;
   --gq-easing-2: ease-out;
   --gq-easing-3: linear;
+  /* Paper has weight: it overshoots a little and settles. */
+  --gq-easing-4: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   /* ---- stacking -------------------------------------------------------- */
   /* The whole app's z-order in one place: read top to bottom, that is what sits
