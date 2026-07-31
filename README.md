@@ -14,6 +14,8 @@ classement entre joueurs sont stockés en **PostgreSQL**. Déployé sur Clever C
 
 ```sh
 mise install       # Node 24 + pnpm 11 (ou installez-les vous-même)
+cp mise.local.toml.example mise.local.toml   # charge .env / .env.local
+cp .env.local.example .env.local             # puis remplissez les secrets
 pnpm install
 pnpm db:up         # Postgres local (docker compose)
 pnpm db:migrate    # applique les migrations
@@ -21,6 +23,12 @@ pnpm dev           # backend (:8080) + frontend Vite (:5173)
 ```
 
 Le frontend est servi par Vite en dev, qui proxifie `/api` vers le backend.
+
+`mise.local.toml` est la seule chose qui injecte les fichiers dotenv dans
+l'environnement, et il n'est pas committé : `mise.toml` est lu par Clever Cloud
+au déploiement, et une valeur dotenv chargée par mise **écrase** la variable
+posée par la plateforme. Sans lui le backend n'a pas de `DATABASE_URL` et refuse
+de démarrer — c'est voulu.
 
 ## Scripts
 
@@ -41,5 +49,6 @@ jeugeo/
 ├─ package.json       # scripts workspace
 ├─ pnpm-workspace.yaml
 ├─ tsconfig.base.json
-└─ mise.toml
+├─ mise.toml                # Node + pnpm — lu aussi par Clever Cloud
+└─ mise.local.toml.example  # à copier : charge .env / .env.local en dev
 ```

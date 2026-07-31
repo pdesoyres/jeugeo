@@ -29,10 +29,11 @@ const configSchema = {
     tags: ["log"],
   },
   // Clever Cloud injects the linked PostgreSQL add-on's URI as
-  // POSTGRESQL_ADDON_URI. It takes precedence over DATABASE_URL: the runtime
-  // loads the committed .env via Node's --env-file, so a DATABASE_URL set there
-  // for local dev would otherwise shadow the add-on in production. This var is
-  // absent from .env, so it only appears when the add-on is linked (production).
+  // POSTGRESQL_ADDON_URI, and nothing sets DATABASE_URL in production — so the
+  // add-on is the only source there, and DATABASE_URL is the local one. It still
+  // takes precedence rather than merely filling in for a missing DATABASE_URL,
+  // because the two naming the same database is a contradiction and the platform
+  // is the side that knows.
   POSTGRESQL_ADDON_URI: {
     schema: z.string().min(1).optional(),
     secret: true,

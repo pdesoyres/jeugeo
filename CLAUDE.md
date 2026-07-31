@@ -852,9 +852,24 @@ In dev, Vite serves the frontend (port 5173) and proxies `/api` to the backend
 
 Env is loaded by mise from `.env` (committed, non-secret) and `.env.local`
 (uncommitted secrets — see `.env.local.example`). Backend config is read via
-`@clevercloud/reglage` in `jeugeo-backend/src/config.ts`. Key values:
+`@clevercloud/reglage` in `jeugeo-backend/src/config.ts`.
 
-- `DATABASE_URL` — Postgres; local docker-compose, prod = Clever Cloud add-on URI.
+**No dotenv file reaches production, and that takes one deliberate arrangement.**
+Clever Cloud reads `mise.toml` at deploy time, so everything that file declares
+applies to the deployed app too — and a value mise loads from a dotenv **overrides
+the variable the platform already set** rather than filling in for a missing one.
+A committed `.env` named by a committed `mise.toml` therefore _is_ production's
+configuration, silently, and the add-on URI it shadows is only the first thing to
+notice. So the loading lives in **`mise.local.toml`** (git-ignored, copied from
+`mise.local.toml.example` — the whole of a dev's setup step) while `mise.toml`
+declares nothing but `[tools]`. The dotenv files themselves are unchanged: `.env`
+stays committed, because what it holds is now unambiguously local. What the
+deployed app runs on is set on the application (`clever env set`), which is why
+`LOG_LEVEL` and `CC_HEALTH_CHECK_PATH` are set there rather than being read off a
+file that ships.
+
+- `DATABASE_URL` — Postgres, and local only: production has none. The linked
+  add-on injects `POSTGRESQL_ADDON_URI`, which `config.ts` reads first.
 - `SESSION_SECRET` — signs the session cookie and the OAuth flow cookie, and is the
   last-resort key for what a session row knows about a device. Has a dev default;
   set it in prod. Changing it signs everyone out.
@@ -937,9 +952,15 @@ a snapshot copied from the previous one (see `0004`, which renamed every mode ke
 Deployed as a single Node.js app + a PostgreSQL add-on. Clever Cloud runs
 `pnpm install` then the `build` script (frontend → `jeugeo-frontend/dist`), and
 starts with `pnpm start` (the backend serves that dist and the API, and migrates
-on boot). `CC_HEALTH_CHECK_PATH=/api/health` (see `.env`). Set `DATABASE_URL` to
-the add-on's `POSTGRESQL_ADDON_URI` and `SESSION_SECRET` to a long random string.
-Link the app with `clever link` to generate `.clever.json`.
+on boot). Link the app with `clever link` to generate `.clever.json`.
+
+**Every value the deployed app reads is set on the application itself**, with
+`clever env set` — nothing is inherited from a file in the repository (see
+**Configuration**). That includes `CC_HEALTH_CHECK_PATH=/api/health`, which the
+platform reads to decide whether an instance takes traffic, and `SESSION_SECRET`,
+which must be a long random string. The database needs nothing: linking the add-on
+injects `POSTGRESQL_ADDON_URI`, and `DATABASE_URL` is deliberately left unset in
+production.
 
 Set `PUBLIC_BASE_URL` to the production domain and the SMTP credentials
 (`clever env set`) — without a relay nobody can create an account, and with the

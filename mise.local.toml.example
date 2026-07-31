@@ -1,0 +1,17 @@
+# Template for mise.local.toml — copy it as-is:
+#
+#     cp mise.local.toml.example mise.local.toml
+#
+# It is what feeds the dotenv files into the environment the dev commands run in:
+# non-secret options from .env (committed) and credentials from .env.local
+# (uncommitted, see .env.local.example). Without it the backend has no
+# DATABASE_URL and refuses to boot.
+#
+# It is git-ignored on purpose, and that is the whole point. mise.toml is read by
+# Clever Cloud at deploy time, and a dotenv value loaded by mise overrides the
+# variable the platform already set — so anything committed here would shadow the
+# production configuration. Keeping the injection in a file that never leaves this
+# machine is what makes the environment the app sees in production the app's own.
+
+[env]
+_.file = [".env", ".env.local"]

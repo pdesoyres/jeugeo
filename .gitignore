@@ -1,6 +1,9 @@
 node_modules/
 dist/
 .env.local
+# Feeds the dotenv files into the dev environment. Never committed: mise.toml is
+# read by Clever Cloud, and a dotenv value overrides what the platform injected.
+mise.local.toml
 .claude/
 .clever.json
 geoquizz-export.json

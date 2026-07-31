@@ -2,8 +2,13 @@
 node = "24"
 pnpm = "11"
 
-# Configuration read by jeugeo-backend/src/config.ts (@clevercloud/reglage) is
-# loaded from dotenv files: non-secret options from .env (committed) and
-# credentials from .env.local (uncommitted, see .env.local.example).
-[env]
-_.file = [".env", ".env.local"]
+# This file is committed, and Clever Cloud reads it at deploy time — so whatever
+# it declares applies in production too. That is why the dotenv loading is NOT
+# here: a mise `[env] _.file` entry OVERRIDES the variable already present in the
+# environment, so a DATABASE_URL committed for local dev would shadow the add-on
+# URI the platform injects. Nothing that ships may inject configuration.
+#
+# The loading lives in mise.local.toml instead (git-ignored, one line, copy it
+# from mise.local.toml.example) — see "Configuration" in CLAUDE.md. The dotenv
+# files themselves stay as they are: .env committed and non-secret, .env.local
+# for credentials.
