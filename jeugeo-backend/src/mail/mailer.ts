@@ -12,7 +12,9 @@ import { getLogger } from "../lib/logger.ts";
 // Four messages exist: the activation link, the password reset link, the link that
 // deletes an account, and the word that a password just changed. All are written
 // here, in French, because they are the one piece of user-facing copy the backend
-// owns — the frontend never sees them.
+// owns — the frontend never sees them. A fifth goes to nobody but us: the keepalive
+// that stops the relay from retiring a key it has not seen used (see
+// scripts/mail-keepalive.ts).
 //
 // The first three ask for something; the last asks for nothing, which is the whole
 // point of it. It is the only thing that reaches the account's owner when somebody
@@ -145,6 +147,25 @@ export async function sendPasswordChangedEmail(to: string, recoverLink: string):
     html: passwordChangedHtml(recoverLink),
   });
   log.info({ to }, "Password change notice sent");
+}
+
+/**
+ * Send a message to ourselves (MAIL_KEEPALIVE_TO, else the sender address), for no
+ * reason but to have sent one.
+ * Brevo deactivates an SMTP key it has not seen used for a while, and on a quiet
+ * month this app may well send nothing — so a scheduled job spends the key on
+ * purpose (scripts/mail-keepalive.ts). A real send rather than a bare AUTH: a
+ * login is not guaranteed to count as use, a delivered message is.
+ */
+export async function sendKeepaliveEmail(): Promise<void> {
+  const mail = mailSettings();
+  await transport().sendMail({
+    from: { name: mail.fromName, address: mail.from },
+    to: mail.keepaliveTo,
+    subject: "Keepalive SMTP — GéoQuizz",
+    text: "Message automatique : garde la clé SMTP active. Rien à faire.",
+  });
+  log.info({ to: mail.keepaliveTo }, "Keepalive e-mail sent");
 }
 
 /** The plain-text part — the one that survives every client, so it says everything. */

@@ -964,7 +964,13 @@ production.
 
 Set `PUBLIC_BASE_URL` to the production domain and the SMTP credentials
 (`clever env set`) — without a relay nobody can create an account, and with the
-wrong base URL every activation link points elsewhere. The four IdP provider
+wrong base URL every activation link points elsewhere. **Brevo deactivates an SMTP
+key it has not seen used for a while**, and a quiet app may send nothing for weeks —
+so `clevercloud/cron.json` runs `src/scripts/mail-keepalive.ts` on the 1st and the
+15th, which sends one message to `MAIL_KEEPALIVE_TO` (default `MAIL_FROM` — set it
+when the sender has no mailbox, or every run bounces). A real send, not a bare AUTH,
+since only a delivered message is sure to count as use. The cron runs on every
+instance of every app deployed from this repo. The four IdP provider
 credentials are genuinely optional. Leave `COOKIE_SECURE` alone — the default
 `true` is the right one everywhere but local http.
 

@@ -154,6 +154,13 @@ const configSchema = {
     documentation: "Display name shown next to MAIL_FROM in the recipient's inbox.",
     tags: ["mail"],
   },
+  MAIL_KEEPALIVE_TO: {
+    schema: z.email().optional(),
+    documentation:
+      "Where the scheduled keepalive message goes (scripts/mail-keepalive.ts). Defaults " +
+      "to MAIL_FROM — set it whenever that sender has no mailbox, or every run bounces.",
+    tags: ["mail"],
+  },
   // --- What the wire says about the caller ----------------------------------
   // How deep X-Forwarded-For is believed, which is what decides `req.ip` — the key
   // every rate-limit bucket counts an anonymous request against, and the address a
@@ -316,6 +323,8 @@ export interface MailConfig {
   /** A validated sender at the relay, or every message bounces. */
   from: string;
   fromName: string;
+  /** Where the keepalive goes: MAIL_KEEPALIVE_TO, or the sender itself. */
+  keepaliveTo: string;
 }
 
 /**
@@ -458,6 +467,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
             password: smtpPassword,
             from: mailFrom,
             fromName: resolved.get("MAIL_FROM_NAME"),
+            keepaliveTo: resolved.get("MAIL_KEEPALIVE_TO") ?? mailFrom,
           }
         : null,
     toString: () => resolved.toString(),
