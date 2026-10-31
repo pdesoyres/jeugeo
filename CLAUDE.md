@@ -957,6 +957,11 @@ API on `0.0.0.0:8080`, and migrates on boot). So the Node and pnpm versions in
 production are exactly the ones a dev runs, and changing them is an edit to that
 file. Link the app with `clever link` to generate `.clever.json`.
 
+**A push to GitHub deploys nothing.** The app is a git-push one, not linked to the
+repository: `clever deploy` sends the committed `HEAD` (never the working tree) and
+follows the build until the health check answers. Pushing to `origin` and deploying
+are two separate gestures, so remember the second.
+
 **Every value the deployed app reads is set on the application itself**, with
 `clever env set` — nothing is inherited from a file in the repository (see
 **Configuration**). That includes `CC_HEALTH_CHECK_PATH=/api/health`, which the
