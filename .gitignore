@@ -5,7 +5,6 @@ dist/
 # read by Clever Cloud, and a dotenv value overrides what the platform injected.
 mise.local.toml
 .claude/
-.clever.json
 geoquizz-export.json
 
 # design review scratch

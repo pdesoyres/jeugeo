@@ -1,0 +1,12 @@
+{
+  "apps": [
+    {
+      "app_id": "app_6fb48df2-c5fe-41b2-a13a-5c96081bceb7",
+      "org_id": "orga_40ad77e3-f7a9-450b-81d8-4c57a0808540",
+      "deploy_url": "https://push-n3-par-clevercloud-customers.services.clever-cloud.com/app_6fb48df2-c5fe-41b2-a13a-5c96081bceb7.git",
+      "git_ssh_url": "git+ssh://git@push-n3-par-clevercloud-customers.services.clever-cloud.com/app_6fb48df2-c5fe-41b2-a13a-5c96081bceb7.git",
+      "name": "geoquizz-linux",
+      "alias": "prod"
+    }
+  ]
+}
