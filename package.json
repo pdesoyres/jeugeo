@@ -22,5 +22,5 @@
     "oxlint": "^1.72.0",
     "typescript": "^7.0.0"
   },
-  "packageManager": "pnpm@11.13.1"
+  "packageManager": "pnpm@12.16.1"
 }

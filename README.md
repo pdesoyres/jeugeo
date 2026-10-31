@@ -13,7 +13,7 @@ classement entre joueurs sont stockés en **PostgreSQL**. Déployé sur Clever C
 ## Démarrer
 
 ```sh
-mise install       # Node 24 + pnpm 11 (ou installez-les vous-même)
+mise install       # Node 26 + pnpm 12 (ou installez-les vous-même)
 cp mise.local.toml.example mise.local.toml   # charge .env / .env.local
 cp .env.local.example .env.local             # puis remplissez les secrets
 pnpm install
@@ -49,6 +49,6 @@ jeugeo/
 ├─ package.json       # scripts workspace
 ├─ pnpm-workspace.yaml
 ├─ tsconfig.base.json
-├─ mise.toml                # Node + pnpm — lu aussi par Clever Cloud
+├─ mise.toml                # Node + pnpm + tâches build/run — lu par Clever Cloud (runtime Linux)
 └─ mise.local.toml.example  # à copier : charge .env / .env.local en dev
 ```

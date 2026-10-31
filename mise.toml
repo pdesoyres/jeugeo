@@ -1,6 +1,16 @@
 [tools]
-node = "24"
-pnpm = "11"
+node = "26"
+pnpm = "12"
+
+# Clever Cloud's Linux runtime installs the tools above, then builds and runs the
+# app through these two tasks — nothing is implied by the runtime, so installing
+# the dependencies is part of the build. The backend listens on 0.0.0.0:8080,
+# which is what the runtime expects.
+[tasks.build]
+run = "pnpm install --frozen-lockfile && pnpm build"
+
+[tasks.run]
+run = "pnpm start"
 
 # This file is committed, and Clever Cloud reads it at deploy time — so whatever
 # it declares applies in production too. That is why the dotenv loading is NOT

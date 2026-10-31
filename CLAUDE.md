@@ -862,7 +862,7 @@ A committed `.env` named by a committed `mise.toml` therefore _is_ production's
 configuration, silently, and the add-on URI it shadows is only the first thing to
 notice. So the loading lives in **`mise.local.toml`** (git-ignored, copied from
 `mise.local.toml.example` — the whole of a dev's setup step) while `mise.toml`
-declares nothing but `[tools]`. The dotenv files themselves are unchanged: `.env`
+declares nothing but `[tools]` and the deploy's `build` / `run` tasks. The dotenv files themselves are unchanged: `.env`
 stays committed, because what it holds is now unambiguously local. What the
 deployed app runs on is set on the application (`clever env set`), which is why
 `LOG_LEVEL` and `CC_HEALTH_CHECK_PATH` are set there rather than being read off a
@@ -944,15 +944,18 @@ a snapshot copied from the previous one (see `0004`, which renamed every mode ke
 
 ## Toolchain
 
-- Node 24, pnpm 11 (pinned in `mise.toml`).
+- Node 26, pnpm 12 (pinned in `mise.toml`; `packageManager` in `package.json`).
 - Formatter: oxfmt. Linter: oxlint. TypeScript: 7.x.
 
 ## Deployment (Clever Cloud)
 
-Deployed as a single Node.js app + a PostgreSQL add-on. Clever Cloud runs
-`pnpm install` then the `build` script (frontend → `jeugeo-frontend/dist`), and
-starts with `pnpm start` (the backend serves that dist and the API, and migrates
-on boot). Link the app with `clever link` to generate `.clever.json`.
+Deployed as a single app on the **Linux runtime** + a PostgreSQL add-on. That
+runtime implies nothing: it installs the tools `mise.toml` declares, then runs that
+file's two tasks — `build` (`pnpm install --frozen-lockfile && pnpm build`, frontend →
+`jeugeo-frontend/dist`) and `run` (`pnpm start`: the backend serves that dist and the
+API on `0.0.0.0:8080`, and migrates on boot). So the Node and pnpm versions in
+production are exactly the ones a dev runs, and changing them is an edit to that
+file. Link the app with `clever link` to generate `.clever.json`.
 
 **Every value the deployed app reads is set on the application itself**, with
 `clever env set` — nothing is inherited from a file in the repository (see
